@@ -34,6 +34,20 @@
   3. Cerrar sesión, crear cuenta con email, confirmar el correo y repetir.
   4. Probar demo y volver.
 
+**Próxima entrega: v0.0.4 (Patch) — mejoras de Mi banda (decididas el 2026-11-30, por empezar; ~15–25%)**
+Hacer todo junto, en demo y en modo real:
+1. **Tu música:** título y plataforma bien visibles en cada link. El título se trae **automático** de YouTube/Spotify (oEmbed, si la plataforma lo permite) y es **editable**; si no se puede traer, queda el que escriba la banda o el nombre de la plataforma. Reordenar y reemplazar links. Aviso fijo: "Podés cargar hasta 5 links". Modelo: links como `{url, titulo}` (leer también los viejos, que son texto).
+2. **Dónde tocan:** editar cada fila (no solo borrar). Ticket desde/hasta con botones − / + de a **$100**, siempre múltiplos de 100, de **$0 ("Entrada libre")** a **$90.000**; "hasta" ≥ "desde". Tope y paso en constantes (a futuro, configurables desde Administración → Configuraciones). Alinear el filtro "Ticket hasta" de Buscar (hoy de a 500).
+3. **Arreglo:** en la computadora, en Mi banda ("4 de 5 pasos") o en los pasos del alta no se puede desplazar hacia abajo y no entran todos los ítems. Reproducir con una ventana baja y revisar las dos pantallas.
+4. **Equipo:** lista nueva (en "Equipo" y en el filtro "Necesito que aporten"), reemplaza a instrumentos/PA/teclado:
+   - Amplificador de guitarra
+   - Amplificador de bajo
+   - Batería: cuerpos y fierros (soportes de tambores; **no incluye** soportes de platillos)
+   - Batería: soportes de platillos
+   - Monitores
+   - Consola
+   Adaptar los datos de ejemplo de la demo y la lectura de equipos viejos.
+
 **Pasos en la consola de Firebase (hechos el 2026-11-30)**: proyecto `toque` (`toque-e3b8d`), app web "TOQUE web", Google + Correo/contraseña habilitados, `luchorcompartidos.github.io` en Dominios autorizados, Firestore en modo producción en `southamerica-east1`. Pendiente: publicar las reglas (paso 1 de arriba).
 
 **Etapa 1.0 — Prototipo navegable (cerrada en v0.0.1)**
@@ -48,7 +62,7 @@
 - Look & feel elegido: **Propuesta C** — Figtree, logo "toque" en minúsculas, negro cálido con grano y resplandor naranja arriba, naranja quemado en botones (acento suave en filtros activos), ámbar en estrellas, texto crema, tarjetas con borde y sombra.
 
 ## 3. Próximos pasos
-1. **Probar la 2.1** (ver arriba) y avisar lo que haya que corregir.
+1. **v0.0.4** — Mejoras de Mi banda (ver "Próxima entrega" arriba).
 2. **Etapa 2.2** — Bandas, "Me interesa" y matches en Firestore con reglas de seguridad; equipo en documentos aparte por zona (Firestore protege por documento, no por campo). (~25–40%)
 3. **Etapa 2.3** — Fechas, postulaciones, locales y reseñas reales (una reseña por banda y local). (~20–30%)
 4. **Etapa 2.4** — Importación de bandas por planilla (CSV), link de invitación, textos de privacidad y limpieza final. (~8–15%)
@@ -61,6 +75,7 @@
 - 2026-11-30 Ingreso con Google y con email; con email hay que **confirmar el correo** antes de entrar (las reglas piden `email_verified`).
 - 2026-11-30 Demo y modo real **nunca se mezclan**: la demo no carga Firebase; el modo elegido se recuerda en el navegador (`toque_modo`).
 - 2026-11-30 Documentos por cuenta: `bandas/{uid}` (datos de la banda) y `equipos/{uid}` (equipo aparte desde ya, para que en la 2.2 las bandas se puedan leer entre cuentas sin mostrar el equipo).
+- 2026-11-30 v0.0.4: títulos de links automáticos y editables (opción a); tickets de a $100 entre $0 (Entrada libre) y $90.000; lista de Equipo nueva (amplificadores de guitarra y bajo, batería en dos partes, monitores, consola). Release Patch.
 - 2026-11-30 Links de música: se guarda el link completo (resuelve la mitad del pendiente; el reproductor embebido sigue abierto).
 - 2026-11-30 Foco en bandas; músicos sueltos en pestaña aparte, ligada al estado "Buscando músico".
 - 2026-11-30 Primero prototipo HTML con datos de ejemplo para validar antes de construir.
@@ -79,6 +94,7 @@
 - [ ] Privacidad: texto con consentimiento al registrarse, borrar cuenta, reportar reseñas; revisar Ley 25.326 (protección de datos personales) antes de abrir al público.
 - [ ] Contactos (WhatsApp, Instagram, mail) visibles solo para usuarios ingresados.
 - [ ] Confirmar cuotas del plan Spark al crear el proyecto; avisos por ahora solo dentro de la app.
+- [ ] **Módulo de reglas configurables** (próximas entregas): valores de tickets (paso, mínimo, tope) con mensajes de aviso, y lista de Equipo configurable, desde un módulo de Administrador → Configuraciones.
 - [ ] Zonas: lista fija (CABA, GBA Norte/Oeste/Sur, La Plata, Interior) o por partido/localidad.
 
 ## 6. Datos técnicos clave
