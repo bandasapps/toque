@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="app-version" content="v0.0.1">
+<meta name="theme-color" content="#16130f">
+<title>TOQUE · BandaBuscaBanda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* VOICE calmo con pulso de sótano rockero/indie · IDEA un cartel de fechas: poco por vez, se abre al tocar
+     PICTURE la lista de bandas misma · COLOUR negro cálido con grano, crema, naranja amplificador, ámbar
+     TYPE Figtree 300–600 · LAYOUT una columna, barra inferior, detalle a lo largo */
+  :root{--bg:#f7f6f3;--card:#fff;--ink:#24232b;--mut:#8a8893;--line:#e9e6e0;--acc:#dd6847;--accs:#fbece6;--ok:#3f9b75;--oks:#e5f3ec;--wn:#c98a1b;--wns:#faf0db;--no:#b9b6bf;--r:18px}
+  *{box-sizing:border-box;min-width:0}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  button,input,select{font:inherit;color:inherit}
+  a{color:var(--acc);text-decoration:none}
+  .wrap{max-width:620px;margin:0 auto;padding:0 18px}
+  header{position:sticky;top:0;z-index:40;background:rgba(247,246,243,.94);backdrop-filter:blur(8px)}
+  .hd{display:flex;align-items:center;gap:10px;height:60px}
+  .logo{font-weight:600;font-size:22px;letter-spacing:-.01em}
+  .logo i{font-style:normal;color:var(--acc)}
+  .sp{flex:1}
+  .av{width:38px;height:38px;border-radius:50%;background:var(--accs);color:var(--acc);border:0;font-weight:600;cursor:pointer}
+  .back{border:0;background:none;font-size:16px;color:var(--mut);cursor:pointer;padding:8px 0}
+  main{padding-bottom:110px}
+  h1{font-size:28px;font-weight:500;line-height:1.15;margin:8px 0 4px;letter-spacing:-.01em}
+  .lead{color:var(--mut);margin:0 0 18px}
+  .pills{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px;scrollbar-width:none}
+  .pills::-webkit-scrollbar{display:none}
+  .pill{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 15px;cursor:pointer;font-size:15px;white-space:nowrap}
+  .pill.on{border-color:var(--ink);background:var(--ink);color:#fff}
+  .item{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:0;border-radius:var(--r);padding:16px 18px;margin-bottom:10px;cursor:pointer;box-shadow:0 1px 0 var(--line)}
+  .item .t{font-size:17px;font-weight:600}
+  .item .s{font-size:14px;color:var(--mut);margin-top:1px}
+  .item .bd{flex:1}
+  .pct{font-weight:600;font-size:17px;color:var(--acc)}
+  .pct small{display:block;font-size:11px;font-weight:400;color:var(--mut);text-align:right;margin-top:-2px}
+  .chev{color:#c7c4cc;font-size:20px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .d-disp{background:var(--ok)}.d-busca{background:#8a73d8}.d-vac,.d-grab{background:var(--wn)}.d-inac{background:var(--no)}
+  .count{font-size:14px;color:var(--mut);margin:0 2px 10px}
+  .empty{text-align:center;color:var(--mut);padding:40px 10px}
+  /* detalle */
+  .hero{padding:6px 0 18px}
+  .hero .s{color:var(--mut)}
+  .match{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:var(--r);padding:16px 18px;margin-bottom:12px}
+  .ring{flex:none;width:54px;height:54px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--accs) 0);display:grid;place-items:center;position:relative;font-weight:600;font-size:15px}
+  .ring:before{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--card)}
+  .ring span{position:relative}
+  details.why summary{cursor:pointer;color:var(--acc);font-size:15px;list-style:none}
+  details.why summary::-webkit-details-marker{display:none}
+  .why ul{list-style:none;padding:0;margin:8px 0 0;font-size:15px}
+  .why li{padding:3px 0}.why .y{color:var(--ok)}.why .n{color:var(--mut)}
+  .sec{background:var(--card);border-radius:var(--r);padding:16px 18px;margin-bottom:12px}
+  .sec h2{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--mut)}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+  .kv:first-of-type{border-top:0}
+  .kv b{font-weight:500;text-align:right}
+  .note{font-size:14px;color:var(--mut)}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{background:var(--bg);border-radius:999px;padding:4px 12px;font-size:14px}
+  .bar{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(247,246,243,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+  .bar .wrap{display:flex;gap:10px;padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+  .btn{flex:1;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:13px 16px;font-weight:500;font-size:16px;cursor:pointer;text-align:center}
+  .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  .btn.done{background:var(--accs);border-color:var(--accs);color:var(--acc)}
+  .btn.sm{flex:none;padding:9px 14px;font-size:15px}
+  /* barra de pestañas */
+  .tabs{display:flex}
+  .tabs button{flex:1;border:0;background:none;padding:9px 4px 7px;cursor:pointer;color:var(--mut);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .tabs button.on{color:var(--ink);font-weight:500}
+  .tabs button{position:relative}.tabs .b{position:absolute;top:3px;left:calc(50% + 6px);background:var(--acc);color:#fff;border-radius:9px;font-size:10px;padding:0 5px}
+  /* hoja inferior */
+  .ov{position:fixed;inset:0;background:rgba(36,35,43,.35);z-index:60;display:none}
+  .ov.on{display:block}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--card);border-radius:22px 22px 0 0;max-height:82vh;overflow:auto;transform:translateY(100%);visibility:hidden;transition:transform .25s ease,visibility .25s}
+  .sheet.on{transform:none;visibility:visible}
+  .sheet .wrap{padding:10px 20px calc(20px + env(safe-area-inset-bottom))}
+  .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 14px}
+  .sheet h3{font-size:20px;font-weight:500;margin:0 0 12px}
+  .opt{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;border-top:1px solid var(--line);padding:14px 2px;font-size:16px;cursor:pointer;text-align:left}
+  .opt:first-of-type{border-top:0}
+  .opt .ck{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:13px}
+  .opt.on .ck{background:var(--acc);border-color:var(--acc);color:#fff}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:15px}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  label.f{display:block;font-size:14px;color:var(--mut);margin:16px 0 6px}
+  input[type=text],input[type=number],input[type=date],input[type=email],input[type=url],select{width:100%;background:var(--bg);border:1px solid transparent;border-radius:12px;padding:12px 14px;font-size:16px;outline:none}
+  input:focus,select:focus{border-color:var(--acc)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .acts{display:flex;gap:10px;margin-top:18px}
+  .seg{display:flex;background:#ecebe6;border-radius:12px;padding:3px;margin-bottom:14px}
+  .seg button{flex:1;border:0;background:none;padding:9px;border-radius:10px;cursor:pointer;color:var(--mut);font-size:15px}
+  .seg button.on{background:var(--card);color:var(--ink);font-weight:500}
+  .prog{height:6px;background:#ecebe6;border-radius:9px;overflow:hidden;margin:10px 0 18px}
+  .prog i{display:block;height:100%;background:var(--acc);border-radius:9px}
+  .stepck{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:14px;color:#fff}
+  .stepck.ok{background:var(--ok);border-color:var(--ok)}
+  .mini{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+  .mini:first-child{border-top:0}
+  .mini .bd{flex:1}
+  .x{border:0;background:none;color:var(--mut);font-size:18px;cursor:pointer;padding:4px 8px}
+  .toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:#fff;padding:11px 18px;border-radius:14px;transition:.25s;z-index:90;pointer-events:none;max-width:88vw;text-align:center}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .login{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
+  .login.on{display:flex}
+  .login .in{max-width:360px;width:100%;text-align:center}
+  .login .logo{font-size:44px}
+  .login .btn{display:block;width:100%;margin-top:10px}
+  .proto{font-size:13px;color:var(--mut);text-align:center;padding:18px 0 0}
+  .vs-ver{background:transparent!important;border-color:var(--line)!important;color:var(--mut)!important}
+  .post{align-items:flex-start}
+  .dt{flex:none;width:50px;text-align:center;background:var(--bg);border-radius:12px;padding:6px 0 5px;line-height:1.1}
+  .dt b{display:block;font-size:22px;font-weight:600}.dt span{font-size:12px;color:var(--mut);text-transform:capitalize}
+  .badge{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;margin-bottom:4px}
+  .b-busca{background:var(--accs);color:#b9472a}.b-incompleta{background:var(--wns);color:#94620a}.b-cerrada{background:var(--oks);color:#2b7656}
+  .hero .badge{margin-bottom:2px}
+  .kv.lk{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;cursor:pointer;color:var(--ink);font-size:15px}
+  .kv.libre span{color:var(--mut)}.kv.libre{border-top-style:dashed}
+  .opt.tipo{cursor:pointer;gap:12px}.opt.tipo input{width:22px;height:22px;accent-color:var(--acc);flex:none}
+  .tabs button{font-size:11px}
+  .estr{color:#e0a526;letter-spacing:1px}
+  .stars{display:flex;gap:6px;margin:6px 0 4px}.stars button{border:0;background:none;font-size:36px;line-height:1;color:#ddd8cf;cursor:pointer;padding:0 2px}.stars button.on{color:#e0a526}
+  textarea{width:100%;background:var(--bg);border:1px solid transparent;border-radius:12px;padding:12px 14px;font:inherit;font-size:16px;outline:none;resize:vertical}textarea:focus{border-color:var(--acc)}
+  .rev{padding:12px 0;border-top:1px solid var(--line);font-size:15px}.rev:first-of-type{border-top:0}
+  .lk2{border:0;background:none;padding:0;font-weight:500;cursor:pointer;color:var(--ink)}
+  .rk{flex:none;width:26px;text-align:center;font-weight:600;color:var(--mut)}
+  /* ===== Propuesta C: negro cálido + naranja ===== */
+  :root{color-scheme:dark;--bg:#16130f;--card:#29221c;--ink:#f4ece1;--mut:#a69a8b;--line:#4a3e33;--acc:#f07a42;--accs:#33221a;--accb:#c95b22;--acct:#ff9f6e;--ok:#8fcfae;--oks:#1d2e26;--wn:#f2ac3e;--wns:#3a2c15;--no:#6d6358}
+  body{background-color:var(--bg);background-image:radial-gradient(120% 60% at 50% -10%,#2a1a10 0%,transparent 60%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.07'/%3E%3C/svg%3E");background-attachment:fixed}
+  header,.bar{background:rgba(22,19,15,.92)}
+  .item,.sec,.match{box-shadow:0 0 0 1px var(--line),0 6px 14px -8px #000c}
+  .item{margin-bottom:12px}
+  .item:hover{box-shadow:0 0 0 1px #ff6a2b66}
+  .chev{color:#6d6358}
+  .pill.on,.chip.on{background:var(--accs);border-color:#8a4423;color:var(--acct)}
+  .pill,.chip{background:transparent}
+  .seg,.prog{background:#2c2620}
+  .seg button.on{background:#302822;color:var(--acct)}
+  .btn{background:var(--card)}
+  .btn.pri{background:var(--accb);border-color:var(--accb);color:#fbefe4;font-weight:500}
+  .btn.done{background:var(--accs);border-color:#6b3a22;color:var(--acct)}
+  .b-busca{background:var(--accs);color:#ff9a6b}.b-incompleta{background:var(--wns);color:var(--wn)}.b-cerrada{background:var(--oks);color:var(--ok)}
+  .dt{background:#2e2620}.dt b{color:var(--acc)}
+  .av{background:var(--accs);color:var(--acct);box-shadow:0 0 0 1px #6b3a22}
+  .estr,.stars button.on{color:var(--wn)}.stars button{color:#4a4037}
+  .toast{background:var(--ink);color:#16130f}
+  .ov{background:rgba(0,0,0,.55)}
+  .ring:before{background:var(--card)}
+  .sheet{box-shadow:0 -1px 0 var(--line)}
+  input[type=text],input[type=number],input[type=date],input[type=email],input[type=url],select,textarea{background:#16130f;border-color:var(--line)}
+  .opt .ck{border-color:#5a4f44}.opt.on .ck{background:var(--accb);border-color:var(--accb)}
+  .item:hover{box-shadow:0 0 0 1px #c95b22aa,0 6px 14px -8px #000c}
+  .proto a,.why summary,.tabs button.on{color:var(--acc)}
+  .vs-ver{color:var(--mut)!important}
+  @media (prefers-reduced-motion:reduce){.sheet,.toast{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap hd" id="hd"></div></header>
+<main class="wrap" id="main"></main>
+<nav class="bar" id="tabbar"><div class="wrap tabs" style="padding:4px 8px calc(4px + env(safe-area-inset-bottom))">
+  <button data-tab="fechas"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>Fechas</button>
+  <button data-tab="buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>Buscar</button>
+  <button data-tab="matches"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Matches<span class="b" id="bM" hidden></span></span></button>
+  <button data-tab="musicos"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Músicos</button>
+  <button data-tab="banda"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/></svg>Mi banda</button>
+</div></nav>
+<nav class="bar" id="actbar" hidden><div class="wrap" id="actin"></div></nav>
+<div class="ov" id="ov"></div>
+<div class="sheet" id="sheet"><div class="wrap"><div class="grab"></div><div id="shin"></div></div></div>
+<div class="login" id="login"><div class="in">
+  <div class="logo">to<i>q</i>ue</div>
+  <p class="lead" style="margin-top:10px">Encontrá bandas para compartir fecha, sonido y público.</p>
+  <button class="btn" data-login="google">Entrar con Google</button>
+  <button class="btn" data-login="email">Entrar con email</button>
+  <p class="note" style="margin-top:16px">Prototipo: el ingreso es simulado.</p>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+/* ================== Datos base ================== */
+const ZONAS = ["CABA","GBA Norte","GBA Oeste","GBA Sur","La Plata","Interior"];
+const LOCALES = {bar:"Bar / pub (hasta 100)",club:"Club / sala (100–400)",teatro:"Teatro / sala grande (400+)",aire:"Festival / aire libre"};
+const GENEROS = ["Rock","Pop","Indie","Punk","Metal","Stoner","Blues","Funk","Reggae","Ska","Cumbia","Jazz","Folk","Tango","Hip hop","Electrónica"];
+const ESTADOS = {disp:"Disponible",vac:"De vacaciones",grab:"Grabando disco",inac:"Inactiva",busca:"Buscando músico"};
+const INSTR = ["Voz","Guitarra","Bajo","Batería","Teclados","Vientos","Percusión","DJ / Máquinas"];
+const EQUIPOS = {"Batería":"🥁 Batería","Bajo":"🎸 Amp. de bajo","Guitarra":"🎸 Amp. de guitarra","Teclados":"🎹 Teclado","PA":"🔊 PA / sonido"};
+const KEY = "toque_proto_v1";
+const hoy = () => new Date().toISOString().slice(0,10);
+const addD = n => { const d=new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+
+function ejemplo(){
+  const B = (id,nombre,generos,zona,o) => Object.assign({id,nombre,generos,zona,wa:"",ig:"",mail:"",links:[],shows:[],musicos:[],equipoZonas:[],estado:"disp",pausas:[],buscaInstr:"",likes:[]},o);
+  return {
+    me:"b1", logged:false,
+    bandas:[
+      B("b1","Los Faroles",["Rock","Blues"],"CABA",{wa:"5491100000001",ig:"losfaroles",links:["youtube","spotify"],
+        shows:[{zona:"CABA",local:"bar",pub:80,pmin:3000,pmax:5000,arr:70},{zona:"CABA",local:"club",pub:180,pmin:5000,pmax:8000,arr:60}],
+        musicos:[{rol:"Batería",eq:"Pearl Export 5 cuerpos",pot:"",ap:true},{rol:"Bajo",eq:"Ampeg BA-210",pot:"450 W",ap:true},{rol:"Guitarra",eq:"Fender Hot Rod Deluxe",pot:"40 W",ap:false}],
+        equipoZonas:["CABA"],likes:["b2","b4"]}),
+      B("b2","Marea Baja",["Indie","Rock","Pop"],"CABA",{ig:"mareabajaok",wa:"5491100000002",links:["spotify","youtube","youtube"],
+        shows:[{zona:"CABA",local:"club",pub:250,pmin:6000,pmax:9000,arr:65},{zona:"GBA Norte",local:"bar",pub:70,pmin:4000,pmax:6000,arr:70}],
+        musicos:[{rol:"Teclados",eq:"Nord Electro 6",pot:"",ap:true},{rol:"PA",eq:"2 cajas QSC K12.2",pot:"2000 W",ap:true}],
+        equipoZonas:["CABA","GBA Norte"],likes:["b1"]}),
+      B("b3","Cardo Negro",["Metal","Stoner"],"GBA Oeste",{ig:"cardonegro.band",links:["youtube"],
+        shows:[{zona:"GBA Oeste",local:"bar",pub:120,pmin:4000,pmax:6000,arr:75},{zona:"CABA",local:"club",pub:200,pmin:6000,pmax:9000,arr:60}],
+        musicos:[{rol:"Guitarra",eq:"Marshall JCM800 + caja 4x12",pot:"100 W",ap:true},{rol:"Bajo",eq:"Orange Terror Bass",pot:"500 W",ap:false}],
+        equipoZonas:["GBA Oeste"],estado:"grab",pausas:[{desde:addD(-10),hasta:addD(20),mot:"grab"}]}),
+      B("b4","La Sudestada Funk",["Funk","Jazz","Pop"],"CABA",{wa:"5491100000004",ig:"sudestadafunk",links:["spotify"],
+        shows:[{zona:"CABA",local:"bar",pub:90,pmin:4000,pmax:7000,arr:70},{zona:"La Plata",local:"club",pub:150,pmin:5000,pmax:7000,arr:65}],
+        musicos:[{rol:"Batería",eq:"Gretsch Catalina Jazz",pot:"",ap:true},{rol:"Vientos",eq:"Micrófonos propios",pot:"",ap:false}],
+        equipoZonas:["CABA","La Plata"],estado:"busca",buscaInstr:"Bajo",likes:["b1"]}),
+      B("b5","Mala Junta",["Punk","Ska"],"GBA Sur",{ig:"malajunta.punk",links:["youtube","youtube"],
+        shows:[{zona:"GBA Sur",local:"bar",pub:100,pmin:2500,pmax:4000,arr:80},{zona:"CABA",local:"bar",pub:60,pmin:3000,pmax:4500,arr:75}],
+        musicos:[{rol:"Batería",eq:"Mapex Tornado",pot:"",ap:true}],equipoZonas:["GBA Sur"]}),
+      B("b6","Niebla del Delta",["Folk","Indie"],"GBA Norte",{mail:"niebladelta@ejemplo.com",links:["spotify","youtube"],
+        shows:[{zona:"GBA Norte",local:"club",pub:150,pmin:5000,pmax:7000,arr:60},{zona:"CABA",local:"teatro",pub:450,pmin:9000,pmax:14000,arr:55}],
+        musicos:[{rol:"PA",eq:"Behringer X32 + 4 monitores",pot:"",ap:true}],equipoZonas:["GBA Norte","CABA"],
+        pausas:[{desde:addD(5),hasta:addD(25),mot:"vac"}],likes:["b2"]}),
+      B("b7","Cumbia Sideral",["Cumbia","Reggae"],"La Plata",{wa:"5492210000007",ig:"cumbiasideral",links:["youtube"],
+        shows:[{zona:"La Plata",local:"aire",pub:600,pmin:4000,pmax:6000,arr:60},{zona:"La Plata",local:"club",pub:300,pmin:5000,pmax:7000,arr:65}],
+        musicos:[{rol:"Percusión",eq:"Congas LP + timbales",pot:"",ap:true}],equipoZonas:["La Plata"]}),
+      B("b8","Hollín",["Rock","Stoner","Blues"],"CABA",{ig:"hollin.rock",links:["spotify","youtube"],
+        shows:[{zona:"CABA",local:"bar",pub:70,pmin:3000,pmax:5000,arr:70}],
+        musicos:[{rol:"Bajo",eq:"Fender Rumble 500",pot:"500 W",ap:true},{rol:"Guitarra",eq:"Vox AC30",pot:"30 W",ap:true}],
+        equipoZonas:["CABA"],estado:"inac"}),
+      B("b9","Trueno Azul",["Rock","Pop"],"Interior",{ig:"truenoazul",links:["youtube"],
+        shows:[{zona:"Interior",local:"club",pub:200,pmin:4000,pmax:6000,arr:65},{zona:"CABA",local:"bar",pub:60,pmin:3500,pmax:5000,arr:70}],
+        musicos:[{rol:"Batería",eq:"Tama Imperialstar",pot:"",ap:true}],equipoZonas:["Interior"],estado:"busca",buscaInstr:"Voz",likes:["b1"]})
+    ],
+    musicos:[
+      {id:"m1",nombre:"Vale R.",instr:"Bajo",generos:["Funk","Jazz","Pop"],zona:"CABA",contacto:"ig: valebajo",eq:"Markbass CMD 121P (500 W)"},
+      {id:"m2",nombre:"Tomi G.",instr:"Batería",generos:["Rock","Punk"],zona:"GBA Sur",contacto:"wa: 11-0000-0010",eq:"Sin equipo propio"},
+      {id:"m3",nombre:"Juli M.",instr:"Voz",generos:["Rock","Blues","Pop"],zona:"GBA Norte",contacto:"ig: juli.canta",eq:"Mic Shure Beta 58"}
+    ]
+  };
+}
+
+/* ================== Estado ================== */
+let S; try{ S = JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){}
+if(!S || !S.bandas) S = ejemplo();
+const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+const $ = s => document.querySelector(s);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const me = () => S.bandas.find(b=>b.id===S.me) || S.bandas[0];
+const band = id => S.bandas.find(b=>b.id===id);
+let tab = "buscar", segM = "bandas";
+let Q = {generos:[], zona:"", local:"", fecha:"", pubMin:"", precioMax:"", equipo:[], soloDisp:true};
+let abiertas = {basico:true};
+
+function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("on"),2200); }
+
+/* Estado efectivo en una fecha: las pausas programadas mandan sobre el estado manual */
+function estadoEn(b, fecha){
+  const f = fecha || hoy();
+  const p = (b.pausas||[]).find(p=>p.desde<=f && f<=p.hasta);
+  return p ? p.mot : b.estado;
+}
+const disponible = (b,f) => ["disp","busca"].includes(estadoEn(b,f));
+const zonasDe = b => [...new Set([b.zona, ...b.shows.map(s=>s.zona)])];
+
+/* Visibilidad del equipo: la banda lo ofrece en esa zona Y quien busca también toca en esa zona */
+function equipoVisible(b, zona){
+  if(!zona || b.id===S.me) return b.id===S.me;
+  return b.equipoZonas.includes(zona) && zonasDe(me()).includes(zona);
+}
+
+/* ================== Puntaje de coincidencia ================== */
+function puntuar(b){
+  const m = me(), why = [], gq = Q.generos.length ? Q.generos : m.generos;
+  let pts = 0, max = 0;
+  // Géneros (40)
+  max += 40; const comun = b.generos.filter(g=>gq.includes(g));
+  if(comun.length){ pts += Math.min(40, 20 + comun.length*10); why.push(["ok", comun.join(", ")]); } else why.push(["no","otros géneros"]);
+  // Zona (25)
+  const zona = Q.zona || m.zona;
+  max += 25; if(zonasDe(b).includes(zona)){ pts += 25; why.push(["ok","toca en "+zona]); } else why.push(["no","no toca en "+zona]);
+  // Tipo de local (10)
+  const sh = b.shows.filter(s=>(!Q.zona||s.zona===Q.zona) && (!Q.local||s.local===Q.local));
+  if(Q.local){ max += 10; if(sh.length){ pts += 10; why.push(["ok",LOCALES[Q.local].split(" (")[0]]); } else why.push(["no","otro tipo de local"]); }
+  // Disponibilidad (15)
+  max += 15; if(disponible(b, Q.fecha)){ pts += 15; why.push(["ok", Q.fecha ? "libre el "+fmtF(Q.fecha) : "disponible"]); } else why.push(["no", ESTADOS[estadoEn(b,Q.fecha)]]);
+  // Público (5) y precio (5)
+  if(Q.pubMin){ max += 5; const ok = sh.some(s=>s.pub>=+Q.pubMin); if(ok){ pts+=5; why.push(["ok","+"+Q.pubMin+" personas"]); } else why.push(["no","menos público"]); }
+  if(Q.precioMax){ max += 5; const ok = sh.some(s=>s.pmin<=+Q.precioMax); if(ok){ pts+=5; why.push(["ok","ticket ≤ $"+(+Q.precioMax).toLocaleString("es-AR")]); } else why.push(["no","ticket más caro"]); }
+  // Equipo pedido
+  if(Q.equipo.length){ max += 10; const vis = equipoVisible(b, zona);
+    const tiene = Q.equipo.filter(e=>b.musicos.some(x=>x.ap && x.rol===e));
+    if(vis && tiene.length===Q.equipo.length){ pts += 10; why.push(["v","aporta "+tiene.map(e=>EQUIPOS[e].slice(3)).join(", ")]); }
+    else why.push(["no","no aporta ese equipo acá"]); }
+  return {p: Math.round(pts/max*100), why, zona};
+}
+const fmtF = f => f ? f.split("-").reverse().slice(0,2).join("/") : "";
+
+
+/* ================== Propuesta B: presentación ================== */
+let V = {detalle:null, paso:null, fecha:null};
+tab = "fechas";
+/* ---------- Fechas publicadas ---------- */
+const TIPOS = {busca:"Se busca banda", incompleta:"Grilla incompleta", cerrada:"Próximo toque"};
+const TIPOS_D = {busca:"Tenés la idea o el lugar y buscás bandas para armarla de cero.", incompleta:"La fecha va sí o sí, pero faltan bandas para completar la grilla.", cerrada:"Todo armado: la publicás para que la vean y vayan."};
+let segF = "todas";
+function fechasEjemplo(){
+  const F = (id,tipo,org,dd,hora,zona,local,lugar,grilla,libres,generos,o) => Object.assign({id,tipo,org,fecha:addD(dd),hora,zona,local,lugar,grilla,libres,generos,pub:0,ticket:0,arr:0,equipo:[],nota:"",post:[]},o);
+  return [
+    F("f1","busca","b2",9,"21:00","CABA","bar","Bar La Rueda Loca",[{id:"b2"}],2,["Rock","Indie","Blues"],{pub:90,ticket:5000,arr:70,equipo:["PA","Batería"],nota:"Queremos armar una noche de 3 bandas. Hay batería y sonido; traer amplis."}),
+    F("f2","incompleta","b6",16,"20:30","GBA Norte","club","Club Los Aromos",[{id:"b6"},{nombre:"Las Pardas"}],1,["Folk","Indie","Pop"],{pub:180,ticket:7000,arr:60,equipo:["PA"],nota:"Fecha confirmada. Falta una banda que abra.",menores:{t:"hasta",h:23}}),
+    F("f3","cerrada","b4",12,"22:00","CABA","club","Sala Cósmica",[{id:"b4"},{id:"b8"},{nombre:"Kumbia Kiwi"}],0,["Funk","Jazz"],{pub:250,ticket:8000,nota:"Noche de groove. Anticipadas por Instagram.",menores:{t:"no",h:22}}),
+    F("f4","busca","b5",21,"21:30","GBA Sur","bar","",[{id:"b5"}],2,["Punk","Ska","Rock"],{pub:100,ticket:4000,arr:80,nota:"Buscamos lugar y bandas para una fecha punk en zona sur. Sumate y la armamos."}),
+    F("f5","incompleta","b1",26,"21:00","CABA","bar","El Galpón de Tito",[{id:"b1"},{id:"b2"}],1,["Rock","Blues","Stoner"],{pub:80,ticket:5000,arr:70,equipo:["Batería","Bajo"],nota:"Ponemos batería y ampli de bajo."}),
+    F("f6","cerrada","b7",6,"19:00","La Plata","aire","Plaza del Bosque (festival)",[{id:"b7"},{nombre:"Sonido Ruta 2"},{nombre:"Las del Barrio"}],0,["Cumbia","Reggae"],{pub:600,ticket:0,nota:"Entrada libre y gratuita.",menores:{t:"acomp",h:22}})
+  ];
+}
+const fdia = f => new Date(f+"T12:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"short"});
+const nombreG = g => g.id ? (band(g.id)||{nombre:"?"}).nombre : g.nombre;
+function encaja(f){
+  const m = me();
+  if(f.tipo==="cerrada" || f.org===m.id || f.grilla.some(g=>g.id===m.id)) return false;
+  return f.generos.some(g=>m.generos.includes(g)) && zonasDe(m).includes(f.zona) && disponible(m, f.fecha);
+}
+function tarjetaF(f){
+  const d = new Date(f.fecha+"T12:00"), o = band(f.org)||{nombre:"?"};
+  const sub = f.tipo==="cerrada" ? f.grilla.map(nombreG).join(" + ") : `Organiza ${o.nombre} · ${f.libres===1?"falta 1 banda":"faltan "+f.libres+" bandas"}`;
+  return `<button class="item post" data-fecha="${f.id}">
+    <div class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString("es-AR",{month:"short"}).replace(".","")}</span></div>
+    <div class="bd"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span>
+      <div class="t">${esc(f.lugar||"Lugar a definir")} · ${esc(f.zona)}</div>
+      <div class="s">${esc(sub)}</div>${encaja(f)?`<div class="s" style="color:var(--ok)">✓ Encaja con tu banda</div>`:""}</div><span class="chev">›</span></button>`;
+}
+function vFechas(){
+  const m = me();
+  let l = S.fechas.filter(f=>f.fecha>=hoy()).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  l = segF==="mias" ? l.filter(f=>f.org===m.id || f.grilla.some(g=>g.id===m.id)) : segF==="todas" ? l : l.filter(f=>f.tipo===segF);
+  const pill = (k,t) => `<button class="pill ${segF===k?"on":""}" data-segf="${k}">${t}</button>`;
+  const segH = `<div class="seg"><button data-segfl="fechas" class="${segFL==="fechas"?"on":""}">Fechas</button><button data-segfl="locales" class="${segFL==="locales"?"on":""}">Mejores locales</button></div>`;
+  if(segFL==="locales"){ $("#main").innerHTML = `<h1>Mejores locales</h1><p class="lead">Según la experiencia de las bandas que tocaron ahí.</p>${segH}${vLocales()}`; return; }
+  $("#main").innerHTML = `<h1>Fechas</h1><p class="lead">Lo que están armando las bandas.</p>${segH}
+    <button class="btn pri" style="width:100%;margin-bottom:14px" data-paso="publicar">＋ Publicar una fecha</button>
+    <div class="pills">${pill("todas","Todas")}${pill("busca","Se busca banda")}${pill("incompleta","Grilla incompleta")}${pill("cerrada","Próximo toque")}${pill("mias","Mías")}</div>
+    ${l.map(tarjetaF).join("") || `<div class="empty">No hay fechas para mostrar.</div>`}`;
+}
+function vFecha(f){
+  const m = me(), o = band(f.org)||{nombre:"?"}, soy = f.org===m.id, estoy = f.grilla.some(g=>g.id===m.id), post = f.post.includes(m.id);
+  $("#main").innerHTML = `
+    <div class="hero"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span><h1>${esc(f.lugar||"Lugar a definir")}</h1>
+      <div class="s">${fdia(f.fecha)} · ${esc(f.hora)} h · ${esc(f.zona)} · ${esc(LOCALES[f.local].split(" (")[0])}</div></div>
+    ${encaja(f)?`<div class="match" style="padding:12px 18px"><div style="color:var(--ok)">✓ Encaja con tu banda: género, zona y disponibilidad.</div></div>`:""}
+    <div class="sec"><h2>Grilla</h2>
+      ${f.grilla.map(g=>g.id&&g.id!==m.id?`<button class="kv lk" data-det="${g.id}"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza ":""}›</b></button>`:`<div class="kv"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza":""}</b></div>`).join("")}
+      ${Array.from({length:f.libres},()=>`<div class="kv libre"><span>Lugar libre</span><b>¿tu banda?</b></div>`).join("")}</div>
+    ${f.tipo!=="cerrada"?`<div class="sec"><h2>Qué buscan</h2><div class="tags" style="margin-bottom:8px">${f.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div>
+      ${f.pub?`<div class="kv"><span>Público esperado</span><b>~${f.pub} personas</b></div>`:""}
+      ${f.ticket?`<div class="kv"><span>Ticket</span><b>${fmt$(f.ticket)}</b></div>`:""}
+      ${f.arr?`<div class="kv"><span>Arreglo</span><b>${f.arr}% de la puerta</b></div>`:""}</div>`
+    : `<div class="sec"><h2>Entrada</h2><div class="kv"><span>Ticket</span><b>${f.ticket?fmt$(f.ticket):"Gratis"}</b></div></div>`}
+    ${f.equipo.length?`<div class="sec"><h2>Equipo en el lugar</h2><div class="tags">${f.equipo.map(k=>`<span class="tag">${esc(EQUIPOS[k].slice(3))}</span>`).join("")}</div></div>`:""}
+    ${(()=>{ const l=loc(f.loc); if(!l) return `<div class="sec"><h2>El lugar</h2><p class="note" style="margin:0">A definir.</p></div>`; const p=prom(l);
+      return `<div class="sec"><h2>El lugar</h2><button class="kv lk" data-loc="${l.id}"><span><span class="estr">${est(p)}</span> ${l.res.length?n1(p)+" · "+l.res.length+" exp.":"sin experiencias"}</span><b style="color:var(--acc)">Ver reputación ›</b></button>${filasLocal(l)}</div>`; })()}
+    <div class="sec"><h2>Menores de edad</h2><p style="margin:0">${esc(menTxt(f.menores))}</p></div>
+    ${f.nota?`<div class="sec"><h2>Nota</h2><p style="margin:0">${esc(f.nota)}</p></div>`:""}
+    ${soy&&f.post.length?`<div class="sec"><h2>Se postularon (${f.post.length})</h2>${f.post.map(id=>`<div class="mini"><div class="bd">${esc((band(id)||{}).nombre)}</div><button class="btn sm" data-det="${id}">Ver</button><button class="btn sm pri" data-sumar="${id}" ${f.libres?"":"disabled"}>Sumar</button></div>`).join("")}</div>`:""}
+    <div class="sec"><h2>Organiza</h2><button class="kv lk" data-det="${o.id}" ${soy?"disabled":""}><span>${esc(o.nombre)}${soy?" (vos)":""}</span><b>${soy?"":"›"}</b></button></div>`;
+  $("#actin").innerHTML = soy ? `<button class="btn" data-act="borrarF">Quitar publicación</button>`
+    : f.tipo==="cerrada" ? `<button class="btn pri" data-act="compartirF">Compartir</button>${o.wa?`<a class="btn" href="https://wa.me/${esc(o.wa)}" target="_blank" rel="noopener">Escribir</a>`:""}`
+    : estoy ? `<button class="btn done" disabled>✓ Estás en la grilla</button>`
+    : `<button class="btn ${post?"done":"pri"}" data-act="postular">${post?"✓ Te postulaste":"Me postulo"}</button>${o.wa?`<a class="btn" href="https://wa.me/${esc(o.wa)}" target="_blank" rel="noopener">Escribir</a>`:o.ig?`<a class="btn" href="https://instagram.com/${esc(o.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
+}
+/* ---------- Locales: características y reputación ---------- */
+const COMIDA = {comida:"Comida y bebida", bebida:"Sólo bebida", nc:"No confirmado"};
+const SINO = {si:"Sí", no:"No", nc:"No confirmado"};
+const MENORES = {acomp:"Acompañados de un mayor, a toda hora", hasta:"Permitido hasta las {h} h", no:"No se permite el acceso a menores", ne:"No especificado"};
+const PDF_DEMO = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";
+let segFL = "fechas", expN = 0;
+function localesEjemplo(){
+  const L = (id,nombre,zona,tipo,o,res) => Object.assign({id,nombre,zona,tipo,ig:"",carta:"",comida:"nc",acceso:"nc",bano:"nc",res:res.map(([b,n,txt,d])=>({b,n,txt,f:addD(-d)}))},o);
+  return [
+    L("l1","Bar La Rueda Loca","CABA","bar",{ig:"larueda.loca",carta:PDF_DEMO,comida:"comida",acceso:"si",bano:"no"},[["b1",4,"Buen sonido y pagan en la noche. El escenario es chico para 5.",20],["b5",5,"Muy buena onda del encargado, nos dejó probar sonido con tiempo.",45],["b8",3,"Lindo lugar, pero la batería de la casa está gastada.",70]]),
+    L("l2","Club Los Aromos","GBA Norte","club",{ig:"club.losaromos",carta:"https://example.com",comida:"comida",acceso:"si",bano:"si"},[["b6",5,"Impecable: camarín, monitores y público que escucha.",15],["b2",4,"Muy bien todo; el horario se atrasó una hora.",60]]),
+    L("l3","Sala Cósmica","CABA","club",{ig:"salacosmica",comida:"bebida",acceso:"si",bano:"si"},[["b4",5,"La mejor sala para tocar funk: sonido y luces de primera.",10],["b8",5,"Técnico de sala excelente.",33],["b1",4,"Muy buena, algo cara la barra.",90]]),
+    L("l4","El Galpón de Tito","CABA","bar",{ig:"galpondetito",comida:"bebida",acceso:"no",bano:"no"},[["b1",4,"Siempre bien, acústica cruda pero honesta.",12],["b3",3,"Mucho calor en verano.",80]]),
+    L("l5","Plaza del Bosque (festival)","La Plata","aire",{comida:"comida",acceso:"si"},[["b7",4,"Gran convocatoria, organización correcta.",40]]),
+    L("l6","Antro 77","CABA","bar",{ig:"antro77",comida:"bebida"},[["b2",2,"Llegamos y no había sonidista; se resolvió tarde.",25],["b5",3,"Zafa para empezar.",55]])
+  ];
+}
+function asegurar(){
+  if(!S.locales) S.locales = localesEjemplo();
+  if(!S.fechas) S.fechas = fechasEjemplo();
+  S.fechas.forEach(f=>{
+    if(!f.menores) f.menores = {t: f.tipo==="cerrada"?"acomp":"ne", h:22};
+    if(f.loc===undefined){
+      let l = f.lugar && S.locales.find(x=>x.nombre.toLowerCase()===f.lugar.toLowerCase());
+      if(!l && f.lugar){ l = {id:"l"+Date.now()+Math.floor(Math.random()*999),nombre:f.lugar,zona:f.zona,tipo:f.local,ig:"",carta:"",comida:"nc",acceso:"nc",bano:"nc",res:[]}; S.locales.push(l); }
+      f.loc = l ? l.id : "";
+    }
+  });
+}
+const loc = id => (S.locales||[]).find(l=>l.id===id);
+const prom = l => l.res.length ? l.res.reduce((a,r)=>a+r.n,0)/l.res.length : 0;
+const est = n => "★".repeat(Math.round(n)) + "☆".repeat(5-Math.round(n));
+const n1 = n => n.toLocaleString("es-AR",{minimumFractionDigits:1,maximumFractionDigits:1});
+const menTxt = m => MENORES[m.t].replace("{h}", m.h);
+function filasLocal(l){
+  return `<div class="kv"><span>Comida</span><b>${COMIDA[l.comida]}</b></div>
+    <div class="kv"><span>Acceso para movilidad reducida</span><b>${SINO[l.acceso]}</b></div>
+    <div class="kv"><span>Baño apto en planta baja</span><b>${SINO[l.bano]}</b></div>
+    ${l.ig?`<a class="kv" href="https://instagram.com/${esc(l.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(l.ig)} ›</b></a>`:""}
+    ${l.carta?`<button class="kv lk" data-act="carta" data-url="${esc(l.carta)}"><span>Carta</span><b>Ver ›</b></button>`:""}`;
+}
+function abrirHoja(h){ $("#shin").innerHTML = h; $("#ov").classList.add("on"); $("#sheet").classList.add("on"); }
+function hojaCarta(url){
+  const src = /\.pdf($|[?#])/i.test(url) ? "https://docs.google.com/viewer?embedded=true&url="+encodeURIComponent(url) : url;
+  abrirHoja(`<h3>Carta</h3><iframe src="${esc(src)}" title="Carta del lugar" style="width:100%;height:62vh;border:0;border-radius:12px;background:var(--bg)"></iframe>
+    <p class="note">Si no se ve, el sitio no permite vista previa.</p><div class="acts"><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Abrir en otra pestaña ↗</a><button class="btn pri" data-act="cerrar">Cerrar</button></div>`);
+}
+function hojaExp(l){
+  const mia = l.res.find(r=>r.b===S.me); expN = mia ? mia.n : 0;
+  abrirHoja(`<h3>Tu experiencia en ${esc(l.nombre)}</h3><p class="note" style="margin-top:-6px">Queda como referencia para las demás bandas.</p>
+    <div class="stars" id="stars">${[1,2,3,4,5].map(i=>`<button data-star="${i}" class="${i<=expN?"on":""}" aria-label="${i} estrellas">★</button>`).join("")}</div>
+    <label class="f">Comentario</label><textarea id="expT" rows="4" placeholder="Sonido, trato, pago, horarios…">${esc(mia?mia.txt:"")}</textarea>
+    <div class="acts"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="pubExp">Publicar</button></div>`);
+}
+function vLocal(l){
+  const p = prom(l), mias = l.res.find(r=>r.b===S.me);
+  const prox = S.fechas.filter(f=>f.loc===l.id && f.fecha>=hoy()).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  $("#main").innerHTML = `
+    <div class="hero"><h1>${esc(l.nombre)}</h1><div class="s">${esc(l.zona)} · ${esc(LOCALES[l.tipo].split(" (")[0])}</div></div>
+    <div class="match"><div style="font-size:34px;font-weight:500;line-height:1">${l.res.length?n1(p):"–"}</div><div><div class="estr">${est(p)}</div><div class="note">${l.res.length} experiencia${l.res.length!==1?"s":""} de bandas</div></div></div>
+    <div class="sec"><h2>El lugar</h2>${filasLocal(l)}</div>
+    ${prox.length?`<p class="count" style="margin-top:18px">Próximas fechas acá</p>${prox.map(tarjetaF).join("")}`:""}
+    <div class="sec"><h2>Experiencias</h2>${l.res.slice().sort((a,b)=>b.f.localeCompare(a.f)).map(r=>`<div class="rev"><div><span class="estr">${est(r.n)}</span> <button class="lk2" data-det="${r.b}" ${r.b===S.me?"disabled":""}>${esc((band(r.b)||{nombre:"?"}).nombre)}${r.b===S.me?" (vos)":""}</button> <span class="note">· ${fmtF(r.f)}</span></div><div>${esc(r.txt)}</div></div>`).join("") || `<p class="note" style="margin:0">Todavía nadie contó su experiencia.</p>`}</div>`;
+  $("#actin").innerHTML = `<button class="btn ${mias?"":"pri"}" data-act="exp">${mias?"Editar mi experiencia":"★ Contar mi experiencia"}</button>`;
+}
+function vLocales(){
+  const l = S.locales.slice().sort((a,b)=>(prom(b)-prom(a)) || (b.res.length-a.res.length));
+  return l.map((x,i)=>`<button class="item" data-loc="${x.id}"><span class="rk">${x.res.length?i+1:"–"}</span><div class="bd"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.zona)} · ${esc(LOCALES[x.tipo].split(" (")[0])}</div></div>
+    <div class="pct" style="color:var(--ink)">${x.res.length?`<span class="estr">★</span> ${n1(prom(x))}<small>${x.res.length} exp.</small>`:`<small>sin exp.</small>`}</div><span class="chev">›</span></button>`).join("");
+}
+
+function formPublicar(){
+  const m = me(), o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
+  return `<h1>Publicar una fecha</h1><p class="lead">Elegí qué tipo de anuncio es.</p>
+    ${Object.entries(TIPOS).map(([k,t],i)=>`<label class="opt tipo"><span><span class="badge b-${k}">${t}</span><span class="note" style="display:block">${TIPOS_D[k]}</span></span><input type="radio" name="tipo" value="${k}" ${i===0?"checked":""}></label>`).join("")}
+    <div class="two"><div><label class="f">Día</label><input type="date" id="nF" value="${addD(14)}"></div><div><label class="f">Hora</label><input type="text" id="nH" value="21:00"></div></div>
+    <div class="two" id="boxZona"><div><label class="f">Zona</label><select id="nZ">${o(ZONAS.map(z=>[z,z]),m.zona)}</select></div><div><label class="f">Tipo de local</label><select id="nL">${o(Object.entries(LOCALES).map(([k,t])=>[k,t.split(" (")[0]]),"bar")}</select></div></div>
+    <label class="f">Lugar</label><select id="nLoc"><option value="">A definir</option>${S.locales.map(l=>`<option value="${l.id}">${esc(l.nombre)} · ${esc(l.zona)}</option>`).join("")}<option value="nuevo">＋ Local nuevo</option></select>
+    <div id="boxNuevo" hidden><div class="sec" style="margin-top:12px">
+      <label class="f" style="margin-top:0">Nombre del local</label><input type="text" id="lN">
+      <div class="two"><div><label class="f">Instagram del local</label><input type="text" id="lI" placeholder="sin @"></div><div><label class="f">Carta (link web o PDF)</label><input type="url" id="lC" placeholder="https://"></div></div>
+      <label class="f">Comida</label><select id="lCo">${Object.entries(COMIDA).map(([k,t])=>`<option value="${k}" ${k==="nc"?"selected":""}>${t}</option>`).join("")}</select>
+      <div><div><label class="f">Acceso para movilidad reducida</label><select id="lA">${Object.entries(SINO).map(([k,t])=>`<option value="${k}" ${k==="nc"?"selected":""}>${t}</option>`).join("")}</select></div><div><label class="f">Baño apto en planta baja</label><select id="lB">${Object.entries(SINO).map(([k,t])=>`<option value="${k}" ${k==="nc"?"selected":""}>${t}</option>`).join("")}</select></div></div>
+    </div></div>
+    <label class="f">Menores de edad</label><select id="nMe">${Object.entries(MENORES).map(([k,t])=>`<option value="${k}" ${k==="ne"?"selected":""}>${t.replace("{h}","…")}</option>`).join("")}</select>
+    <div id="boxHora" hidden><label class="f">¿Hasta qué hora?</label><input type="number" id="nMh" min="0" max="23" value="22"></div>
+    <label class="f">Otras bandas ya confirmadas</label><input type="text" id="nO" placeholder="Separadas por coma (opcional)">
+    <div id="boxLib"><label class="f">¿Cuántas bandas faltan?</label><input type="number" id="nN" min="1" max="6" value="2"></div>
+    <label class="f">Géneros que buscan</label><div class="chips">${GENEROS.map(g=>`<button class="chip ${m.generos.includes(g)?"on":""}" data-fg="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+    <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100"></div><div><label class="f">Ticket ($, 0 = gratis)</label><input type="number" id="nT" placeholder="5000"></div></div>
+    <div id="boxArr"><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70"></div>
+    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip" data-fe="${k}">${esc(t.slice(3))}</button>`).join("")}</div>
+    <label class="f">Nota</label><input type="text" id="nNo" placeholder="Algo más que convenga saber">
+    <div class="acts" style="margin-top:24px"><button class="btn" data-act="back">Cancelar</button><button class="btn pri" data-act="publicarF">Publicar</button></div>`;
+}
+
+const nGen = () => Q.generos.length;
+const fmt$ = n => "$" + (+n).toLocaleString("es-AR");
+const dotE = e => `<span class="dot d-${e}"></span>`;
+const matchesDe = () => { const m=me(); return S.bandas.filter(b=>b.id!==m.id && m.likes.includes(b.id) && b.likes.includes(m.id)); };
+
+function header(){
+  const h = $("#hd");
+  if(V.detalle || V.paso || V.fecha || V.local) h.innerHTML = `<button class="back" data-act="back">‹ Volver</button><div class="sp"></div>`;
+  else h.innerHTML = `<div class="logo">to<i>q</i>ue</div><button id="verBtn" class="vs-ver" type="button">v—</button><div class="sp"></div><button class="av" data-act="quien" title="Cambiar de banda (prototipo)">${esc(me().nombre[0])}</button>`;
+  if(window.VS && $("#verBtn")) { const b=$("#verBtn"); b.textContent=window.VS.version; b.onclick=window.VS.abrir; }
+}
+function render(){
+  header();
+  $("#login").classList.toggle("on", !S.logged);
+  asegurar(); save();
+  const det = !!(V.detalle || V.fecha || V.local);
+  $("#tabbar").hidden = det || !!V.paso; $("#actbar").hidden = !det;
+  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on", b.dataset.tab===tab));
+  const n = matchesDe().length; $("#bM").hidden=!n; $("#bM").textContent=n;
+  if(V.detalle) return vDetalle(band(V.detalle));
+  if(V.local) return vLocal(loc(V.local));
+  if(V.fecha) return vFecha(S.fechas.find(f=>f.id===V.fecha));
+  if(V.paso) return vPaso(V.paso);
+  ({fechas:vFechas, buscar:vBuscar, matches:vMatches, musicos:vMusicos, banda:vBanda})[tab]();
+}
+
+/* ---------- Buscar: primer nivel sintético ---------- */
+function vBuscar(){
+  const m = me(), zona = Q.zona || m.zona;
+  let lista = S.bandas.filter(b=>b.id!==m.id).map(b=>({b, r:puntuar(b)}));
+  if(Q.soloDisp) lista = lista.filter(x=>disponible(x.b, Q.fecha));
+  lista.sort((a,b)=>b.r.p-a.r.p);
+  const masN = [Q.local,Q.pubMin,Q.precioMax].filter(Boolean).length + Q.equipo.length + (Q.soloDisp?0:1);
+  $("#main").innerHTML = `
+    <h1>Bandas para tocar<br>en ${esc(zona)}</h1>
+    <p class="lead">${Q.fecha ? "El "+fmtF(Q.fecha) : "Cualquier fecha"} · ordenadas por afinidad con ${esc(m.nombre)}</p>
+    <div class="pills">
+      <button class="pill ${Q.zona?"on":""}" data-sheet="zona">Zona${Q.zona?": "+esc(Q.zona):""}</button>
+      <button class="pill ${Q.fecha?"on":""}" data-sheet="fecha">Fecha${Q.fecha?": "+fmtF(Q.fecha):""}</button>
+      <button class="pill ${nGen()?"on":""}" data-sheet="genero">Género${nGen()?" ("+nGen()+")":""}</button>
+      <button class="pill ${masN?"on":""}" data-sheet="mas">Más filtros${masN?" ("+masN+")":""}</button>
+    </div>
+    <div class="count">${lista.length} banda${lista.length!==1?"s":""}</div>
+    ${lista.map(({b,r})=>{ const e=estadoEn(b,Q.fecha); return `
+      <button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}</div>
+        <div class="s">${dotE(e)}${esc(b.generos.slice(0,2).join(" · "))} · ${esc(b.zona)}</div></div>
+        <div class="pct">${r.p}%<small>afinidad</small></div><span class="chev">›</span></button>`; }).join("")
+      || `<div class="empty">No hay bandas con esos criterios.<br><button class="btn sm" style="margin-top:12px" data-act="limpiar">Limpiar filtros</button></div>`}
+    <p class="proto">Prototipo con datos de ejemplo · <a href="#" data-act="reset">Restablecer</a></p>`;
+}
+
+/* ---------- Hoja de cada criterio ---------- */
+function hoja(cual){
+  const m = me(); let h = "";
+  if(cual==="zona") h = `<h3>¿Dónde es el show?</h3>${[["", "La de mi banda ("+m.zona+")"],...ZONAS.map(z=>[z,z])].map(([v,t])=>`<button class="opt ${Q.zona===v?"on":""}" data-q="zona" data-v="${esc(v)}">${esc(t)}<span class="ck">${Q.zona===v?"✓":""}</span></button>`).join("")}`;
+  if(cual==="fecha") h = `<h3>¿Para qué fecha?</h3><input type="date" id="fF" value="${Q.fecha}"><p class="note">Se muestran las bandas que no tienen vacaciones, grabación ni inactividad ese día.</p><div class="acts"><button class="btn" data-act="sinFecha">Cualquier fecha</button><button class="btn pri" data-act="okFecha">Aplicar</button></div>`;
+  if(cual==="genero") h = `<h3>Géneros</h3><p class="note" style="margin-top:-6px">Sin marcar, se usan los de tu banda (${esc(m.generos.join(", "))}).</p><div class="chips">${GENEROS.map(g=>`<button class="chip ${Q.generos.includes(g)?"on":""}" data-qg="${esc(g)}">${esc(g)}</button>`).join("")}</div><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`;
+  if(cual==="mas") h = `<h3>Más filtros</h3>
+    <label class="f">Tipo de local</label><select id="fL">${[["","Cualquiera"],...Object.entries(LOCALES)].map(([v,t])=>`<option value="${v}" ${Q.local===v?"selected":""}>${esc(t)}</option>`).join("")}</select>
+    <div class="two"><div><label class="f">Público mínimo</label><input type="number" id="fP" min="0" step="10" value="${Q.pubMin}" placeholder="100"></div><div><label class="f">Ticket hasta</label><input type="number" id="fT" min="0" step="500" value="${Q.precioMax}" placeholder="6000"></div></div>
+    <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t.slice(3))}</button>`).join("")}</div>
+    <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fD" ${Q.soloDisp?"checked":""} style="width:20px;height:20px"> Solo bandas disponibles</label>
+    <div class="acts"><button class="btn" data-act="limpiar">Limpiar</button><button class="btn pri" data-act="okMas">Aplicar</button></div>`;
+  if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en el prototipo.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}`;
+  $("#shin").innerHTML = h; $("#ov").classList.add("on"); $("#sheet").classList.add("on");
+}
+function cerrarHoja(){ $("#ov").classList.remove("on"); $("#sheet").classList.remove("on"); }
+
+/* ---------- Detalle de banda: todo a lo largo ---------- */
+function vDetalle(b){
+  const r = puntuar(b), zona = r.zona, e = estadoEn(b,Q.fecha), m = me();
+  const yo = m.likes.includes(b.id), el = b.likes.includes(m.id);
+  const aporta = b.musicos.filter(x=>x.ap), vis = equipoVisible(b, zona);
+  const pausas = (b.pausas||[]).filter(p=>p.hasta>=hoy());
+  $("#main").innerHTML = `
+    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${dotE(e)}${ESTADOS[e]}${e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):""} · ${esc(b.zona)}</div></div>
+    <div class="match"><div class="ring" style="--p:${r.p}"><span>${r.p}%</span></div><div style="flex:1">
+      <div style="font-weight:500">${yo&&el?"🤝 Hicieron match":"Afinidad con "+esc(m.nombre)}</div>
+      <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>
+    <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div></div>
+    ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv" href="https://${l==="spotify"?"open.spotify.com/search/":"www.youtube.com/results?search_query="}${encodeURIComponent(b.nombre)}" target="_blank" rel="noopener"><span>${l==="spotify"?"Spotify":"YouTube"} · tema ${i+1}</span><b>›</b></a>`).join("")}</div>`:""}
+    ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${fmt$(s.pmin)} a ${fmt$(s.pmax)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
+    ${aporta.length?`<div class="sec"><h2>Equipo que aportan</h2>${vis ? aporta.map(x=>`<div class="kv"><span>${esc(x.rol)}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
+      : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
+    <div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>
+    <div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>`;
+  $("#actin").innerHTML = `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}">${yo?"✓ Te interesa":"Me interesa"}</button>${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
+}
+
+/* ---------- Matches ---------- */
+function filaSimple(b, extra){ const e=estadoEn(b); return `<button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}</div><div class="s">${dotE(e)}${extra||esc(b.generos.slice(0,2).join(" · ")+" · "+b.zona)}</div></div><span class="chev">›</span></button>`; }
+function vMatches(){
+  const m = me(), mt = matchesDe();
+  const lesInt = S.bandas.filter(b=>b.likes.includes(m.id) && !m.likes.includes(b.id));
+  const pend = S.bandas.filter(b=>m.likes.includes(b.id) && !b.likes.includes(m.id));
+  $("#main").innerHTML = `<h1>Matches</h1><p class="lead">Cuando las dos bandas marcan "Me interesa".</p>
+    ${mt.map(b=>filaSimple(b)).join("") || `<div class="empty">Todavía no hay matches.</div>`}
+    ${lesInt.length?`<p class="count" style="margin-top:22px">Les interesa tu banda</p>${lesInt.map(b=>filaSimple(b)).join("")}`:""}
+    ${pend.length?`<p class="count" style="margin-top:22px">Esperando respuesta</p>${pend.map(b=>filaSimple(b)).join("")}`:""}`;
+}
+
+/* ---------- Músicos ---------- */
+function vMusicos(){
+  const buscan = S.bandas.filter(b=>estadoEn(b)==="busca" && b.id!==S.me);
+  $("#main").innerHTML = `<h1>Músicos</h1><p class="lead">Bandas que buscan integrante y músicos libres.</p>
+    <div class="seg"><button data-seg="bandas" class="${segM==="bandas"?"on":""}">Bandas que buscan</button><button data-seg="sueltos" class="${segM==="sueltos"?"on":""}">Músicos libres</button></div>
+    ${segM==="bandas" ? (buscan.map(b=>filaSimple(b, "Buscan "+esc(b.buscaInstr||"músico")+" · "+esc(b.zona))).join("") || `<div class="empty">Ninguna banda está buscando ahora.</div>`)
+      : S.musicos.map(x=>`<details class="item" style="display:block;cursor:default"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px"><div class="bd"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.instr)} · ${esc(x.zona)}</div></div><span class="chev">›</span></summary>
+          <div class="kv" style="margin-top:10px"><span>Géneros</span><b>${esc(x.generos.join(", ")||"—")}</b></div><div class="kv"><span>Equipo</span><b>${esc(x.eq)}</b></div><div class="kv"><span>Contacto</span><b>${esc(x.contacto)}</b></div></details>`).join("")
+        + `<button class="btn" style="width:100%;margin-top:6px" data-paso="musico">＋ Anotarme como músico</button>`}`;
+}
+
+/* ---------- Mi banda: pasos de a uno ---------- */
+const PASOS = [
+  ["estado","Estado", b=>true, b=>ESTADOS[estadoEn(b)]],
+  ["basico","Lo básico", b=>!!(b.nombre&&b.generos.length&&b.zona&&(b.wa||b.ig||b.mail)), b=>b.generos.slice(0,2).join(", ")+" · "+b.zona],
+  ["links","Tu música", b=>(b.links||[]).length>0, b=>(b.links||[]).length+" de 5 links"],
+  ["shows","Dónde tocan", b=>b.shows.length>0, b=>b.shows.length?b.shows.length+" zona"+(b.shows.length>1?"s":"")+" / local"+(b.shows.length>1?"es":""):"Sin cargar"],
+  ["equipo","Equipo", b=>b.musicos.length>0&&b.equipoZonas.length>0, b=>b.musicos.length?b.musicos.length+" equipo"+(b.musicos.length>1?"s":"")+" · "+(b.equipoZonas.join(", ")||"sin zona"):"Sin cargar"]
+];
+function vBanda(){
+  const b = me(), ok = PASOS.filter(p=>p[2](b)).length;
+  $("#main").innerHTML = `<h1>${esc(b.nombre)}</h1><p class="lead" style="margin-bottom:0">${ok===5?"Perfil completo 🤘":ok+" de 5 pasos · con todo completo aparecés mejor en las búsquedas"}</p>
+    <div class="prog"><i style="width:${ok/5*100}%"></i></div>
+    ${PASOS.map(([id,t,f,res],i)=>`<button class="item" data-paso="${id}"><span class="stepck ${f(b)?"ok":""}">${f(b)?"✓":""}</span><div class="bd"><div class="t">${t}${i<2?"":` <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span>`}</div><div class="s">${esc(res(b))}</div></div><span class="chev">›</span></button>`).join("")}`;
+}
+function vPaso(id){
+  const b = me(); let h = "";
+  const chipsH = (list, sel, attr) => `<div class="chips">${list.map(([v,t])=>`<button class="chip ${sel.includes(v)?"on":""}" data-${attr}="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
+  const o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
+  if(id==="estado") h = `<h1>Estado</h1><p class="lead">Cómo figura la banda ahora y en fechas futuras.</p>
+    ${Object.entries(ESTADOS).map(([k,t])=>`<button class="opt ${b.estado===k?"on":""}" data-est="${k}">${dotE(k)}${t}<span class="ck">${b.estado===k?"✓":""}</span></button>`).join("")}
+    ${b.estado==="busca"?`<label class="f">¿Qué músico buscan?</label><select id="bBusca">${o([["","Elegí"],...INSTR.map(x=>[x,x])],b.buscaInstr)}</select>`:""}
+    <div class="sec" style="margin-top:22px;padding:14px 16px"><h2>Programado</h2>${(b.pausas||[]).map((p,i)=>`<div class="mini"><div class="bd">${ESTADOS[p.mot]}<div class="note">${fmtF(p.desde)} al ${fmtF(p.hasta)}</div></div><button class="x" data-del="pausas" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Nada programado.</p>`}</div>
+    <div class="two"><div><label class="f">Desde</label><input type="date" id="pD" value="${hoy()}"></div><div><label class="f">Hasta</label><input type="date" id="pH" value="${addD(14)}"></div></div>
+    <label class="f">Motivo</label><select id="pM">${o([["vac","Vacaciones"],["grab","Grabando disco"],["inac","Inactiva"],["busca","Buscando músico"]],"vac")}</select>
+    <div class="acts"><button class="btn" data-act="addPausa">Programar</button></div>`;
+  if(id==="basico") h = `<h1>Lo básico</h1><p class="lead">Lo mínimo para aparecer en las búsquedas.</p>
+    <label class="f">Nombre de la banda</label><input type="text" id="bN" value="${esc(b.nombre)}">
+    <label class="f">Géneros</label>${chipsH(GENEROS.map(g=>[g,g]), b.generos, "bg")}
+    <label class="f">Zona</label><select id="bZ">${o(ZONAS.map(z=>[z,z]), b.zona)}</select>
+    <label class="f">WhatsApp</label><input type="text" id="bW" value="${esc(b.wa)}" placeholder="549…">
+    <label class="f">Instagram</label><input type="text" id="bI" value="${esc(b.ig)}" placeholder="sin @">
+    <label class="f">Email</label><input type="email" id="bM" value="${esc(b.mail)}">
+    <p class="note">Con un contacto alcanza.</p>`;
+  if(id==="links") h = `<h1>Tu música</h1><p class="lead">Hasta 5 temas de YouTube o Spotify.</p>
+    <div class="sec">${(b.links||[]).map((l,i)=>`<div class="mini"><div class="bd">${l==="spotify"?"Spotify":"YouTube"} · tema ${i+1}</div><button class="x" data-del="links" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Todavía no hay links.</p>`}</div>
+    ${(b.links||[]).length<5?`<input type="url" id="lU" placeholder="Pegá un link"><div class="acts"><button class="btn" data-act="addLink">Agregar</button></div>`:""}`;
+  if(id==="shows") h = `<h1>Dónde tocan</h1><p class="lead">Una fila por zona y tipo de local.</p>
+    <div class="sec">${b.shows.map((s,i)=>`<div class="mini"><div class="bd">${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}<div class="note">~${s.pub} personas · ${fmt$(s.pmin)}–${fmt$(s.pmax)} · ${s.arr}% puerta</div></div><button class="x" data-del="shows" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
+    <div class="two"><div><label class="f">Zona</label><select id="sZ">${o(ZONAS.map(z=>[z,z]), b.zona)}</select></div><div><label class="f">Local</label><select id="sL">${o(Object.entries(LOCALES).map(([k,t])=>[k,t.split(" (")[0]]),"bar")}</select></div></div>
+    <div class="two"><div><label class="f">Público aprox.</label><input type="number" id="sP" placeholder="80"></div><div><label class="f">% de la puerta</label><input type="number" id="sA" placeholder="70"></div></div>
+    <div class="two"><div><label class="f">Ticket desde</label><input type="number" id="sMin" placeholder="3000"></div><div><label class="f">Ticket hasta</label><input type="number" id="sMax" placeholder="5000"></div></div>
+    <div class="acts"><button class="btn" data-act="addShow">Agregar</button></div>`;
+  if(id==="equipo") h = `<h1>Equipo</h1><p class="lead">Lo ven solo las bandas que buscan en las zonas que marques y que también tocan ahí.</p>
+    <div class="sec">${b.musicos.map((x,i)=>`<div class="mini"><div class="bd">${esc(x.rol)}: ${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}<div class="note"><label><input type="checkbox" data-apo="${i}" ${x.ap?"checked":""}> Lo presta</label></div></div><button class="x" data-del="musicos" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
+    <label class="f">Zonas donde lo llevan</label>${chipsH(ZONAS.map(z=>[z,z]), b.equipoZonas, "ez")}
+    <label class="f">Agregar: instrumento</label><select id="eR">${o([...INSTR,"PA"].map(x=>[x,x]),"Batería")}</select>
+    <div class="two"><div><label class="f">Marca / modelo</label><input type="text" id="eE"></div><div><label class="f">Potencia</label><input type="text" id="eP" placeholder="450 W"></div></div>
+    <div class="acts"><button class="btn" data-act="addEq">Agregar</button></div>`;
+  if(id==="musico") h = `<h1>Anotarme como músico</h1><p class="lead">Para que te encuentren las bandas que buscan.</p>
+    <label class="f">Nombre</label><input type="text" id="mN">
+    <div class="two"><div><label class="f">Instrumento</label><select id="mI">${o(INSTR.map(x=>[x,x]),"")}</select></div><div><label class="f">Zona</label><select id="mZ">${o(ZONAS.map(z=>[z,z]),"")}</select></div></div>
+    <label class="f">Contacto</label><input type="text" id="mC" placeholder="ig, wa o email">
+    <label class="f">Equipo propio</label><input type="text" id="mE" placeholder="opcional">
+    <div class="acts"><button class="btn pri" data-act="addMus">Anotarme</button></div>`;
+  if(id==="publicar"){ $("#main").innerHTML = formPublicar();
+    document.querySelectorAll('[name=tipo]').forEach(r=>r.onchange=()=>{ const c=document.querySelector('[name=tipo]:checked').value==="cerrada"; $("#boxLib").hidden=c; $("#boxArr").hidden=c; });
+    $("#nLoc").onchange=()=>{ const v=$("#nLoc").value; $("#boxNuevo").hidden=v!=="nuevo"; $("#boxZona").hidden=!!v&&v!=="nuevo"; };
+    $("#nMe").onchange=()=>{ $("#boxHora").hidden=$("#nMe").value!=="hasta"; };
+    return; }
+  $("#main").innerHTML = h + (id!=="musico"?`<div class="acts" style="margin-top:28px"><button class="btn pri" data-act="back">Listo</button></div>`:"");
+  const ch = (sel, k) => { const el=$(sel); if(el) el.onchange=()=>{ b[k]=el.value.trim(); save(); }; };
+  ch("#bN","nombre"); ch("#bW","wa"); ch("#bI","ig"); ch("#bM","mail"); ch("#bZ","zona"); ch("#bBusca","buscaInstr");
+  document.querySelectorAll("[data-apo]").forEach(c=>c.onchange=()=>{ b.musicos[c.dataset.apo].ap=c.checked; save(); });
+}
+
+/* ---------- Eventos ---------- */
+const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
+document.addEventListener("click", e=>{
+  const t = e.target.closest("button,a[data-act]"); if(!t) return;
+  const d = t.dataset, b = me();
+  if(d.tab){ tab=d.tab; V={detalle:null,paso:null,fecha:null}; render(); scrollTo(0,0); }
+  else if(d.fecha){ V.fecha=d.fecha; render(); scrollTo(0,0); }
+  else if(d.loc){ V.local=d.loc; V.detalle=null; render(); scrollTo(0,0); }
+  else if(d.segfl){ segFL=d.segfl; render(); }
+  else if(d.star){ expN=+d.star; document.querySelectorAll("[data-star]").forEach(x=>x.classList.toggle("on", +x.dataset.star<=expN)); }
+  else if(d.segf){ segF=d.segf; render(); }
+  else if(d.fg||d.fe){ t.classList.toggle("on"); }
+  else if(d.sumar){ const f=S.fechas.find(x=>x.id===V.fecha); if(f.libres<1) return; f.post=f.post.filter(x=>x!==d.sumar); f.grilla.push({id:d.sumar}); f.libres--; if(!f.libres){ f.tipo="cerrada"; toast("¡Grilla completa! Ahora es Próximo toque"); } else toast("Sumada a la grilla"); save(); render(); }
+  else if(d.det){ V.detalle=d.det; render(); scrollTo(0,0); }
+  else if(d.paso){ V.paso=d.paso; render(); scrollTo(0,0); }
+  else if(d.sheet){ hoja(d.sheet); }
+  else if(d.q==="zona"){ Q.zona=d.v; cerrarHoja(); render(); }
+  else if(d.qg){ tog(Q.generos,d.qg); t.classList.toggle("on"); render(); }
+  else if(d.qe){ tog(Q.equipo,d.qe); t.classList.toggle("on"); }
+  else if(d.quien){ S.me=d.quien; save(); cerrarHoja(); toast("Ahora sos "+me().nombre); render(); }
+  else if(d.like){ tog(b.likes,d.like); save(); if(b.likes.includes(d.like)&&band(d.like).likes.includes(b.id)) toast("🤝 ¡Match con "+band(d.like).nombre+"!"); render(); }
+  else if(d.login){ S.logged=true; save(); render(); toast("Ingresaste (simulado)"); }
+  else if(d.bg){ tog(b.generos,d.bg); t.classList.toggle("on"); save(); }
+  else if(d.ez){ tog(b.equipoZonas,d.ez); t.classList.toggle("on"); save(); }
+  else if(d.est){ b.estado=d.est; save(); render(); }
+  else if(d.del){ b[d.del].splice(+d.i,1); save(); render(); }
+  else if(d.act){
+    const a = d.act;
+    if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
+    else if(a==="postular"){ const f=S.fechas.find(x=>x.id===V.fecha); tog(f.post,b.id); save(); toast(f.post.includes(b.id)?"Te postulaste: le avisamos a "+band(f.org).nombre:"Postulación retirada"); render(); }
+    else if(a==="compartirF"){ const f=S.fechas.find(x=>x.id===V.fecha); const txt=`Próximo toque: ${f.grilla.map(nombreG).join(" + ")} · ${fdia(f.fecha)} ${f.hora} h · ${f.lugar} (${f.zona})`; try{ navigator.clipboard.writeText(txt).then(()=>toast("Texto copiado para compartir"),()=>toast(txt)); }catch(x){ toast(txt); } }
+    else if(a==="borrarF"){ if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Seguro? Tocá de nuevo"; return; } S.fechas=S.fechas.filter(x=>x.id!==V.fecha); save(); V={detalle:null,paso:null,fecha:null}; tab="fechas"; toast("Publicación quitada"); render(); }
+    else if(a==="publicarF"){ const fe=$("#nF").value; if(!fe||fe<hoy()) return toast("Elegí un día desde hoy");
+      const tipo=document.querySelector('[name=tipo]:checked').value, otras=$("#nO").value.split(",").map(x=>x.trim()).filter(Boolean);
+      const gs=[...document.querySelectorAll("[data-fg].on")].map(x=>x.dataset.fg); if(!gs.length) return toast("Marcá al menos un género");
+      const lv=$("#nLoc").value; let l=null, zona=$("#nZ").value, tl=$("#nL").value;
+      if(lv==="nuevo"){ const nn=$("#lN").value.trim(); if(!nn) return toast("Poné el nombre del local");
+        l={id:"l"+Date.now(),nombre:nn,zona,tipo:tl,ig:$("#lI").value.trim().replace(/^@/,""),carta:$("#lC").value.trim(),comida:$("#lCo").value,acceso:$("#lA").value,bano:$("#lB").value,res:[]}; S.locales.push(l); }
+      else if(lv){ l=loc(lv); zona=l.zona; tl=l.tipo; }
+      const f={id:"f"+Date.now(),tipo,org:b.id,fecha:fe,hora:$("#nH").value.trim()||"21:00",zona,local:tl,loc:l?l.id:"",lugar:l?l.nombre:"",grilla:[{id:b.id},...otras.map(n=>({nombre:n}))],libres:tipo==="cerrada"?0:Math.max(1,+$("#nN").value||1),generos:gs,pub:+$("#nP").value||0,ticket:+$("#nT").value||0,arr:tipo==="cerrada"?0:(+$("#nA").value||0),equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe),nota:$("#nNo").value.trim(),menores:{t:$("#nMe").value,h:+$("#nMh").value||22},post:[]};
+      S.fechas.push(f); save(); V={detalle:null,paso:null,fecha:f.id}; tab="fechas"; segFL="fechas"; toast("Fecha publicada"); render(); scrollTo(0,0); }
+    else if(a==="carta"){ hojaCarta(t.dataset.url); }
+    else if(a==="exp"){ hojaExp(loc(V.local)); }
+    else if(a==="pubExp"){ if(!expN) return toast("Elegí de 1 a 5 estrellas"); const l=loc(V.local); l.res=l.res.filter(r=>r.b!==S.me); l.res.push({b:S.me,n:expN,txt:$("#expT").value.trim(),f:hoy()}); save(); cerrarHoja(); toast("¡Gracias! Tu experiencia quedó publicada"); render(); }
+    else if(a==="quien") hoja("quien");
+    else if(a==="cerrar") cerrarHoja();
+    else if(a==="okFecha"){ Q.fecha=$("#fF").value; cerrarHoja(); render(); }
+    else if(a==="sinFecha"){ Q.fecha=""; cerrarHoja(); render(); }
+    else if(a==="okMas"){ Q.local=$("#fL").value; Q.pubMin=$("#fP").value; Q.precioMax=$("#fT").value; Q.soloDisp=$("#fD").checked; cerrarHoja(); render(); }
+    else if(a==="limpiar"){ Q={generos:[],zona:"",local:"",fecha:"",pubMin:"",precioMax:"",equipo:[],soloDisp:true}; cerrarHoja(); render(); }
+    else if(a==="reset"){ e.preventDefault(); if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Seguro? Tocá de nuevo"; setTimeout(()=>{delete t.dataset.ok; t.textContent="Restablecer";},4000); return; } S=ejemplo(); S.logged=true; save(); toast("Datos de ejemplo restablecidos"); render(); }
+    else if(a==="addPausa"){ const f=$("#pD").value,h=$("#pH").value; if(!f||!h||h<f) return toast("Revisá las fechas"); b.pausas.push({desde:f,hasta:h,mot:$("#pM").value}); save(); render(); toast("Programado"); }
+    else if(a==="addLink"){ const u=$("#lU").value.toLowerCase(); if(!/youtu|spotify/.test(u)) return toast("Tiene que ser de YouTube o Spotify"); b.links.push(u.includes("spotify")?"spotify":"youtube"); save(); render(); }
+    else if(a==="addShow"){ const p=+$("#sP").value,mi=+$("#sMin").value,mx=+$("#sMax").value; if(!p||!mi||!mx) return toast("Completá público y precios"); b.shows.push({zona:$("#sZ").value,local:$("#sL").value,pub:p,pmin:Math.min(mi,mx),pmax:Math.max(mi,mx),arr:+$("#sA").value||0}); save(); render(); }
+    else if(a==="addEq"){ const q=$("#eE").value.trim(); if(!q) return toast("Completá marca / modelo"); b.musicos.push({rol:$("#eR").value,eq:q,pot:$("#eP").value.trim(),ap:true}); save(); render(); }
+    else if(a==="addMus"){ const n=$("#mN").value.trim(), c=$("#mC").value.trim(); if(!n||!c) return toast("Completá nombre y contacto"); S.musicos.unshift({id:"m"+Date.now(),nombre:n,instr:$("#mI").value,zona:$("#mZ").value,contacto:c,eq:$("#mE").value.trim()||"Sin detalle",generos:[]}); save(); segM="sueltos"; V.paso=null; tab="musicos"; render(); toast("¡Listo! Ya figurás"); }
+  }
+  else if(d.seg){ segM=d.seg; render(); }
+});
+$("#ov").onclick = cerrarHoja;
+render();
+}
+</script>
+<!-- ===== Versión (estándar caja de apps) ===== -->
+<!-- ===== Versión (estándar caja de apps) — bloque autónomo =====
+     Requiere en el <head>: <meta name="app-version" content="vX.Y.Z">
+     y en el encabezado: <button id="verBtn" class="vs-ver" type="button">v—</button>
+     (o, si la app ya muestra su propio texto de versión, marcar ese elemento con data-vs-open:
+      al tocarlo abre el diálogo y no se le cambia el texto).
+     1) El número escrito en el HTML se ve siempre (sin conexión, Apps Script, caché vieja).
+     2) Fecha y Changelog desde las Releases de GitHub (sin conexión: última copia guardada).
+     3) Si GitHub tiene una versión más alta: aviso "Hay una versión nueva, recargá". -->
+<style>
+  .vs-ver{border:1px solid #d0d5dd;background:#fff;color:#555;font:600 12px system-ui,sans-serif;padding:3px 10px;border-radius:999px;cursor:pointer;vertical-align:middle}
+  .vs-ver.new,[data-vs-open].new{border-color:#d97706;color:#d97706}
+  [data-vs-open]{cursor:pointer}
+  .vs-upd{display:none;position:sticky;top:0;z-index:9998;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;background:#f59e0b;color:#1c1f26;font:14px system-ui,sans-serif}
+  .vs-upd.on{display:flex}
+  .vs-upd button,.vs-dlg .vs-acts button,.vs-dlg .vs-acts a{border:1px solid #c9ced6;border-radius:10px;padding:8px 13px;background:#fff;color:#1c1f26;font:14px system-ui,sans-serif;cursor:pointer;text-decoration:none}
+  .vs-upd button{border-color:#1c1f26;background:#1c1f26;color:#fff}
+  .vs-dlg{border:1px solid #d0d5dd;border-radius:16px;padding:20px;max-width:min(560px,92vw);width:100%;font:15px/1.45 system-ui,sans-serif;color:#1c1f26;background:#fff}
+  .vs-dlg h3{margin:0 0 8px}.vs-dlg .vs-mut{color:#6b7280}
+  .vs-dlg .vs-rels{max-height:60vh;overflow:auto}
+  .vs-dlg .vs-rel{border-top:1px solid #e5e7eb;padding:10px 0}.vs-dlg .vs-rel pre{white-space:pre-wrap;font:inherit;font-size:14px;color:#6b7280;margin:4px 0 0}
+  .vs-dlg .vs-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+  @media print{.vs-ver,.vs-upd,.vs-dlg{display:none!important}}
+  .vs-dlg .vs-acts .vs-pri{background:#4f46e5;border-color:#4f46e5;color:#fff}
+</style>
+<div class="vs-upd" id="vsUpd" role="status"><span id="vsUpdTxt">Hay una versión nueva, recargá.</span><button type="button" id="vsUpdBtn">Recargar</button></div>
+<dialog class="vs-dlg" id="vsDlg"></dialog>
+<script>
+(function(){
+  const REPO = "luchorcompartidos/toque";                       // usuario/repo de GitHub
+  const LOG_FN = "";                   // función propia de Changelog de la app (vacío = usar el de GitHub)
+  const KEY  = "vs_rels_" + REPO;
+  const APP_VERSION = (document.querySelector('meta[name="app-version"]')||{}).content || "v—";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const fmt = s => new Date(s).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  const semv = t => (String(t).replace(/^v/,"").split(".").map(n=>parseInt(n)||0).concat([0,0,0])).slice(0,3);
+  const cmpV = (a,b) => { const x=semv(a), y=semv(b); for(let i=0;i<3;i++) if(x[i]!==y[i]) return y[i]-x[i]; return 0; };
+  let rels = null; try{ rels = JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){}
+  // Estado de la última consulta a GitHub: así el diálogo distingue "no está publicada" de "no se pudo consultar"
+  let relsAt = 0; try{ relsAt = +localStorage.getItem(KEY+"_t") || 0; }catch(e){}
+  let lastFail = false, loading = null;
+  // Si el diálogo quedó fuera del <body> (bloque pegado al final), lo movemos
+  [$("vsUpd"),$("vsDlg")].forEach(el=>{ if(el && el.parentNode!==document.body) document.body.appendChild(el); });
+  document.body.insertBefore($("vsUpd"), document.body.firstChild);
+  // Dentro de Apps Script la app sale de la copia del script: recargar no alcanza, hay que actualizarlo.
+  const GAS = !!(window.google && window.google.script && window.google.script.run);
+  const REL_URL = `https://github.com/${REPO}/releases`;
+  if(GAS){ const ub=$("vsUpdBtn"); ub.textContent = "Ver Releases"; }
+  const ultima = () => rels && rels[0];
+  const hayNueva = () => !!(ultima() && APP_VERSION!=="v—" && cmpV(ultima().tag, APP_VERSION) < 0);
+  function show(){
+    const b = $("verBtn"), n = hayNueva();
+    if(b){ b.textContent = APP_VERSION + (n?" ⬆":""); b.classList.toggle("new", n); b.title = n ? "Hay una versión nueva: "+ultima().tag : "Versión"; }
+    document.querySelectorAll("[data-vs-open]").forEach(el=>{ el.classList.toggle("new", n); if(n) el.title = "Hay una versión nueva: "+ultima().tag; });
+    $("vsUpd").classList.toggle("on", n);
+    if(n) $("vsUpdTxt").textContent = GAS ? `Hay una versión nueva (${ultima().tag}): actualizá el script de Apps Script.`
+                                          : `Hay una versión nueva (${ultima().tag}), recargá.`;
+  }
+  function load(){ if(!loading) loading = doLoad().finally(()=>{ loading = null; }); return loading; }
+  async function doLoad(){
+    try{
+      const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`,{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
+      if(!r.ok){ lastFail = true; return; }
+      lastFail = false; relsAt = Date.now(); try{ localStorage.setItem(KEY+"_t", String(relsAt)); }catch(e){}
+      rels = (await r.json()).filter(x=>!x.draft && !x.prerelease).map(x=>{
+        const f = (x.assets||[]).map(a=>a.updated_at).filter(Boolean).sort();
+        return { tag:x.tag_name, date:f.length?f[f.length-1]:(x.published_at||x.created_at), deArchivo:f.length>0, body:x.body||"" };
+      }).sort((a,b)=>cmpV(a.tag,b.tag));
+      try{ localStorage.setItem(KEY, JSON.stringify(rels)); }catch(e){}
+      show();
+    }catch(e){ lastFail = true; }
+  }
+  function recargar(){ if(GAS){ window.open(REL_URL, "_blank", "noopener"); return; } const u = new URL(location.href); u.searchParams.set("v", Date.now()); location.replace(u); }
+  function dlg(html){
+    const d = $("vsDlg"); d.innerHTML = html;
+    d.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>d.close());
+    if(!d.open) d.showModal(); return d;
+  }
+  let reintento = false;
+  function openVer(){
+    const r = (rels||[]).find(x=>x.tag===APP_VERSION), n = hayNueva();
+    const hace = relsAt ? ` (información de hace ${Math.max(1, Math.round((Date.now()-relsAt)/60000))} min)` : "";
+    // Si la lista guardada no tiene esta versión, se vuelve a consultar GitHub antes de concluir nada
+    if(!r && !reintento && navigator.onLine !== false){ reintento = true; dlg(`<h3>Versión ${esc(APP_VERSION)}</h3><p class="vs-mut">Consultando GitHub…</p>`); load().then(()=>{ if($("vsDlg").open) openVer(); reintento = false; }); return; }
+    const fecha = r ? (r.deArchivo?"Archivos actualizados el ":"Publicada el ")+"<b>"+fmt(r.date)+"</b>"
+                    : navigator.onLine === false ? `Sin conexión: no se puede consultar GitHub ahora${rels ? hace : ""}.`
+                    : lastFail ? `No se pudo consultar GitHub (puede ser un límite de consultas seguidas). Probá de nuevo en unos minutos${rels ? hace : ""}.`
+                    : rels ? "Esta versión todavía no figura en las Releases de GitHub. Se publica unos segundos después de cada entrega: probá de nuevo en un minuto."
+                    : "Fecha no disponible (requiere conexión).";
+    const d = dlg(`<h3>Versión ${esc(APP_VERSION)}</h3><p class="vs-mut">${fecha}</p>${n?`<p><b>Hay una versión nueva: ${esc(ultima().tag)}.</b>${GAS?" Para usarla, actualizá el script de Apps Script.":""}</p>`:""}
+      <div class="vs-acts">${n?`<button class="vs-pri" id="vsRec" type="button">${GAS?"Ver Releases":"↻ Recargar"}</button>`:""}<button ${n?"":'class="vs-pri"'} id="vsLog" type="button">📋 Changelog</button><button data-x type="button">Cerrar</button></div>`);
+    d.querySelector("#vsLog").onclick = () => { if(LOG_FN && typeof window[LOG_FN]==="function"){ d.close(); window[LOG_FN](); } else openLog(); };
+    const rb = d.querySelector("#vsRec"); if(rb) rb.onclick = recargar;
+  }
+  function openLog(){
+    const list = (rels||[]).map(r=>`<div class="vs-rel"><b>${esc(r.tag)}</b>${r.tag===APP_VERSION?' <span class="vs-mut">(la que estás usando)</span>':""} · <span class="vs-mut">${fmt(r.date)}</span>${r.body?`<pre>${esc(r.body)}</pre>`:""}</div>`).join("");
+    dlg(`<h3>Changelog</h3><div class="vs-rels">${list||'<p class="vs-mut">Sin datos todavía (requiere conexión).</p>'}</div>
+      <div class="vs-acts"><a href="${REL_URL}" target="_blank" rel="noopener">Ver Releases en GitHub ↗</a><button data-x type="button">Cerrar</button></div>`);
+  }
+  $("vsDlg").addEventListener("click", e=>{ if(e.target.id==="vsDlg") e.target.close(); });
+  if($("verBtn")) $("verBtn").addEventListener("click", openVer);
+  document.querySelectorAll("[data-vs-open]").forEach(el=>el.addEventListener("click", openVer));
+  window.VS = { abrir: openVer, version: APP_VERSION, hayNueva };
+  $("vsUpdBtn").addEventListener("click", recargar);
+  show(); load();
+  // Se vuelve a consultar al volver a la app, si la información tiene más de 10 minutos
+  document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && Date.now()-relsAt > 600000) load(); });
+  window.addEventListener("online", ()=>load());
+})();
+</script>
+<!-- ===== fin bloque Versión ===== -->
+
+
+</body>
+</html>
