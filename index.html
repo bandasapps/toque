@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.3">
+<meta name="app-version" content="v0.0.4">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -107,6 +107,26 @@
   .mini:first-child{border-top:0}
   .mini .bd{flex:1}
   .x{border:0;background:none;color:var(--mut);font-size:18px;cursor:pointer;padding:4px 8px}
+  .x:disabled{opacity:.3;cursor:default}
+  .mini.on,.lkrow.on{background:var(--accs);margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:12px}
+  /* v0.0.4: Tu música */
+  .aviso{display:inline-block;font-size:14px;color:var(--ink);background:var(--accs);border-radius:999px;padding:5px 12px;margin:0 0 12px}
+  .lkrow{padding:12px 0;border-top:1px solid var(--line)}
+  .lkrow:first-child{border-top:0}
+  .lkhd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .plat{font-size:13px;font-weight:500;border-radius:999px;padding:3px 10px;white-space:nowrap}
+  .plat.youtube{background:#f9e1df;color:#b3261e}
+  .plat.spotify{background:#dcf3e5;color:#1a7f45}
+  .lkurl{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-top:6px}
+  .lkurl a{overflow-wrap:anywhere;text-decoration:none}
+  .lkurl .lk2{white-space:nowrap;font-weight:500}
+  .lkv{align-items:center;gap:10px}
+  .lkt{font-weight:500;color:var(--ink);text-align:left}
+  /* v0.0.4: ticket con − / + */
+  .stp{display:flex;align-items:center;gap:6px}
+  .stp input{text-align:center;padding-left:6px;padding-right:6px}
+  .stpb{flex:none;width:44px;height:46px;border:1px solid var(--line);background:var(--card);border-radius:12px;font-size:20px;cursor:pointer}
+  .stpt{margin-top:4px;text-align:center}
   .toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:#fff;padding:11px 18px;border-radius:14px;transition:.25s;z-index:90;pointer-events:none;max-width:88vw;text-align:center}
   .toast.on{opacity:1;transform:translate(-50%,0)}
   .login{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
@@ -148,6 +168,10 @@
   .seg button.on{background:#302822;color:var(--acct)}
   .btn{background:var(--card)}
   .btn.pri{background:var(--accb);border-color:var(--accb);color:#fbefe4;font-weight:500}
+  .plat.youtube{background:#3a1d1a;color:#ff8a80}
+  .plat.spotify{background:#16301f;color:#7fd9a1}
+  .aviso{color:var(--acct)}
+  .stpb{background:transparent;color:var(--ink)}
   .btn.done{background:var(--accs);border-color:#6b3a22;color:var(--acct)}
   .b-busca{background:var(--accs);color:#ff9a6b}.b-incompleta{background:var(--wns);color:var(--wn)}.b-cerrada{background:var(--oks);color:var(--ok)}
   .dt{background:#2e2620}.dt b{color:var(--acc)}
@@ -328,7 +352,7 @@ function puntuar(b){
   max += 15; if(disponible(b, Q.fecha)){ pts += 15; why.push(["ok", Q.fecha ? "libre el "+fmtF(Q.fecha) : "disponible"]); } else why.push(["no", ESTADOS[estadoEn(b,Q.fecha)]]);
   // Público (5) y precio (5)
   if(Q.pubMin){ max += 5; const ok = sh.some(s=>s.pub>=+Q.pubMin); if(ok){ pts+=5; why.push(["ok","+"+Q.pubMin+" personas"]); } else why.push(["no","menos público"]); }
-  if(Q.precioMax){ max += 5; const ok = sh.some(s=>s.pmin<=+Q.precioMax); if(ok){ pts+=5; why.push(["ok","ticket ≤ $"+(+Q.precioMax).toLocaleString("es-AR")]); } else why.push(["no","ticket más caro"]); }
+  if(Q.precioMax){ max += 5; const ok = sh.some(s=>s.pmin<=+Q.precioMax); if(ok){ pts+=5; why.push(["ok",+Q.precioMax===0?"entrada libre":"ticket ≤ $"+(+Q.precioMax).toLocaleString("es-AR")]); } else why.push(["no","ticket más caro"]); }
   // Equipo pedido
   if(Q.equipo.length){ max += 10; const vis = equipoVisible(b, zona);
     const tiene = Q.equipo.filter(e=>b.musicos.some(x=>x.ap && x.rol===e));
@@ -337,8 +361,44 @@ function puntuar(b){
   return {p: Math.round(pts/max*100), why, zona};
 }
 const fmtF = f => f ? f.split("-").reverse().slice(0,2).join("/") : "";
-const lkT = l => /spotify/i.test(l) ? "spotify" : "youtube";
+/* Links de música (v0.0.4): cada link es {url, titulo}. Se leen también los viejos (texto). */
+const LINKS_MAX = 5;
+const lkT = l => /spotify/i.test(typeof l==="string" ? l : (l&&l.url)||"") ? "spotify" : "youtube";
 const lkN = l => lkT(l)==="spotify" ? "Spotify" : "YouTube";
+const normLink = (l, nombre) => {
+  if(l && typeof l==="object") return {url:String(l.url||"").slice(0,300), titulo:String(l.titulo||"").slice(0,100)};
+  const s = String(l||"");
+  if(/^https?:\/\//i.test(s)) return {url:s.slice(0,300), titulo:""};
+  // Datos de ejemplo viejos: solo el tipo ("youtube"/"spotify") → búsqueda por nombre de la banda
+  return {url:"https://"+(lkT(s)==="spotify"?"open.spotify.com/search/":"www.youtube.com/results?search_query=")+encodeURIComponent(nombre||""), titulo:""};
+};
+const normLinks = b => { b.links = (Array.isArray(b.links)?b.links:[]).slice(0,LINKS_MAX).map(l=>normLink(l,b.nombre)); };
+const buscandoTit = new Set();     // urls con el título en camino
+/* Trae el título desde YouTube / Spotify (oEmbed). Si no se puede, devuelve "". */
+async function tituloLink(url){
+  const api = lkT(url)==="spotify" ? "https://open.spotify.com/oembed?url=" : "https://www.youtube.com/oembed?format=json&url=";
+  try{
+    const ctl = new AbortController(), to = setTimeout(()=>ctl.abort(), 6000);
+    const r = await fetch(api + encodeURIComponent(url), {signal:ctl.signal}); clearTimeout(to);
+    if(!r.ok) return "";
+    const j = await r.json(); return String(j.title||"").trim().slice(0,100);
+  }catch(e){ return ""; }
+}
+function pedirTitulo(b, url){
+  buscandoTit.add(url);
+  tituloLink(url).then(tit=>{
+    buscandoTit.delete(url);
+    const l = b.links.find(x=>x.url===url);
+    if(l && !l.titulo && tit){ l.titulo = tit; save(); }
+    if(V.paso==="links") render();
+  });
+}
+/* Tickets (v0.0.4): de a $100, de $0 (Entrada libre) a $90.000.
+   A futuro, configurables desde Administración → Configuraciones. */
+const TICKET = {paso:100, min:0, max:90000};
+const redT = n => Math.min(TICKET.max, Math.max(TICKET.min, Math.round((+n||0)/TICKET.paso)*TICKET.paso));
+const fmtT = n => +n===0 ? "Entrada libre" : "$" + (+n).toLocaleString("es-AR");
+const rangoT = s => s.pmin===s.pmax ? fmtT(s.pmin) : fmtT(s.pmin)+" a $"+(+s.pmax).toLocaleString("es-AR");
 
 
 /* ================== Propuesta B: presentación ================== */
@@ -433,6 +493,7 @@ function localesEjemplo(){
 function asegurar(){
   if(!S.locales) S.locales = localesEjemplo();
   if(!S.fechas) S.fechas = fechasEjemplo();
+  (S.bandas||[]).forEach(normLinks);
   S.fechas.forEach(f=>{
     if(!f.menores) f.menores = {t: f.tipo==="cerrada"?"acomp":"ne", h:22};
     if(f.loc===undefined){
@@ -502,7 +563,7 @@ function formPublicar(){
     <label class="f">Otras bandas ya confirmadas</label><input type="text" id="nO" placeholder="Separadas por coma (opcional)">
     <div id="boxLib"><label class="f">¿Cuántas bandas faltan?</label><input type="number" id="nN" min="1" max="6" value="2"></div>
     <label class="f">Géneros que buscan</label><div class="chips">${GENEROS.map(g=>`<button class="chip ${m.generos.includes(g)?"on":""}" data-fg="${esc(g)}">${esc(g)}</button>`).join("")}</div>
-    <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100"></div><div><label class="f">Ticket ($, 0 = gratis)</label><input type="number" id="nT" placeholder="5000"></div></div>
+    <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="0" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000"></div></div>
     <div id="boxArr"><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70"></div>
     <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip" data-fe="${k}">${esc(t.slice(3))}</button>`).join("")}</div>
     <label class="f">Nota</label><input type="text" id="nNo" placeholder="Algo más que convenga saber">
@@ -573,7 +634,7 @@ function hoja(cual){
   if(cual==="genero") h = `<h3>Géneros</h3><p class="note" style="margin-top:-6px">Sin marcar, se usan los de tu banda (${esc(m.generos.join(", "))}).</p><div class="chips">${GENEROS.map(g=>`<button class="chip ${Q.generos.includes(g)?"on":""}" data-qg="${esc(g)}">${esc(g)}</button>`).join("")}</div><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`;
   if(cual==="mas") h = `<h3>Más filtros</h3>
     <label class="f">Tipo de local</label><select id="fL">${[["","Cualquiera"],...Object.entries(LOCALES)].map(([v,t])=>`<option value="${v}" ${Q.local===v?"selected":""}>${esc(t)}</option>`).join("")}</select>
-    <div class="two"><div><label class="f">Público mínimo</label><input type="number" id="fP" min="0" step="10" value="${Q.pubMin}" placeholder="100"></div><div><label class="f">Ticket hasta</label><input type="number" id="fT" min="0" step="500" value="${Q.precioMax}" placeholder="6000"></div></div>
+    <div class="two"><div><label class="f">Público mínimo</label><input type="number" id="fP" min="0" step="10" value="${Q.pubMin}" placeholder="100"></div><div><label class="f">Ticket hasta</label><input type="number" id="fT" min="0" max="${TICKET.max}" step="${TICKET.paso}" value="${Q.precioMax}" placeholder="Sin tope"></div></div><p class="note" style="margin:6px 0 0">Ticket de a $${TICKET.paso}; 0 = solo Entrada libre.</p>
     <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t.slice(3))}</button>`).join("")}</div>
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fD" ${Q.soloDisp?"checked":""} style="width:20px;height:20px"> Solo bandas disponibles</label>
     <div class="acts"><button class="btn" data-act="limpiar">Limpiar</button><button class="btn pri" data-act="okMas">Aplicar</button></div>`;
@@ -598,8 +659,8 @@ function vDetalle(b){
       <div style="font-weight:500">${yo&&el?"🤝 Hicieron match":"Afinidad con "+esc(m.nombre)}</div>
       <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>
     <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div></div>
-    ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv" href="${/^https?:\/\//.test(l) ? esc(l) : "https://"+(lkT(l)==="spotify"?"open.spotify.com/search/":"www.youtube.com/results?search_query=")+encodeURIComponent(b.nombre)}" target="_blank" rel="noopener"><span>${lkN(l)} · tema ${i+1}</span><b>›</b></a>`).join("")}</div>`:""}
-    ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${fmt$(s.pmin)} a ${fmt$(s.pmax)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
+    ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv lkv" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="lkt">${esc(l.titulo || "Tema "+(i+1))}</span><span class="plat ${lkT(l)}">${lkN(l)} ›</span></a>`).join("")}</div>`:""}
+    ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${rangoT(s)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
     ${aporta.length?`<div class="sec"><h2>Equipo que aportan</h2>${vis ? aporta.map(x=>`<div class="kv"><span>${esc(x.rol)}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
     <div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>
@@ -638,6 +699,13 @@ const PASOS = [
   ["shows","Dónde tocan", b=>b.shows.length>0, b=>b.shows.length?b.shows.length+" zona"+(b.shows.length>1?"s":"")+" / local"+(b.shows.length>1?"es":""):"Sin cargar"],
   ["equipo","Equipo", b=>b.musicos.length>0&&b.equipoZonas.length>0, b=>b.musicos.length?b.musicos.length+" equipo"+(b.musicos.length>1?"s":"")+" · "+(b.equipoZonas.join(", ")||"sin zona"):"Sin cargar"]
 ];
+/* Ticket desde/hasta: redondea a $100, respeta el tope y mantiene "hasta" ≥ "desde". */
+function fijaT(k, v){
+  const a=$("#sMin"), z=$("#sMax"); if(!a||!z) return;
+  const n = redT(v);
+  if(k==="sMin"){ a.value=n; if(redT(z.value)<n) z.value=n; } else { z.value=n; if(redT(a.value)>n) a.value=n; }
+  $("#sMinT").textContent = fmtT(redT(a.value)); $("#sMaxT").textContent = fmtT(redT(z.value));
+}
 function vBanda(){
   const b = me(), ok = PASOS.filter(p=>p[2](b)).length;
   $("#main").innerHTML = `<h1>${esc(b.nombre)}</h1><p class="lead" style="margin-bottom:0">${ok===5?"Perfil completo 🤘":ok+" de 5 pasos · con todo completo aparecés mejor en las búsquedas"}</p>
@@ -666,15 +734,26 @@ function vPaso(id){
     <label class="f">Instagram</label><input type="text" id="bI" maxlength="60" value="${esc(b.ig)}" placeholder="sin @">
     <label class="f">Email</label><input type="email" id="bM" maxlength="120" value="${esc(b.mail)}">
     <p class="note">Con un contacto alcanza.</p>`;
-  if(id==="links") h = `<h1>Tu música</h1><p class="lead">Hasta 5 temas de YouTube o Spotify.</p>
-    <div class="sec">${(b.links||[]).map((l,i)=>`<div class="mini"><div class="bd">${lkN(l)} · tema ${i+1}${/^https?:/.test(l)?`<div class="note" style="overflow-wrap:anywhere">${esc(l.replace(/^https?:\/\/(www\.)?/,"").slice(0,60))}</div>`:""}</div><button class="x" data-del="links" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Todavía no hay links.</p>`}</div>
-    ${(b.links||[]).length<5?`<input type="url" id="lU" placeholder="Pegá un link"><div class="acts"><button class="btn" data-act="addLink">Agregar</button></div>`:""}`;
-  if(id==="shows") h = `<h1>Dónde tocan</h1><p class="lead">Una fila por zona y tipo de local.</p>
-    <div class="sec">${b.shows.map((s,i)=>`<div class="mini"><div class="bd">${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}<div class="note">~${s.pub} personas · ${fmt$(s.pmin)}–${fmt$(s.pmax)} · ${s.arr}% puerta</div></div><button class="x" data-del="shows" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
-    <div class="two"><div><label class="f">Zona</label><select id="sZ">${o(ZONAS.map(z=>[z,z]), b.zona)}</select></div><div><label class="f">Local</label><select id="sL">${o(Object.entries(LOCALES).map(([k,t])=>[k,t.split(" (")[0]]),"bar")}</select></div></div>
-    <div class="two"><div><label class="f">Público aprox.</label><input type="number" id="sP" placeholder="80"></div><div><label class="f">% de la puerta</label><input type="number" id="sA" placeholder="70"></div></div>
-    <div class="two"><div><label class="f">Ticket desde</label><input type="number" id="sMin" placeholder="3000"></div><div><label class="f">Ticket hasta</label><input type="number" id="sMax" placeholder="5000"></div></div>
-    <div class="acts"><button class="btn" data-act="addShow">Agregar</button></div>`;
+  if(id==="links"){ const L = b.links||[], ed = V.lkEdit!=null && L[V.lkEdit] ? V.lkEdit : null;
+    h = `<h1>Tu música</h1><p class="lead">Temas de YouTube o Spotify. El título se completa solo y lo podés cambiar.</p>
+    <p class="aviso">Podés cargar hasta ${LINKS_MAX} links</p>
+    <div class="sec">${L.map((l,i)=>`<div class="lkrow${ed===i?" on":""}"><div class="lkhd"><span class="plat ${lkT(l)}">${lkN(l)}</span><span class="note">tema ${i+1}</span><span style="flex:1"></span>
+        <button class="x" data-lkmv="${i}" data-dir="-1" title="Subir" aria-label="Subir" ${i?"":"disabled"}>↑</button><button class="x" data-lkmv="${i}" data-dir="1" title="Bajar" aria-label="Bajar" ${i<L.length-1?"":"disabled"}>↓</button><button class="x" data-del="links" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div>
+        <input type="text" data-lktit="${i}" maxlength="100" value="${esc(l.titulo)}" placeholder="${buscandoTit.has(l.url)?"Buscando el título…":esc(lkN(l)+" · tema "+(i+1))}" aria-label="Título del tema ${i+1}">
+        <div class="lkurl"><a class="note" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url.replace(/^https?:\/\/(www\.)?/,"").slice(0,60))}</a><button class="lk2 note" data-lkrep="${i}">Reemplazar link</button></div></div>`).join("") || `<p class="note" style="margin:0">Todavía no hay links.</p>`}</div>
+    ${ed!=null ? `<label class="f">Nuevo link para el tema ${ed+1}</label><input type="url" id="lU" placeholder="Pegá el link nuevo"><div class="acts"><button class="btn" data-act="lkCancel">Cancelar</button><button class="btn pri" data-act="lkRep">Reemplazar</button></div>`
+      : L.length<LINKS_MAX ? `<label class="f">Agregar un tema</label><input type="url" id="lU" placeholder="Pegá un link de YouTube o Spotify"><input type="text" id="lT" maxlength="100" placeholder="Título (opcional: si lo dejás vacío se trae solo)" style="margin-top:8px"><div class="acts"><button class="btn" data-act="addLink">Agregar</button></div>`
+      : ""}`; }
+  if(id==="shows"){ const ed = V.shEdit!=null && b.shows[V.shEdit] ? V.shEdit : null, s0 = ed!=null ? b.shows[ed] : {zona:b.zona, local:"bar", pub:"", arr:"", pmin:3000, pmax:5000};
+    const stp = (idv, v) => `<div class="stp"><button type="button" class="stpb" data-stp="${idv}" data-dir="-1" aria-label="Bajar $${TICKET.paso}">−</button><input type="number" id="${idv}" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" value="${v}" inputmode="numeric"><button type="button" class="stpb" data-stp="${idv}" data-dir="1" aria-label="Subir $${TICKET.paso}">+</button></div><div class="note stpt" id="${idv}T">${fmtT(v)}</div>`;
+    h = `<h1>Dónde tocan</h1><p class="lead">Una fila por zona y tipo de local. Tocá una fila para editarla.</p>
+    <div class="sec">${b.shows.map((s,i)=>`<div class="mini${ed===i?" on":""}"><button class="bd lk2" data-shed="${i}" style="text-align:left;font-weight:400">${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}<div class="note">~${s.pub} personas · ${rangoT(s)} · ${s.arr}% puerta</div></button><button class="x" data-shed="${i}" title="Editar" aria-label="Editar">✎</button><button class="x" data-del="shows" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
+    <h2 style="margin:20px 0 0;font-size:17px;font-weight:500">${ed!=null?"Editando la fila "+(ed+1):"Agregar una fila"}</h2>
+    <div class="two"><div><label class="f">Zona</label><select id="sZ">${o(ZONAS.map(z=>[z,z]), s0.zona)}</select></div><div><label class="f">Local</label><select id="sL">${o(Object.entries(LOCALES).map(([k,t])=>[k,t.split(" (")[0]]),s0.local)}</select></div></div>
+    <div class="two"><div><label class="f">Público aprox.</label><input type="number" id="sP" min="1" value="${s0.pub}" placeholder="80"></div><div><label class="f">% de la puerta</label><input type="number" id="sA" min="0" max="100" value="${s0.arr}" placeholder="70"></div></div>
+    <div class="two"><div><label class="f">Ticket desde</label>${stp("sMin", redT(s0.pmin))}</div><div><label class="f">Ticket hasta</label>${stp("sMax", redT(s0.pmax))}</div></div>
+    <p class="note">De a $${TICKET.paso}, de Entrada libre ($0) a ${fmt$(TICKET.max)}.</p>
+    <div class="acts">${ed!=null?`<button class="btn" data-act="shCancel">Cancelar</button><button class="btn pri" data-act="shGuardar">Guardar cambios</button>`:`<button class="btn" data-act="addShow">Agregar</button>`}</div>`; }
   if(id==="equipo") h = `<h1>Equipo</h1><p class="lead">Lo ven solo las bandas que buscan en las zonas que marques y que también tocan ahí.</p>
     <div class="sec">${b.musicos.map((x,i)=>`<div class="mini"><div class="bd">${esc(x.rol)}: ${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}<div class="note"><label><input type="checkbox" data-apo="${i}" ${x.ap?"checked":""}> Lo presta</label></div></div><button class="x" data-del="musicos" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
     <label class="f">Zonas donde lo llevan</label>${chipsH(ZONAS.map(z=>[z,z]), b.equipoZonas, "ez")}
@@ -700,6 +779,8 @@ function vPaso(id){
   const ch = (sel, k) => { const el=$(sel); if(el) el.onchange=()=>{ b[k]=el.value.trim(); save(); }; };
   ch("#bN","nombre"); ch("#bW","wa"); ch("#bI","ig"); ch("#bM","mail"); ch("#bZ","zona"); ch("#bBusca","buscaInstr");
   document.querySelectorAll("[data-apo]").forEach(c=>c.onchange=()=>{ b.musicos[c.dataset.apo].ap=c.checked; save(); });
+  document.querySelectorAll("[data-lktit]").forEach(c=>c.onchange=()=>{ const l=b.links[+c.dataset.lktit]; if(l){ l.titulo=c.value.trim().slice(0,100); save(); } });
+  ["sMin","sMax"].forEach(k=>{ const el=$("#"+k); if(el) el.onchange=()=>fijaT(k, el.value); });
 }
 
 /* ================== Modo real: Firebase (etapa 2.1) ================== */
@@ -805,6 +886,7 @@ async function cargarBanda(u){
   const d = sb.exists() ? sb.data() : null, q = se.exists() ? se.data() : {};
   const b = {id:u.uid, nombre:"", generos:[], zona:ZONAS[0], wa:"", ig:"", mail:u.email||"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[]};
   if(d) CAMPOS.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
+  normLinks(b);
   if(Array.isArray(q.musicos)) b.musicos = q.musicos;
   if(Array.isArray(q.equipoZonas)) b.equipoZonas = q.equipoZonas;
   S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:!!d};
@@ -926,7 +1008,11 @@ document.addEventListener("click", e=>{
   else if(d.fg||d.fe){ t.classList.toggle("on"); }
   else if(d.sumar){ const f=S.fechas.find(x=>x.id===V.fecha); if(f.libres<1) return; f.post=f.post.filter(x=>x!==d.sumar); f.grilla.push({id:d.sumar}); f.libres--; if(!f.libres){ f.tipo="cerrada"; toast("¡Grilla completa! Ahora es Próximo toque"); } else toast("Sumada a la grilla"); save(); render(); }
   else if(d.det){ V.detalle=d.det; render(); scrollTo(0,0); }
-  else if(d.paso){ V.paso=d.paso; render(); scrollTo(0,0); }
+  else if(d.paso){ V.paso=d.paso; V.lkEdit=V.shEdit=null; render(); scrollTo(0,0); }
+  else if(d.stp){ const el=$("#"+d.stp); fijaT(d.stp, redT(el.value) + (+d.dir)*TICKET.paso); }
+  else if(d.lkmv){ const i=+d.lkmv, j=i+(+d.dir); if(j<0||j>=b.links.length) return; [b.links[i],b.links[j]]=[b.links[j],b.links[i]]; V.lkEdit=null; save(); render(); }
+  else if(d.lkrep){ V.lkEdit=+d.lkrep; render(); const el=$("#lU"); if(el){ el.focus(); el.scrollIntoView({block:"center"}); } }
+  else if(d.shed){ V.shEdit=+d.shed; render(); const el=$("#sZ"); if(el) el.scrollIntoView({block:"center"}); }
   else if(d.sheet){ hoja(d.sheet); }
   else if(d.q==="zona"){ Q.zona=d.v; cerrarHoja(); render(); }
   else if(d.qg){ tog(Q.generos,d.qg); t.classList.toggle("on"); render(); }
@@ -936,7 +1022,7 @@ document.addEventListener("click", e=>{
   else if(d.bg){ tog(b.generos,d.bg); t.classList.toggle("on"); save(); }
   else if(d.ez){ tog(b.equipoZonas,d.ez); t.classList.toggle("on"); save(); }
   else if(d.est){ b.estado=d.est; save(); render(); }
-  else if(d.del){ b[d.del].splice(+d.i,1); save(); render(); }
+  else if(d.del){ b[d.del].splice(+d.i,1); V.lkEdit=V.shEdit=null; save(); render(); }
   else if(d.act){
     const a = d.act;
     if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
@@ -950,7 +1036,7 @@ document.addEventListener("click", e=>{
       if(lv==="nuevo"){ const nn=$("#lN").value.trim(); if(!nn) return toast("Poné el nombre del local");
         l={id:"l"+Date.now(),nombre:nn,zona,tipo:tl,ig:$("#lI").value.trim().replace(/^@/,""),carta:$("#lC").value.trim(),comida:$("#lCo").value,acceso:$("#lA").value,bano:$("#lB").value,res:[]}; S.locales.push(l); }
       else if(lv){ l=loc(lv); zona=l.zona; tl=l.tipo; }
-      const f={id:"f"+Date.now(),tipo,org:b.id,fecha:fe,hora:$("#nH").value.trim()||"21:00",zona,local:tl,loc:l?l.id:"",lugar:l?l.nombre:"",grilla:[{id:b.id},...otras.map(n=>({nombre:n}))],libres:tipo==="cerrada"?0:Math.max(1,+$("#nN").value||1),generos:gs,pub:+$("#nP").value||0,ticket:+$("#nT").value||0,arr:tipo==="cerrada"?0:(+$("#nA").value||0),equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe),nota:$("#nNo").value.trim(),menores:{t:$("#nMe").value,h:+$("#nMh").value||22},post:[]};
+      const f={id:"f"+Date.now(),tipo,org:b.id,fecha:fe,hora:$("#nH").value.trim()||"21:00",zona,local:tl,loc:l?l.id:"",lugar:l?l.nombre:"",grilla:[{id:b.id},...otras.map(n=>({nombre:n}))],libres:tipo==="cerrada"?0:Math.max(1,+$("#nN").value||1),generos:gs,pub:+$("#nP").value||0,ticket:redT($("#nT").value),arr:tipo==="cerrada"?0:(+$("#nA").value||0),equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe),nota:$("#nNo").value.trim(),menores:{t:$("#nMe").value,h:+$("#nMh").value||22},post:[]};
       S.fechas.push(f); save(); V={detalle:null,paso:null,fecha:f.id}; tab="fechas"; segFL="fechas"; toast("Fecha publicada"); render(); scrollTo(0,0); }
     else if(a==="carta"){ hojaCarta(t.dataset.url); }
     else if(a==="exp"){ hojaExp(loc(V.local)); }
@@ -959,12 +1045,21 @@ document.addEventListener("click", e=>{
     else if(a==="cerrar") cerrarHoja();
     else if(a==="okFecha"){ Q.fecha=$("#fF").value; cerrarHoja(); render(); }
     else if(a==="sinFecha"){ Q.fecha=""; cerrarHoja(); render(); }
-    else if(a==="okMas"){ Q.local=$("#fL").value; Q.pubMin=$("#fP").value; Q.precioMax=$("#fT").value; Q.soloDisp=$("#fD").checked; cerrarHoja(); render(); }
+    else if(a==="okMas"){ Q.local=$("#fL").value; Q.pubMin=$("#fP").value; Q.precioMax=$("#fT").value===""?"":String(redT($("#fT").value)); Q.soloDisp=$("#fD").checked; cerrarHoja(); render(); }
     else if(a==="limpiar"){ Q={generos:[],zona:"",local:"",fecha:"",pubMin:"",precioMax:"",equipo:[],soloDisp:true}; cerrarHoja(); render(); }
     else if(a==="reset"){ e.preventDefault(); if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Seguro? Tocá de nuevo"; setTimeout(()=>{delete t.dataset.ok; t.textContent="Restablecer";},4000); return; } S=ejemplo(); S.logged=true; save(); toast("Datos de ejemplo restablecidos"); render(); }
     else if(a==="addPausa"){ const f=$("#pD").value,h=$("#pH").value; if(!f||!h||h<f) return toast("Revisá las fechas"); b.pausas.push({desde:f,hasta:h,mot:$("#pM").value}); save(); render(); toast("Programado"); }
-    else if(a==="addLink"){ const u=$("#lU").value.trim(); if(!/^https?:\/\/\S+$/i.test(u) || !/youtu|spotify/i.test(u)) return toast("Pegá un link de YouTube o Spotify"); if(b.links.length>=5) return; b.links.push(u.slice(0,300)); save(); render(); }
-    else if(a==="addShow"){ const p=+$("#sP").value,mi=+$("#sMin").value,mx=+$("#sMax").value; if(!p||!mi||!mx) return toast("Completá público y precios"); b.shows.push({zona:$("#sZ").value,local:$("#sL").value,pub:p,pmin:Math.min(mi,mx),pmax:Math.max(mi,mx),arr:+$("#sA").value||0}); save(); render(); }
+    else if(a==="addLink" || a==="lkRep"){ const u=$("#lU").value.trim(); if(!/^https?:\/\/\S+$/i.test(u) || !/youtu|spotify/i.test(u)) return toast("Pegá un link de YouTube o Spotify");
+      if(b.links.some((l,i)=>l.url===u && i!==V.lkEdit)) return toast("Ese link ya está cargado");
+      if(a==="lkRep"){ const l=b.links[V.lkEdit]; if(!l) return; l.url=u.slice(0,300); l.titulo=""; V.lkEdit=null; save(); pedirTitulo(b,l.url); render(); toast("Link reemplazado"); }
+      else { if(b.links.length>=LINKS_MAX) return toast("Podés cargar hasta "+LINKS_MAX+" links"); const tit=($("#lT")||{value:""}).value.trim().slice(0,100); b.links.push({url:u.slice(0,300),titulo:tit}); save(); if(!tit) pedirTitulo(b,u.slice(0,300)); render(); } }
+    else if(a==="lkCancel"){ V.lkEdit=null; render(); }
+    else if(a==="addShow" || a==="shGuardar"){ const p=+$("#sP").value, mi=redT($("#sMin").value), mx=redT($("#sMax").value);
+      if(!(p>0)) return toast("Completá el público aproximado");
+      const fila={zona:$("#sZ").value,local:$("#sL").value,pub:Math.round(p),pmin:Math.min(mi,mx),pmax:Math.max(mi,mx),arr:Math.min(100,Math.max(0,+$("#sA").value||0))};
+      if(a==="shGuardar"){ if(!b.shows[V.shEdit]) return; b.shows[V.shEdit]=fila; V.shEdit=null; toast("Fila actualizada"); } else b.shows.push(fila);
+      save(); render(); }
+    else if(a==="shCancel"){ V.shEdit=null; render(); }
     else if(a==="addEq"){ const q=$("#eE").value.trim(); if(!q) return toast("Completá marca / modelo"); b.musicos.push({rol:$("#eR").value,eq:q,pot:$("#eP").value.trim(),ap:true}); save(); render(); }
     else if(a==="addMus"){ const n=$("#mN").value.trim(), c=$("#mC").value.trim(); if(!n||!c) return toast("Completá nombre y contacto"); S.musicos.unshift({id:"m"+Date.now(),nombre:n,instr:$("#mI").value,zona:$("#mZ").value,contacto:c,eq:$("#mE").value.trim()||"Sin detalle",generos:[]}); save(); segM="sueltos"; V.paso=null; tab="musicos"; render(); toast("¡Listo! Ya figurás"); }
   }
