@@ -1401,7 +1401,7 @@ async function restaurarVer(l, vid, t){
    en el mismo lote van reclamos/{id} (con la clave: las reglas la comparan) y el borrado de pre/{id} y preClave/{id}.
    Link general: ?invita=<uid> (queda en invito de la banda nueva). Los dos se guardan hasta ingresar. */
 const PRIV_VER = "p1", PRIV_FECHA = "30/11/2026";
-const PRIV_MAIL = "";        // mail de contacto para privacidad (vacío = no se muestra)
+const PRIV_MAIL = "lreccia@gmail.com";        // mail de contacto para privacidad (vacío = no se muestra)
 const INV_KEY = "toque_inv";
 const leerInv = () => { try{ return JSON.parse(localStorage.getItem(INV_KEY)||"null"); }catch(e){ return null; } };
 const fijarInv = v => { try{ v ? localStorage.setItem(INV_KEY, JSON.stringify(v)) : localStorage.removeItem(INV_KEY); }catch(e){} };
