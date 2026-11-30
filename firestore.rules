@@ -19,6 +19,11 @@ rules_version = '2';
 // Etapa 2.3b2 (v0.0.10): la fecha puede apuntar a un local (campo loc = id del local, o vacío). Si no está vacío,
 // el local tiene que existir al terminar la escritura (así se puede crear el local y la fecha en el mismo lote).
 // lugarD queda permitido para las fechas viejas (respaldo); las nuevas ya no lo guardan.
+// Etapa 2.4 (v0.0.11): la banda guarda acepto (versión de la Política de privacidad; obligatorio al crearla) e invito
+// (uid de quien la invitó con el link general, opcional). Bandas precargadas por un administrador en pre/{id}, con su
+// clave en preClave/{id} (solo administradores). Reclamo: en el mismo lote se crea la banda, reclamos/{id} con la clave
+// (tiene que coincidir con preClave) y se borran pre/{id} y preClave/{id}. Una cuenta puede borrar todo lo suyo
+// (también los "Me interesa" que recibió) para "Borrar mi cuenta".
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -41,7 +46,7 @@ service cloud.firestore {
       return exists(p) ? get(p).data.get('zonas', [get(p).data.zona]) : [];
     }
     function bandaValida(d) {
-      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','creada','actualizada'])
+      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada'])
         && d.keys().hasAll(['nombre','generos','zona','estado','creada','actualizada'])
         && texto(d.nombre, 60) && d.nombre.size() > 0
         && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
@@ -55,6 +60,7 @@ service cloud.firestore {
         && texto(d.get('buscaInstr', ''), 40)
         && zonasValidas(d.get('zonas', [d.zona])) && d.get('zonas', [d.zona]).hasAll([d.zona])
         && zonasValidas(d.get('equipoZonas', []))
+        && texto(d.get('acepto', ''), 10) && texto(d.get('invito', ''), 40)
         && d.actualizada == request.time;
     }
     function equipoValido(d) {
@@ -98,6 +104,25 @@ service cloud.firestore {
         && d.actualizada == request.time;
     }
 
+    function esAdmin() {
+      return ingresado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function preValida(d) {
+      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','estado','por','creada'])
+        && d.keys().hasAll(['nombre','generos','zona','wa','ig','mail','links','estado','por','creada'])
+        && texto(d.nombre, 60) && d.nombre.size() > 0
+        && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
+        && d.zona in ['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']
+        && d.estado == 'disp'
+        && texto(d.wa, 30) && texto(d.ig, 60) && texto(d.mail, 120)
+        && d.links is list && d.links.size() <= 5
+        && d.por == request.auth.uid;
+    }
+    // El reclamo de la banda precargada pid lo hace quien escribe, en este mismo lote.
+    function reclamaAhora(pid) {
+      let r = /databases/$(database)/documents/reclamos/$(pid);
+      return ingresado() && !exists(r) && existsAfter(r) && getAfter(r).data.uid == request.auth.uid;
+    }
     function tieneBanda() {
       return ingresado() && exists(/databases/$(database)/documents/bandas/$(request.auth.uid));
     }
@@ -120,7 +145,8 @@ service cloud.firestore {
     match /bandas/{uid} {
       allow read: if ingresado();
       allow create: if esDueno(uid) && bandaValida(request.resource.data)
-                    && request.resource.data.creada == request.time;
+                    && request.resource.data.creada == request.time
+                    && request.resource.data.get('acepto', '').size() > 0;
       allow update: if esDueno(uid) && bandaValida(request.resource.data)
                     && request.resource.data.creada == resource.data.creada;
       allow delete: if esDueno(uid);
@@ -150,8 +176,9 @@ service cloud.firestore {
                   && request.resource.data.creado == request.time
                   && exists(/databases/$(database)/documents/bandas/$(request.auth.uid))
                   && exists(/databases/$(database)/documents/bandas/$(request.resource.data.para));
-      // Quitarlo: solo quien lo dio (el id empieza con su uid; anda aunque ya no exista).
-      allow delete: if ingresado() && iid.split('_')[0] == request.auth.uid;
+      // Quitarlo: quien lo dio (el id empieza con su uid; anda aunque ya no exista).
+      // v0.0.11: también quien lo recibió (el id termina con su uid), para "Borrar mi cuenta".
+      allow delete: if ingresado() && (iid.split('_')[0] == request.auth.uid || iid.split('_')[1] == request.auth.uid);
     }
 
     match /fechas/{fid} {
@@ -223,6 +250,36 @@ service cloud.firestore {
     // Administradores: cada cuenta puede leer solo el suyo (para saber si muestra "Restaurar").
     match /admins/{uid} {
       allow read: if esDueno(uid);
+    }
+
+    // v0.0.11 (2.4): bandas precargadas. Las lee cualquier cuenta ingresada; las escribe un administrador.
+    // Las borra un administrador o quien la reclama (en el mismo lote que reclamos/{pid}).
+    match /pre/{pid} {
+      allow read: if ingresado();
+      allow create: if esAdmin() && preValida(request.resource.data) && request.resource.data.creada == request.time;
+      allow update: if esAdmin() && preValida(request.resource.data) && request.resource.data.creada == resource.data.creada;
+      allow delete: if esAdmin() || reclamaAhora(pid);
+    }
+    match /preClave/{pid} {
+      allow read: if esAdmin();
+      allow create: if esAdmin() && request.resource.data.keys().hasOnly(['tok'])
+                    && request.resource.data.tok is string && request.resource.data.tok.size() >= 16 && request.resource.data.tok.size() <= 64;
+      allow delete: if esAdmin() || reclamaAhora(pid);
+    }
+    // Reclamo: solo una cuenta que todavía no tiene banda y la crea en el mismo lote, con la clave correcta;
+    // la banda precargada se borra en ese lote. Lo lee y lo borra quien reclamó (y lo lee un administrador).
+    match /reclamos/{pid} {
+      allow read: if esAdmin() || (ingresado() && resource.data.uid == request.auth.uid);
+      allow create: if ingresado()
+                    && request.resource.data.keys().hasOnly(['uid','tok','cuando'])
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.cuando == request.time
+                    && exists(/databases/$(database)/documents/preClave/$(pid))
+                    && request.resource.data.tok == get(/databases/$(database)/documents/preClave/$(pid)).data.tok
+                    && !exists(/databases/$(database)/documents/bandas/$(request.auth.uid))
+                    && existsAfter(/databases/$(database)/documents/bandas/$(request.auth.uid))
+                    && !existsAfter(/databases/$(database)/documents/pre/$(pid));
+      allow delete: if ingresado() && resource.data.uid == request.auth.uid;
     }
 
     // Todo lo demás, cerrado.

@@ -1,5 +1,6 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
-// Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter). Lo demás queda abierto.
+// Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
+// reclamos (clave) y acepto al crear la banda. Lo demás queda abierto. Los datos se copian al llamar a set (como Firestore).
 const load = () => JSON.parse(localStorage.getItem("__DB") || "{}");
 const store = db => localStorage.setItem("__DB", JSON.stringify(db));
 window.__WRITES = window.__WRITES || [];
@@ -44,6 +45,12 @@ function check(before, after, ops){
     }
     if(col==="locales" && o.op==="delete" && !sub) throw perm("borrar local");
     if(col==="resenas" && o.op!=="delete" && id !== nv.loc + "_" + uid) throw perm("resena id");
+    const admin = !!before["admins/" + uid], rec = after["reclamos/" + id];
+    if(col==="bandas" && o.op!=="delete" && !old && !nv.acepto) throw perm("banda sin acepto");
+    if((col==="pre" || col==="preClave") && o.op!=="delete" && !admin) throw perm(col + " sin admin");
+    if((col==="pre" || col==="preClave") && o.op==="delete" && !admin && !(rec && !before["reclamos/" + id] && rec.uid===uid)) throw perm(col + " borrar");
+    if(col==="reclamos" && o.op!=="delete"){ const c = before["preClave/" + id];
+      if(old || !c || c.tok!==nv.tok || nv.uid!==uid || before["bandas/" + uid] || !after["bandas/" + uid] || after["pre/" + id]) throw perm("reclamo"); }
   }
 }
 function apply(ops){ const before = load(), after = JSON.parse(JSON.stringify(before)), now = Date.now();
@@ -52,9 +59,10 @@ function apply(ops){ const before = load(), after = JSON.parse(JSON.stringify(be
     else if(o.op==="delete") delete after[o.path]; }
   if(window.__FAIL) { const e = window.__FAIL; window.__FAIL = null; throw e; }
   check(before, after, ops); store(after); window.__WRITES.push(...ops.map(o=>o.op + " " + o.path)); }
-export async function setDoc(r, d, opt){ apply([{op:"set", path:r.path, d, merge: !!(opt && opt.merge)}]); }
+const cp = d => JSON.parse(JSON.stringify(d));
+export async function setDoc(r, d, opt){ apply([{op:"set", path:r.path, d: cp(d), merge: !!(opt && opt.merge)}]); }
 export async function deleteDoc(r){ apply([{op:"delete", path:r.path}]); }
 export async function updateDoc(r, d){ apply([{op:"update", path:r.path, d}]); }
-export function writeBatch(){ const ops = []; return { set(r, d, opt){ ops.push({op:"set", path:r.path, d, merge: !!(opt && opt.merge)}); return this; },
+export function writeBatch(){ const ops = []; return { set(r, d, opt){ ops.push({op:"set", path:r.path, d: cp(d), merge: !!(opt && opt.merge)}); return this; },
   update(r, d){ ops.push({op:"update", path:r.path, d}); return this; }, delete(r){ ops.push({op:"delete", path:r.path}); return this; },
   async commit(){ apply(ops); } }; }

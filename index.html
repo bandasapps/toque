@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.10">
+<meta name="app-version" content="v0.0.11">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -203,6 +203,12 @@
   .guard{font-size:13px;color:var(--mut);text-align:center;margin:14px 0 0}
   .guard.err{color:var(--acct)}
   .btn:disabled{opacity:.55;cursor:default}
+  /* v0.0.11 (2.4): bandas sin reclamar, importación y privacidad */
+  .sinrec{display:inline-block;font-size:11px;font-weight:500;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:6px;color:var(--mut);vertical-align:middle}
+  .priv h4{margin:14px 0 4px;font-size:15px;font-weight:600}.priv p{margin:0}
+  .imp{font-size:14px;border-top:1px solid var(--line);padding:8px 0}.imp b{font-weight:500}.imp .note{margin:2px 0 0}
+  .imp.err b{color:var(--acc)}.imp.dup b{color:var(--mut)}
+  textarea.csv{width:100%;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:13px ui-monospace,monospace}
   @media (prefers-reduced-motion:reduce){.sheet,.toast{transition:none}}
 </style>
 </head>
@@ -648,7 +654,6 @@ function render(){
     V.local = null; }
   if(V.fecha) return vFecha(S.fechas.find(f=>f.id===V.fecha));
   if(V.paso) return vPaso(V.paso);
-  if(MODO==="real" && !["banda","buscar","musicos","matches","fechas"].includes(tab)) return vPronto(tab);
   if(MODO==="real" && ["buscar","musicos","matches"].includes(tab)) cargarOtras(false);
   ({fechas:vFechas, buscar:vBuscar, matches:vMatches, musicos:vMusicos, banda:vBanda})[tab]();
 }
@@ -671,7 +676,7 @@ function vBuscar(){
     </div>
     ${MODO==="real" && OTRAS.est!=="ok" ? estadoOtras() : `<div class="count">${lista.length} banda${lista.length!==1?"s":""}</div>
     ${lista.map(({b,r})=>{ const e=estadoEn(b,Q.fecha); return `
-      <button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}</div>
+      <button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}${b.pre?'<span class="sinrec">sin reclamar</span>':""}</div>
         <div class="s">${dotE(e)}${esc(b.generos.slice(0,2).join(" · "))} · ${esc(b.zona)}</div></div>
         <div class="pct">${r.p}%<small>afinidad</small></div><span class="chev">›</span></button>`; }).join("")
       || (MODO==="real" && S.bandas.length<2 ? `<div class="empty">Todavía no hay otras bandas en TOQUE.<br>Cuando se sumen, aparecen acá.</div>`
@@ -695,11 +700,15 @@ function hoja(cual){
   if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}<button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
   if(cual==="cuenta"){ const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
     h = `<h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p>
+    <button class="opt" data-act="invitar">Invitar bandas a TOQUE<span class="chev">›</span></button>
+    ${ADMIN ? `<button class="opt" data-act="irImportar">Importar bandas (administrador)<span class="chev">›</span></button>` : ""}
+    <button class="opt" data-act="privacidad">Política de privacidad<span class="chev">›</span></button>
     <button class="opt" data-act="irDemo">Probar demo<span class="chev">›</span></button>
-    <button class="opt" data-act="salir">Cerrar sesión<span class="chev">›</span></button>`; }
+    <button class="opt" data-act="salir">Cerrar sesión<span class="chev">›</span></button>
+    <button class="opt" data-act="hojaBorrar">Borrar mi cuenta<span class="chev">›</span></button>`; }
   $("#shin").innerHTML = h; $("#ov").classList.add("on"); $("#sheet").classList.add("on");
 }
-function cerrarHoja(){ $("#ov").classList.remove("on"); $("#sheet").classList.remove("on"); }
+function cerrarHoja(){ $("#ov").classList.remove("on"); $("#sheet").classList.remove("on"); $("#ov").style.zIndex = $("#sheet").style.zIndex = ""; }
 
 /* ---------- Detalle de banda: todo a lo largo ---------- */
 function vDetalle(b){
@@ -708,7 +717,9 @@ function vDetalle(b){
   const aporta = b.musicos.filter(x=>x.ap), vis = equipoVisible(b, zona);
   const pausas = (b.pausas||[]).filter(p=>p.hasta>=hoy());
   $("#main").innerHTML = `
-    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${dotE(e)}${ESTADOS[e]}${e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):""} · ${esc(b.zona)}</div></div>
+    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(b.zona)}</div></div>
+    ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
+      ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
     <div class="match"><div class="ring" style="--p:${r.p}"><span>${r.p}%</span></div><div style="flex:1">
       <div style="font-weight:500">${yo&&el?"🤝 Hicieron match":"Afinidad con "+esc(m.nombre)}</div>
       <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>
@@ -717,9 +728,9 @@ function vDetalle(b){
     ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${rangoT(s)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
     ${aporta.length || (b.id!==S.me && b.equipoZonas.length) ?`<div class="sec"><h2>Equipo que aportan</h2>${vis && aporta.length ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
-    <div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>
+    ${b.pre ? "" : `<div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>`}
     <div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>`;
-  $("#actin").innerHTML = `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}" ${MODO==="real"&&LIKING.has(b.id)?"disabled":""}>${yo?"✓ Te interesa":"Me interesa"}</button>${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
+  $("#actin").innerHTML = `${b.pre ? `<button class="btn" disabled>Me interesa</button>` : `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}" ${MODO==="real"&&LIKING.has(b.id)?"disabled":""}>${yo?"✓ Te interesa":"Me interesa"}</button>`}${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
 }
 
 /* ---------- Matches ---------- */
@@ -770,6 +781,8 @@ function vBanda(){
   const b = me(), ok = PASOS.filter(p=>p[2](b)).length;
   $("#main").innerHTML = `<h1>${esc(b.nombre)}</h1><p class="lead" style="margin-bottom:0">${ok===5?"Perfil completo 🤘":ok+" de 5 pasos · con todo completo aparecés mejor en las búsquedas"}</p>
     <div class="prog"><i style="width:${ok/5*100}%"></i></div>
+    ${MODO==="real" && S.acepto!==PRIV_VER ? `<div class="sec" style="margin-top:16px"><h2>Política de privacidad</h2><p class="note" style="margin:0 0 10px">Para seguir usando TOQUE, leé y aceptá la Política de privacidad: cuenta qué datos se guardan, quién los ve y cómo borrarlos.</p>
+      <div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="privacidad">Leer</button><button class="btn sm pri" data-act="aceptoPriv">Acepto</button></div></div>` : ""}
     ${PASOS.map(([id,t,f,res],i)=>`<button class="item" data-paso="${id}"><span class="stepck ${f(b)?"ok":""}">${f(b)?"✓":""}</span><div class="bd"><div class="t">${t}${i<2?"":` <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span>`}</div><div class="s">${esc(res(b))}</div></div><span class="chev">›</span></button>`).join("")}
     ${MODO==="real"?`<p class="guard" id="guardado"></p>`:""}`;
   marcaGuardado();
@@ -778,7 +791,9 @@ function vPaso(id){
   const b = me(); let h = "";
   const chipsH = (list, sel, attr) => `<div class="chips">${list.map(([v,t])=>`<button class="chip ${sel.includes(v)?"on":""}" data-${attr}="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
   const o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
-  if(V.alta) h = `<p class="paso-n">Alta de tu banda · paso ${id==="estado"?1:2} de 2</p>`;
+  if(id==="importar") return vImportar();
+  if(V.alta) h = `<p class="paso-n">Alta de tu banda · paso ${id==="estado"?1:2} de 2</p>`
+    + (S.reclamo ? `<p class="aviso">Estás reclamando <b>${esc(S.reclamo.nombre)}</b>: revisá los datos que cargamos y completalos</p>` : "");
   if(id==="estado") h += `<h1>Estado</h1><p class="lead">Cómo figura la banda ahora y en fechas futuras.</p>
     ${Object.entries(ESTADOS).map(([k,t])=>`<button class="opt ${b.estado===k?"on":""}" data-est="${k}"><span>${dotE(k)}${t}</span><span class="ck">${b.estado===k?"✓":""}</span></button>`).join("")}
     ${b.estado==="busca"?`<label class="f">¿Qué músico buscan?</label><select id="bBusca">${o([["","Elegí"],...INSTR.map(x=>[x,x])],b.buscaInstr)}</select>`:""}
@@ -793,7 +808,9 @@ function vPaso(id){
     <label class="f">WhatsApp</label><input type="text" id="bW" maxlength="30" value="${esc(b.wa)}" placeholder="549…">
     <label class="f">Instagram</label><input type="text" id="bI" maxlength="60" value="${esc(b.ig)}" placeholder="sin @">
     <label class="f">Email</label><input type="email" id="bM" maxlength="120" value="${esc(b.mail)}">
-    <p class="note">Con un contacto alcanza.</p>`;
+    <p class="note">Con un contacto alcanza.</p>
+    ${V.alta && MODO==="real" ? `<div class="sec" style="margin-top:18px;padding:12px 14px"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="aPriv" ${V.privOk?"checked":""} style="width:20px;height:20px;flex:none;margin-top:2px"><span>Acepto la Política de privacidad. Los datos de la banda los ven las personas ingresadas en TOQUE.</span></label>
+      <button class="lk2 note" data-act="privacidad" style="margin-top:8px">Leer la Política de privacidad ›</button></div>` : ""}`;
   if(id==="links"){ const L = b.links||[], ed = V.lkEdit!=null && L[V.lkEdit] ? V.lkEdit : null;
     h = `<h1>Tu música</h1><p class="lead">Temas de YouTube o Spotify. El título se completa solo y lo podés cambiar.</p>
     <p class="aviso">Podés cargar hasta ${LINKS_MAX} links</p>
@@ -838,6 +855,7 @@ function vPaso(id){
     + (MODO==="real" && !V.alta && id!=="musico" ? `<p class="guard" id="guardado"></p>` : "");
   marcaGuardado();
   const ch = (sel, k) => { const el=$(sel); if(el) el.onchange=()=>{ b[k]=el.value.trim(); save(); }; };
+  { const ap = $("#aPriv"); if(ap) ap.onchange = ()=>{ V.privOk = ap.checked; }; }
   ch("#bN","nombre"); ch("#bW","wa"); ch("#bI","ig"); ch("#bM","mail"); ch("#bZ","zona"); ch("#bBusca","buscaInstr");
   document.querySelectorAll("[data-apo]").forEach(c=>c.onchange=()=>{ b.musicos[c.dataset.apo].ap=c.checked; save(); });
   document.querySelectorAll("[data-lktit]").forEach(c=>c.onchange=()=>{ const l=b.links[+c.dataset.lktit]; if(l){ l.titulo=c.value.trim().slice(0,100); save(); } });
@@ -884,12 +902,13 @@ function lMsg(t, ok){ const el = $("#lErr"); if(el){ el.textContent = t || ""; e
 function vLogin(est, extra){
   MODO = null; mostrarLogin(true); let h = "";
   if(est==="cargando") h = `<p class="note" style="margin-top:22px">${esc(extra || "Conectando…")}</p>`;
-  else if(est==="inicio") h = `
+  else if(est==="inicio") h = `${invBanner()}
     <button class="btn" data-act="gIn">Entrar con Google</button>
     <button class="btn" data-act="mailForm">Entrar con email</button>
     <p class="lerr" id="lErr"></p>
     <button class="llink" data-act="irDemo">Probar demo</button>
-    <p class="lmut">Con datos de ejemplo: no se guarda nada en la nube.</p>`;
+    <p class="lmut">Con datos de ejemplo: no se guarda nada en la nube.</p>
+    <button class="llink" data-act="privacidad">Política de privacidad</button>`;
   else if(est==="email") h = `<div class="lf">
     <div class="seg"><button data-segl="in" class="${lModo==="in"?"on":""}">Ingresar</button><button data-segl="up" class="${lModo==="up"?"on":""}">Crear cuenta</button></div>
     <label class="f" for="lE">Email</label><input type="email" id="lE" autocomplete="email" value="${esc(extra||"")}">
@@ -941,6 +960,8 @@ async function alUsuario(u){
   if(S.migrar){ S.migrar = false; guardarNube(); }   // completa zonas y aportes de bandas creadas antes de la v0.0.6
   cargarOtras(false);   // v0.0.7: en segundo plano, para el número de Matches
   cargarFechas(false);  // v0.0.8: en segundo plano, para el número de Fechas
+  // v0.0.11: ¿es administrador? (para "Importar bandas" y el link de las bandas sin reclamar)
+  FB.F.getDoc(FB.F.doc(FB.db, "admins", u.uid)).then(x=>{ if(x.exists()){ ADMIN = true; if(V.detalle && !V.paso) render(); } }).catch(()=>{});
 }
 
 async function cargarBanda(u){
@@ -954,8 +975,21 @@ async function cargarBanda(u){
   if(Array.isArray(q.musicos)) b.musicos = q.musicos;
   if(Array.isArray(q.equipoZonas)) b.equipoZonas = q.equipoZonas;
   normEquipo(b);
-  S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:!!d, migrar: !!d && !Array.isArray(d.zonas)};
-  OTRAS = {est:"", t:0}; FECH = {est:"", t:0}; LOC = {est:"", t:0}; ADMIN = false;
+  // v0.0.11 (2.4): link personal de una banda precargada → la cuenta nueva arranca con esos datos y la reclama al crearse.
+  const inv = leerInv(); let rec = null;
+  if(!d && inv && inv.t==="r"){
+    try{ const sp = await F.getDoc(F.doc(FB.db, "pre", inv.pid));
+      if(sp.exists()){ const p = sp.data();
+        ["nombre","generos","zona","wa","ig","mail","links","estado"].forEach(k=>{ if(p[k]!==undefined && p[k]!==null && p[k]!=="") b[k] = p[k]; });
+        if(!ESTADOS[b.estado]) b.estado = "disp"; if(!ZONAS.includes(b.zona)) b.zona = ZONAS[0]; normLinks(b);
+        rec = {pid:inv.pid, tok:inv.tok, nombre:b.nombre}; }
+      else { fijarInv(null); setTimeout(()=>toast("El link de tu banda ya se usó o la banda se borró: creala como nueva"), 800); }
+    }catch(e){ console.error(e); }
+  }
+  if(d && inv){ fijarInv(null); if(inv.t==="r") setTimeout(()=>toast("Tu cuenta ya tiene una banda: el link era para sumar una nueva"), 800); }
+  S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:!!d, migrar: !!d && !Array.isArray(d.zonas),
+       reclamo: rec, acepto: d ? String(d.acepto||"") : ""};
+  OTRAS = {est:"", t:0}; FECH = {est:"", t:0}; LOC = {est:"", t:0}; ADMIN = false; IMP = {est:"", lista:[], filas:null, txt:""};
   V = {detalle:null, paso: d ? null : "estado", fecha:null, local:null, alta: !d};
   guardado = "ok";
 }
@@ -973,16 +1007,25 @@ async function subir(crear){
   const F = FB.F, b = me(), uid = FB.user.uid, n = ++nSubida, bt = F.writeBatch(FB.db);
   const pub = {}; CAMPOS.forEach(k=>pub[k] = b[k]);
   pub.actualizada = F.serverTimestamp();
-  if(crear){ pub.creada = F.serverTimestamp(); bt.set(F.doc(FB.db, "bandas", uid), pub); }
-  else bt.set(F.doc(FB.db, "bandas", uid), pub, { merge: true });
-  // v0.0.6 (etapa 2.2a): zonas donde toca (para las reglas del equipo) y aportes públicos aparte
+  // v0.0.6 (etapa 2.2a): zonas donde toca (para las reglas del equipo) y aportes públicos aparte.
+  // v0.0.11: se completan ANTES de bt.set (Firestore toma los datos en ese momento; antes zonas y equipoZonas no llegaban a bandas/{uid}).
   const ap = b.musicos.filter(x=>x.ap).map(x=>({rol:x.rol, eq:x.eq, pot:x.pot||"", ap:true}));
   pub.zonas = zonasDe(b).filter(z=>ZONAS.includes(z));
   pub.equipoZonas = ap.length ? b.equipoZonas.filter(z=>ZONAS.includes(z)) : [];
+  const rec = crear ? S.reclamo : null;
+  if(crear){ pub.creada = F.serverTimestamp(); pub.acepto = PRIV_VER;
+    const inv = leerInv(); if(inv && inv.t==="g" && inv.de!==uid) pub.invito = String(inv.de).slice(0,40);
+    bt.set(F.doc(FB.db, "bandas", uid), pub);
+    // v0.0.11 (2.4): reclamo de una banda precargada, en el mismo lote (las reglas comparan la clave del link).
+    if(rec){ bt.set(F.doc(FB.db, "reclamos", rec.pid), {uid, tok: rec.tok, cuando: F.serverTimestamp()});
+      bt.delete(F.doc(FB.db, "pre", rec.pid)); bt.delete(F.doc(FB.db, "preClave", rec.pid)); } }
+  else bt.set(F.doc(FB.db, "bandas", uid), pub, { merge: true });
   bt.set(F.doc(FB.db, "equipos", uid), { musicos: b.musicos, equipoZonas: b.equipoZonas, actualizada: F.serverTimestamp() });
   bt.set(F.doc(FB.db, "aportes", uid), { musicos: ap, equipoZonas: pub.equipoZonas, actualizada: F.serverTimestamp() });
-  try{ await bt.commit(); OTRAS.t = 0; if(n===nSubida){ guardado = "ok"; marcaGuardado(); } return true; }
-  catch(e){ console.error(e); if(n===nSubida){ guardado = "error"; marcaGuardado(); } toast(errTxt(e)); return false; }
+  try{ await bt.commit(); OTRAS.t = 0; if(n===nSubida){ guardado = "ok"; marcaGuardado(); }
+    if(crear){ fijarInv(null); S.reclamo = null; S.acepto = PRIV_VER; }
+    return true; }
+  catch(e){ console.error(e); subir.err = e; if(n===nSubida){ guardado = "error"; marcaGuardado(); } if(!rec) toast(errTxt(e)); return false; }
 }
 function marcaGuardado(){
   const el = $("#guardado"); if(!el) return;
@@ -1012,11 +1055,14 @@ async function cargarOtras(forzar){
   OTRAS.est = "cargando";
   const F = FB.F;
   try{
-    const snap = await F.getDocs(F.query(F.collection(FB.db, "bandas"), F.limit(500)));
+    // v0.0.11: también las bandas precargadas (pre/{id}); si las reglas nuevas todavía no están, se siguen viendo las demás.
+    const [snap, sp] = await Promise.all([F.getDocs(F.query(F.collection(FB.db, "bandas"), F.limit(500))),
+      F.getDocs(F.query(F.collection(FB.db, "pre"), F.limit(500))).catch(e=>{ console.warn("pre:", e && e.code); return null; })]);
     const mias = zonasDe(me()), otras = [];
     snap.forEach(x=>{ if(x.id!==S.me) otras.push(bandaDe(x.id, x.data())); });
+    if(sp) sp.forEach(x=>{ const b = bandaDe(x.id, x.data()); b.pre = true; b.estado = "disp"; b.pausas = []; otras.push(b); });
     // Equipo: solo se pide donde las reglas lo dejan ver (comparten zona); si no, queda el candado.
-    await Promise.all(otras.filter(b=>b.equipoZonas.some(z=>mias.includes(z))).map(async b=>{
+    await Promise.all(otras.filter(b=>!b.pre && b.equipoZonas.some(z=>mias.includes(z))).map(async b=>{
       try{ const a = await F.getDoc(F.doc(FB.db, "aportes", b.id));
         if(a.exists()){ const q = a.data(); b.musicos = Array.isArray(q.musicos) ? q.musicos : []; normEquipo(b); } }
       catch(e){ /* sin permiso: no se muestra */ }
@@ -1349,14 +1395,258 @@ async function restaurarVer(l, vid, t){
 }
 
 /* Pantallas del modo real que todavía no están (desde la v0.0.8, ninguna: Fechas ya es real) */
-const PRONTO = {};
-function vPronto(t){
-  const [ti, tx] = PRONTO[t] || ["",""];
-  $("#main").innerHTML = `<h1>${ti}</h1><p class="lead">${tx}</p>
-    <div class="sec"><p style="margin:0 0 12px">Mientras tanto, completá tu banda: con todo completo vas a aparecer mejor en las búsquedas.</p>
-    <button class="btn pri" style="width:100%" data-tab="banda">Completar mi banda</button></div>
-    <button class="btn" style="width:100%" data-act="irDemo">Ver cómo funciona en la demo</button>`;
+/* ================== Etapa 2.4 (v0.0.11): importación, invitaciones, privacidad ==================
+   Bandas precargadas: pre/{id} (las lee cualquier cuenta ingresada; las escribe un administrador) y su clave
+   en preClave/{id} (solo administradores). Link personal: ?reclamar=<id>.<clave>. Al crear la banda con ese link,
+   en el mismo lote van reclamos/{id} (con la clave: las reglas la comparan) y el borrado de pre/{id} y preClave/{id}.
+   Link general: ?invita=<uid> (queda en invito de la banda nueva). Los dos se guardan hasta ingresar. */
+const PRIV_VER = "p1", PRIV_FECHA = "30/11/2026";
+const PRIV_MAIL = "";        // mail de contacto para privacidad (vacío = no se muestra)
+const INV_KEY = "toque_inv";
+const leerInv = () => { try{ return JSON.parse(localStorage.getItem(INV_KEY)||"null"); }catch(e){ return null; } };
+const fijarInv = v => { try{ v ? localStorage.setItem(INV_KEY, JSON.stringify(v)) : localStorage.removeItem(INV_KEY); }catch(e){} };
+const urlBase = () => location.origin + location.pathname;
+let IMP = {est:"", lista:[], filas:null, txt:""};
+function tomarInv(){
+  let u; try{ u = new URL(location.href); }catch(e){ return; }
+  const r = u.searchParams.get("reclamar"), g = u.searchParams.get("invita");
+  if(r===null && g===null) return;
+  let inv = null;
+  if(r && /^[\w-]{1,40}\.[\w-]{16,64}$/.test(r)){ const [pid, tok] = r.split("."); inv = {t:"r", pid, tok}; }
+  else if(g && /^[\w-]{1,40}$/.test(g)) inv = {t:"g", de:g};
+  if(inv){ fijarInv(inv); try{ localStorage.removeItem(MODO_KEY); }catch(e){} }   // un link de invitación abre el modo real
+  u.searchParams.delete("reclamar"); u.searchParams.delete("invita");
+  try{ history.replaceState(null, "", u.pathname + u.search + u.hash); }catch(e){}
 }
+function invBanner(){
+  const v = leerInv(); if(!v) return "";
+  return `<div class="sec lf" style="margin:0 0 14px;text-align:left"><h2>${v.t==="r" ? "Tu banda ya está en TOQUE" : "Te invitaron a TOQUE"}</h2>
+    <p style="margin:0">${v.t==="r" ? "La cargamos con datos públicos. Entrá con Google o con email para reclamarla y completarla." : "Entrá con Google o con email y sumá tu banda."}</p></div>`;
+}
+async function copiar(txt, ok){
+  try{ await navigator.clipboard.writeText(txt); toast(ok || "Copiado"); }
+  catch(e){ abrirHoja(`<h3>Copialo desde acá</h3><textarea class="csv" rows="5" readonly>${esc(txt)}</textarea><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`); }
+}
+async function invitar(){
+  const url = urlBase() + "?invita=" + encodeURIComponent(S.me), txt = "Sumá tu banda a TOQUE para encontrar bandas con quienes compartir fecha:";
+  cerrarHoja();
+  if(navigator.share){ try{ await navigator.share({title:"TOQUE", text:txt, url}); return; }catch(e){ if(e && e.name==="AbortError") return; } }
+  copiar(txt + " " + url, "Link de invitación copiado");
+}
+
+/* ---------- Política de privacidad ---------- */
+function hojaPriv(){
+  const enLogin = $("#login").classList.contains("on");
+  abrirHoja(`<h3>Política de privacidad</h3><p class="note" style="margin-top:-6px">Versión ${PRIV_VER} · ${PRIV_FECHA}</p>
+    <div class="priv">
+    <h4>Qué datos guardamos</h4><p>El email de tu cuenta y lo que cargás: los datos de tu banda (nombre, géneros, zona, contactos, links, dónde tocan, estado), tu equipo, tus “Me interesa”, las fechas, postulaciones y reseñas, y los datos de locales.</p>
+    <h4>Para qué</h4><p>Solo para que las bandas se encuentren y armen fechas. No se venden ni se ceden a terceros, y no hay publicidad.</p>
+    <h4>Quién los ve</h4><p>Solo personas ingresadas en TOQUE con el email confirmado. El email de tu cuenta no se muestra, salvo que lo cargues como contacto. Tu equipo completo lo ves solo vos; el que prestás, las bandas que tocan en las zonas que marcaste. Los “Me interesa”, solo las dos bandas.</p>
+    <h4>Dónde se guardan</h4><p>En Firebase (Google), en servidores de San Pablo, Brasil.</p>
+    <h4>Bandas precargadas</h4><p>La administración puede cargar bandas con información pública (por ejemplo, sus redes) para que se las encuentre. Aparecen como “sin reclamar”: la banda puede reclamarla con su link o pedir que se borre.</p>
+    <h4>Tus derechos</h4><p>Según la Ley 25.326 de Protección de Datos Personales, podés acceder a tus datos, corregirlos y pedir que se borren. Corregir: desde Mi banda. Borrar: Tu cuenta → Borrar mi cuenta (se borran tu banda, tu equipo, los “Me interesa”, tus fechas, postulaciones y reseñas; los datos de locales quedan porque son de todos). El órgano de control de esa ley es la Agencia de Acceso a la Información Pública.</p>
+    ${PRIV_MAIL ? `<h4>Contacto</h4><p>${esc(PRIV_MAIL)}</p>` : ""}
+    </div><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`);
+  if(enLogin){ $("#ov").style.zIndex = 85; $("#sheet").style.zIndex = 86; }   // por encima de la pantalla de ingreso
+}
+async function aceptoPriv(t){
+  const F = FB.F; t.disabled = true;
+  try{ await F.setDoc(F.doc(FB.db, "bandas", S.me), {acepto: PRIV_VER, actualizada: F.serverTimestamp()}, {merge: true}); S.acepto = PRIV_VER; toast("Gracias: quedó aceptada"); render(); }
+  catch(e){ console.error(e); toast(errTxt(e)); t.disabled = false; }
+}
+
+/* ---------- Borrar mi cuenta ---------- */
+function hojaBorrar(){
+  abrirHoja(`<h3>Borrar mi cuenta</h3>
+    <p style="margin:0 0 10px">Se borran tu banda, tu equipo, los “Me interesa” (los que diste y los que recibiste), tus fechas, tus postulaciones y tus reseñas, y después la cuenta de ingreso.</p>
+    <p class="note" style="margin:0">Los datos de locales que cargaste o editaste quedan, porque son de todos. No se puede deshacer.</p>
+    <p class="lerr" id="bcMsg"></p>
+    <div class="acts"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="borrarCuenta">Borrar todo</button></div>`);
+}
+async function borrarCuenta(t){
+  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Seguro? Tocá de nuevo"; return; }
+  const u = FB.user, msg = s => { const el = $("#bcMsg"); if(el) el.textContent = s; };
+  // Firebase pide un ingreso reciente para borrar la cuenta: se controla antes de borrar los datos.
+  const ult = Date.parse(u.metadata && u.metadata.lastSignInTime) || 0;
+  if(Date.now() - ult > 4*60*1000){
+    msg("Por seguridad, primero cerrá sesión y volvé a entrar; después tocá Borrar mi cuenta otra vez (dentro de los 5 minutos).");
+    t.textContent = "Cerrar sesión"; t.dataset.act = "salir"; return; }
+  t.disabled = true; t.textContent = "Borrando…";
+  clearTimeout(tGuardar); tGuardar = 0; S.alta = false;   // que no se vuelva a subir la banda
+  const F = FB.F, db = FB.db, uid = u.uid, q = (c, f) => F.getDocs(F.query(F.collection(db, c), F.where(f, "==", uid)));
+  try{
+    const snaps = await Promise.all([q("intereses","de"), q("intereses","para"), q("postulaciones","banda"), q("postulaciones","org"),
+      q("fechas","org"), q("resenas","banda"), q("reclamos","uid")]);
+    const refs = new Map();
+    snaps.forEach(s=>s.forEach(x=>refs.set(x.ref.path, x.ref)));
+    ["equipos","aportes","bandas"].forEach(c=>{ const r = F.doc(db, c, uid); refs.set(r.path, r); });
+    const l = [...refs.values()];
+    for(let i=0; i<l.length; i+=400){ const bt = F.writeBatch(db); l.slice(i, i+400).forEach(r=>bt.delete(r)); await bt.commit(); }
+    fijarInv(null);
+    await FB.A.deleteUser(u);
+    cerrarHoja(); toast("Tu cuenta y tu banda se borraron");
+  }catch(e){ console.error(e);
+    msg(e && e.code==="auth/requires-recent-login" ? "Tus datos se borraron, pero falta la cuenta de ingreso: cerrá sesión, volvé a entrar y tocá Borrar mi cuenta otra vez." : errTxt(e));
+    t.disabled = false; t.textContent = "Borrar todo"; delete t.dataset.ok; }
+}
+
+/* ---------- Importar bandas por planilla (administrador) ---------- */
+const sinTilde = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const COLS = {nombre:["nombre","banda","nombre de la banda"], generos:["generos","genero","estilos","estilo"], zona:["zona"],
+  wa:["whatsapp","wa","telefono","celular"], ig:["instagram","ig"], mail:["email","mail","correo","e-mail"], links:["links","link","musica","temas"]};
+const CSV_MODELO = "nombre;generos;zona;whatsapp;instagram;email;links\r\nLos Ejemplo;Rock|Blues;CABA;5491100000000;losejemplo;;https://youtu.be/xxxx\r\n";
+function parseCSV(txt){
+  txt = String(txt||"").replace(/^﻿/, "");
+  const l0 = txt.split(/\r?\n/)[0] || "", cuenta = c => l0.split(c).length - 1;
+  const sep = cuenta(";") > cuenta(",") ? ";" : cuenta("\t") > cuenta(",") ? "\t" : ",";   // Excel en español guarda con ";"
+  const rows = []; let row = [], f = "", q = false;
+  for(let i=0; i<txt.length; i++){ const c = txt[i];
+    if(q){ if(c==='"'){ if(txt[i+1]==='"'){ f += '"'; i++; } else q = false; } else f += c; }
+    else if(c==='"' && f==="") q = true;
+    else if(c===sep){ row.push(f); f = ""; }
+    else if(c==="\n" || c==="\r"){ if(c==="\r" && txt[i+1]==="\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += c; }
+  if(f!=="" || row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r=>r.some(x=>x.trim()!==""));
+}
+function filasCSV(txt){
+  const rows = parseCSV(txt);
+  if(rows.length<2) return {err:"La planilla tiene que tener una fila de títulos y al menos una banda."};
+  const hd = rows[0].map(sinTilde), idx = {};
+  Object.entries(COLS).forEach(([k, al])=>{ const i = hd.findIndex(h=>al.includes(h)); if(i>=0) idx[k] = i; });
+  if(idx.nombre==null) return {err:"Falta la columna “nombre” en la primera fila."};
+  if(rows.length-1 > 300) return {err:"Hasta 300 bandas por vez."};
+  const ya = new Set([...S.bandas.map(b=>sinTilde(b.nombre)+"|"+b.zona), ...IMP.lista.map(x=>sinTilde(x.nombre)+"|"+x.zona)]);
+  const gen = g => GENEROS.find(x=>sinTilde(x)===sinTilde(g));
+  return {filas: rows.slice(1).map((r, n)=>{
+    const v = k => idx[k]==null ? "" : String(r[idx[k]]||"").trim(), obs = [];
+    const b = {nombre: v("nombre").replace(/\s+/g, " ").slice(0,60)};
+    const gs = v("generos").split(/[|\/,;]+/).map(x=>x.trim()).filter(Boolean);
+    b.generos = [...new Set(gs.map(gen).filter(Boolean))].slice(0,16);
+    const raros = gs.filter(g=>!gen(g)); if(raros.length) obs.push("Géneros que no están en la lista (se omiten): " + raros.join(", "));
+    b.zona = ZONAS.find(z=>sinTilde(z)===sinTilde(v("zona"))) || "";
+    b.wa = v("wa").replace(/\D/g, "").slice(0,30);
+    b.ig = v("ig").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "").slice(0,60);
+    b.mail = v("mail").slice(0,120); if(b.mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.mail)){ obs.push("Email no válido (se omite)"); b.mail = ""; }
+    b.links = v("links").split(/[\s|]+/).filter(u=>/^https?:\/\/\S+$/i.test(u) && /youtu|spotify/i.test(u)).slice(0, LINKS_MAX).map(u=>({url:u.slice(0,300), titulo:""}));
+    if(!b.wa && !b.ig && !b.mail) obs.push("Sin contacto");
+    let est = "ok";
+    if(!b.nombre){ est = "err"; obs.unshift("Sin nombre"); }
+    else if(!b.generos.length){ est = "err"; obs.unshift("Sin géneros de la lista"); }
+    else if(!b.zona){ est = "err"; obs.unshift(v("zona") ? "Zona no válida: " + v("zona") : "Sin zona"); }
+    else { const k = sinTilde(b.nombre)+"|"+b.zona; if(ya.has(k)){ est = "dup"; obs.unshift("Ya está en TOQUE (mismo nombre y zona): se saltea"); } else ya.add(k); }
+    return {n: n+2, b, est, obs};
+  })};
+}
+const clave = () => { const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, x=>x.toString(16).padStart(2,"0")).join(""); };
+const linkPre = x => urlBase() + "?reclamar=" + x.id + "." + x.tok;
+async function cargarPre(){
+  if(IMP.est==="cargando") return;
+  IMP.est = "cargando"; pintarPre();
+  const F = FB.F, col = c => F.collection(FB.db, c);
+  try{
+    const [sp, sc] = await Promise.all([F.getDocs(F.query(col("pre"), F.limit(500))), F.getDocs(F.query(col("preClave"), F.limit(500)))]);
+    const tk = {}; sc.forEach(x=>{ tk[x.id] = String(x.data().tok||""); });
+    const l = []; sp.forEach(x=>{ const d = x.data(); l.push({id:x.id, nombre:String(d.nombre||""), zona:String(d.zona||""), tok:tk[x.id]||""}); });
+    l.sort((a,b)=>a.nombre.localeCompare(b.nombre, "es"));
+    IMP.lista = l; IMP.est = "ok";
+  }catch(e){ console.error(e); IMP.est = "error"; IMP.err = errTxt(e); }
+  pintarPre();
+}
+function pintarPre(){
+  const el = $("#impLista"); if(!el) return;
+  const L = IMP.lista;
+  el.innerHTML = IMP.est==="error" ? `<div class="empty">${esc(IMP.err)}<br><button class="btn sm" style="margin-top:12px" data-act="actualizarImp">Reintentar</button></div>`
+    : IMP.est!=="ok" ? `<div class="empty">Buscando bandas sin reclamar…</div>`
+    : `<p class="count">${L.length} banda${L.length!==1?"s":""} sin reclamar</p>
+      ${L.length ? `<div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="copiarTodos">Copiar todos los links</button></div>` : ""}
+      ${L.map(x=>`<div class="mini"><div class="bd">${esc(x.nombre)}<div class="note">${esc(x.zona)}</div></div>
+        <button class="btn sm" data-act="linkPre" data-id="${x.id}">Copiar link</button><button class="x" data-act="borrarPre" data-id="${x.id}" title="Borrar" aria-label="Borrar">✕</button></div>`).join("")
+        || `<p class="note">Todavía no hay bandas precargadas.</p>`}`;
+}
+function pintarFilas(){
+  const el = $("#csvRes"); if(!el) return;
+  const R = IMP.filas; if(!R){ el.innerHTML = ""; return; }
+  if(R.err){ el.innerHTML = `<p class="lerr">${esc(R.err)}</p>`; return; }
+  const ok = R.filas.filter(x=>x.est==="ok").length, dup = R.filas.filter(x=>x.est==="dup").length, err = R.filas.length - ok - dup;
+  el.innerHTML = `<div class="sec"><h2>Revisión</h2><p class="note" style="margin:0 0 8px">${ok} para importar${dup?" · "+dup+" ya están":""}${err?" · "+err+" con errores (no se importan)":""}</p>
+    ${R.filas.map(x=>`<div class="imp ${x.est}"><b>Fila ${x.n}: ${esc(x.b.nombre||"(sin nombre)")}</b>${x.est==="ok"?` · ${esc(x.b.zona)} · ${esc(x.b.generos.join(", "))}`:""}${x.obs.length?`<div class="note">${esc(x.obs.join(" · "))}</div>`:""}</div>`).join("")}
+    <div class="acts"><button class="btn" data-act="csvCancelar">Cancelar</button><button class="btn pri" data-act="csvImportar" ${ok?"":"disabled"}>Importar ${ok} banda${ok!==1?"s":""}</button></div></div>`;
+}
+function vImportar(){
+  if(!ADMIN){ V.paso = null; return render(); }
+  $("#main").innerHTML = `<h1>Importar bandas</h1><p class="lead">Desde una planilla (CSV). Quedan “sin reclamar” hasta que cada banda entra con su link.</p>
+    <div class="sec"><h2>Formato</h2><p class="note" style="margin:0 0 10px">Primera fila con los títulos: <b>nombre</b>, generos, zona, whatsapp, instagram, email, links. Géneros y links separados por “|”. Zona: ${esc(ZONAS.join(", "))}. Se aceptan “;” o “,” como separador (Excel en español guarda con “;”).</p>
+      <button class="btn sm" data-act="csvModelo">Descargar planilla modelo</button></div>
+    <label class="f" for="csvF">Archivo CSV</label><input type="file" id="csvF" accept=".csv,.txt,text/csv,text/plain">
+    <label class="f" for="csvT">O pegá el contenido</label><textarea id="csvT" class="csv" rows="5" placeholder="nombre;generos;zona;whatsapp;instagram;email;links">${esc(IMP.txt)}</textarea>
+    <div class="acts"><button class="btn pri" data-act="csvVer">Revisar</button></div>
+    <div id="csvRes"></div>
+    <h2 style="margin:26px 0 0;font-size:17px;font-weight:500">Links para reclamar</h2>
+    <p class="note" style="margin:4px 0 0">Mandale a cada banda su link: al entrar con él, crea su cuenta con los datos precargados.</p>
+    <div id="impLista"></div>`;
+  $("#actin").innerHTML = "";
+  $("#csvF").onchange = async e=>{ const f = e.target.files && e.target.files[0]; if(!f) return;
+    if(f.size > 1024*1024) return toast("El archivo es muy grande (hasta 1 MB)");
+    const buf = await f.arrayBuffer(); let txt = new TextDecoder("utf-8").decode(buf);
+    if(txt.includes("�")) txt = new TextDecoder("windows-1252").decode(buf);   // CSV guardado por Excel sin UTF-8
+    $("#csvT").value = IMP.txt = txt; IMP.filas = filasCSV(txt); pintarFilas(); };
+  $("#csvT").oninput = e=>{ IMP.txt = e.target.value; };
+  pintarFilas(); pintarPre();
+  if(IMP.est!=="ok" && IMP.est!=="cargando") cargarPre();
+  cargarOtras(false);   // para detectar bandas que ya están
+}
+async function importar(t){
+  const ok = (IMP.filas && IMP.filas.filas || []).filter(x=>x.est==="ok"); if(!ok.length) return toast("No hay bandas para importar");
+  t.disabled = true; t.textContent = "Importando…";
+  const F = FB.F; let n = 0;
+  try{
+    for(let i=0; i<ok.length; i+=200){ const bt = F.writeBatch(FB.db), parte = ok.slice(i, i+200);
+      parte.forEach(({b})=>{ const ref = F.doc(F.collection(FB.db, "pre"));
+        bt.set(ref, {nombre:b.nombre, generos:b.generos, zona:b.zona, wa:b.wa, ig:b.ig, mail:b.mail, links:b.links, estado:"disp", por:S.me, creada:F.serverTimestamp()});
+        bt.set(F.doc(FB.db, "preClave", ref.id), {tok: clave()}); });
+      await bt.commit(); n += parte.length; }
+    toast("Listo: " + n + " banda" + (n!==1?"s":"") + " importada" + (n!==1?"s":""));
+    IMP.filas = null; IMP.txt = "";
+  }catch(e){ console.error(e); toast((n ? "Se importaron " + n + "; el resto no: " : "") + errTxt(e)); }
+  OTRAS.t = 0; cargarOtras(true);
+  IMP.est = ""; if(V.paso==="importar") vImportar(); else cargarPre();
+}
+async function copiarLinkPre(id){
+  let x = IMP.lista.find(y=>y.id===id);
+  if(!x || !x.tok){ try{ const s = await FB.F.getDoc(FB.F.doc(FB.db, "preClave", id)); x = {id, tok: s.exists() ? String(s.data().tok||"") : ""}; }catch(e){ return toast(errTxt(e)); } }
+  if(!x.tok) return toast("Esta banda no tiene link (falta su clave)");
+  copiar(linkPre(x), "Link copiado: mandáselo a la banda");
+}
+async function borrarPre(id, t){
+  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = t.classList.contains("x") ? "¿Borrar?" : "¿Seguro? Tocá de nuevo"; return; }
+  t.disabled = true; const F = FB.F, bt = F.writeBatch(FB.db);
+  bt.delete(F.doc(FB.db, "pre", id)); bt.delete(F.doc(FB.db, "preClave", id));
+  try{ await bt.commit(); toast("Banda precargada borrada");
+    IMP.lista = IMP.lista.filter(x=>x.id!==id); S.bandas = S.bandas.filter(b=>b.id!==id);
+    if(V.detalle===id) V.detalle = null; render(); }
+  catch(e){ console.error(e); toast(errTxt(e)); t.disabled = false; }
+}
+function descargar(nombre, txt){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + txt], {type:"text/csv;charset=utf-8"}));
+  a.download = nombre; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const ACTS24 = {
+  invitar: () => invitar(),
+  hojaBorrar: () => hojaBorrar(),
+  borrarCuenta: t => borrarCuenta(t),
+  aceptoPriv: t => aceptoPriv(t),
+  irImportar: () => { cerrarHoja(); V = {detalle:null, paso:"importar", fecha:null, local:null}; render(); scrollTo(0,0); },
+  csvModelo: () => descargar("toque-bandas-modelo.csv", CSV_MODELO),
+  csvVer: () => { IMP.txt = $("#csvT").value; if(!IMP.txt.trim()) return toast("Elegí un archivo o pegá el contenido"); IMP.filas = filasCSV(IMP.txt); pintarFilas(); const el = $("#csvRes"); if(el) el.scrollIntoView({block:"start"}); },
+  csvCancelar: () => { IMP.filas = null; pintarFilas(); },
+  csvImportar: t => importar(t),
+  actualizarImp: () => { IMP.est = ""; cargarPre(); },
+  copiarTodos: () => { const L = IMP.lista.filter(x=>x.tok); if(!L.length) return toast("No hay links para copiar");
+    copiar(L.map(x=>x.nombre + " (" + x.zona + "): " + linkPre(x)).join("\n"), L.length + " links copiados"); },
+  linkPre: t => copiarLinkPre(t.dataset.id),
+  borrarPre: t => borrarPre(t.dataset.id, t)
+};
 
 function irModo(m){ try{ m ? localStorage.setItem(MODO_KEY, m) : localStorage.removeItem(MODO_KEY); }catch(e){} location.reload(); }
 function leerBasico(b){
@@ -1396,6 +1686,8 @@ const LOGIN_ACTS = {
   }),
   verReenviar: t => hacer(t, async ()=>{ await FB.A.sendEmailVerification(FB.auth.currentUser, acs()); lMsg("Listo: te reenviamos el correo.", true); }),
   reintentar: () => location.reload(),
+  privacidad: () => hojaPriv(),
+  cerrar: () => cerrarHoja(),
   irDemo: () => irModo("demo"),
   salirDemo: () => irModo(""),
   salir: async t => { cerrarHoja();
@@ -1405,9 +1697,15 @@ const LOGIN_ACTS = {
   altaAtras: () => { leerBasico(me()); V.paso = "estado"; render(); scrollTo(0,0); },
   altaCrear: async t => { const b = me(); leerBasico(b);
     if(!basicoOk(b)) return toast(!b.nombre ? "Poné el nombre de la banda" : !b.generos.length ? "Marcá al menos un género" : "Dejá al menos un contacto");
+    if(!V.privOk) return toast("Para crear la banda, aceptá la Política de privacidad");
     t.disabled = true; t.textContent = "Creando…";
-    if(await subir(true)){ S.alta = true; V = {detalle:null,paso:null,fecha:null,local:null}; tab = "banda"; render(); scrollTo(0,0); toast("¡Listo! " + b.nombre + " ya está en TOQUE"); }
-    else { t.disabled = false; t.textContent = "Crear mi banda"; }
+    const rec = S.reclamo;
+    if(await subir(true)){ S.alta = true; V = {detalle:null,paso:null,fecha:null,local:null}; tab = "banda"; render(); scrollTo(0,0);
+      toast(rec ? "¡Listo! Reclamaste " + b.nombre + " en TOQUE" : "¡Listo! " + b.nombre + " ya está en TOQUE"); }
+    else { t.disabled = false; t.textContent = "Crear mi banda";
+      // Link vencido o mal copiado: se suelta el reclamo y se puede crear como banda nueva (con los mismos datos).
+      if(rec && subir.err && subir.err.code==="permission-denied"){ S.reclamo = null; fijarInv(null); render(); toast("El link de la banda ya no es válido. Tocá “Crear mi banda” de nuevo para sumarla como nueva"); }
+      else if(rec) toast(errTxt(subir.err)); }
   }
 };
 // Enter en el formulario de email
@@ -1421,6 +1719,7 @@ document.addEventListener("click", e=>{
   if(d.act && LOGIN_ACTS[d.act]){ e.preventDefault(); return LOGIN_ACTS[d.act](t); }
   if(d.segl){ lModo=d.segl; return vLogin("email"); }
   if(!S) return;
+  if(d.act && ACTS24[d.act] && MODO==="real"){ e.preventDefault(); return ACTS24[d.act](t); }
   if(d.tab){ tab=d.tab; V={detalle:null,paso:null,fecha:null}; render(); scrollTo(0,0); }
   else if(d.fecha){ V.fecha=d.fecha; render(); scrollTo(0,0); }
   else if(d.loc){ V.local=d.loc; V.detalle=null; render(); scrollTo(0,0); }
@@ -1499,6 +1798,7 @@ document.addEventListener("click", e=>{
 });
 $("#ov").onclick = cerrarHoja;
 { const vl = $("#verLogin"), mv = document.querySelector('meta[name="app-version"]'); if(vl && mv) vl.textContent = mv.content; }
+tomarInv();   // v0.0.11: ?reclamar= / ?invita=
 let modoGuardado = ""; try{ modoGuardado = localStorage.getItem(MODO_KEY) || ""; }catch(e){}
 if(modoGuardado==="demo"){ MODO = "demo"; S = cargarDemo(); render(); }
 else iniciarReal();
