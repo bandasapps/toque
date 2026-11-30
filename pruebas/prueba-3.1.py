@@ -30,6 +30,7 @@ def page_for(ctx, uid):
     p.on("pageerror", lambda e: errs.append(str(uid)+": "+str(e)))
     p.on("console", lambda m: m.type=="error" and "permission" not in m.text and "ERR_FAILED" not in m.text and errs.append(str(uid)+" console: "+m.text))
     p.add_init_script(f"window.__UID={json.dumps(uid)}; window.TOQUE_FB_BASE='https://mock.test/';")
+    p.add_init_script("""(()=>{ try{ const k = 'toque_busco_' + (window.__UID || 'demo'); if(!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(['CABA','Buenos Aires','La Plata','Rosario','Funes'])); }catch(e){} })();""")   # v0.0.14: "Busco en" ya elegido
     return p
 dbq = lambda p: json.loads(p.evaluate("localStorage.__DB"))
 res = []

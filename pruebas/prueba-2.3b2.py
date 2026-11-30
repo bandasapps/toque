@@ -28,6 +28,7 @@ def page_for(ctx, uid):
     p.on("pageerror", lambda e: errs.append(uid+": "+str(e)))
     p.on("console", lambda m: m.type=="error" and errs.append(uid+" console: "+m.text))
     p.add_init_script(f"window.__UID={json.dumps(uid)}; window.TOQUE_FB_BASE='https://mock.test/';")
+    p.add_init_script("""(()=>{ try{ const k = 'toque_busco_' + (window.__UID || 'demo'); if(!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(['CABA','Buenos Aires','La Plata','Rosario','Funes'])); }catch(e){} })();""")   # v0.0.14: "Busco en" ya elegido
     return p
 def route(r):
     u = r.request.url
@@ -74,7 +75,7 @@ with sync_playwright() as pw:
     opts = publicar("L1"); print("opciones:", opts)
     print("toast:", p.inner_text("#toast"))
     publicar("nuevo", "BAR UNO"); print("toast dup:", p.inner_text("#toast"))
-    publicar("nuevo", "Sala Nueva", "GBA Sur"); print("toast nuevo:", p.inner_text("#toast"))
+    publicar("nuevo", "Sala Nueva", "Buenos Aires"); print("toast nuevo:", p.inner_text("#toast"))
     print("hero:", p.inner_text(".hero h1"), "| reput:", "Ver reputación" in p.inner_text("main"))
     p.screenshot(path="/tmp/pt/4-publicada.png", full_page=True)
     db = json.loads(p.evaluate("localStorage.__DB"))

@@ -2,6 +2,7 @@
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
 // Desde v0.0.13: deleteField, campos de bandas (bandaValida), config (solo admin) y reglasVer; window.__REGLAS_VIEJAS simula
+// Desde v0.0.14: reglasVer/14 y usuarios/{uid} (solo la propia cuenta; con __REGLAS_VIEJAS, sin permiso).
 // reglas anteriores a la v0.0.11 publicadas (rechaza reglasVer y "acepto" en bandas). Lo demás queda abierto. Los datos se copian al llamar a set (como Firestore).
 const load = () => JSON.parse(localStorage.getItem("__DB") || "{}");
 const store = db => localStorage.setItem("__DB", JSON.stringify(db));
@@ -20,7 +21,8 @@ const ts = v => v && v.__ts ? {toDate:()=>new Date(v.__ts), toMillis:()=>v.__ts}
 const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) return ts(o); if(Array.isArray(o)) return o.map(wrap); const r = {}; for(const k in o) r[k] = wrap(o[k]); return r; };
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ const db = load();
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/13")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/14")) throw perm("reglasVer");
+  if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
   for(const c of (qr.q||[])){ if(c.k==="w") l = l.filter(([k,d])=> c.op==="==" ? d[c.f]===c.v : c.op===">=" ? d[c.f]>=c.v : true);
@@ -71,7 +73,9 @@ function check(before, after, ops){
     if(col==="config" && o.op!=="delete"){ const t = nv.ticket || {};
       if(!admin || id!=="general" || nv.por!==uid || !Number.isInteger(t.paso) || !Number.isInteger(t.min) || !Number.isInteger(t.max) || t.max<=t.min
         || !Array.isArray(nv.equipos) || !nv.equipos.length || nv.equipos.length>20 || typeof nv.eqNota!=="string"
-        || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','por','cuando'].includes(k))) throw perm("config"); }
+        || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','zonas','por','cuando'].includes(k))) throw perm("config"); }
+    if(col==="usuarios" && (window.__REGLAS_VIEJAS || id!==uid || (o.op!=="delete" && (!Array.isArray(nv.buscoEn) || !nv.buscoEn.length
+      || Object.keys(nv).some(k=>!['buscoEn','actualizada'].includes(k)))))) throw perm("usuarios");
     if((col==="pre" || col==="preClave") && o.op!=="delete" && !admin) throw perm(col + " sin admin");
     if((col==="pre" || col==="preClave") && o.op==="delete" && !admin && !(rec && !before["reclamos/" + id] && rec.uid===uid)) throw perm(col + " borrar");
     if(col==="reclamos" && o.op!=="delete"){ const c = before["preClave/" + id];

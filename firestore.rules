@@ -30,9 +30,12 @@ rules_version = '2';
 // precargadas (ya se podía). Reportes de reseñas en reportes/{local}_{banda}_{quien reporta}: los crea una banda (no sobre
 // su propia reseña), los leen y los borran la administración y quien reportó. Nadie más ve que una reseña fue reportada.
 // Etapa 3.2 (v0.0.13): Configuraciones en config/general (tickets y lista de Equipo): la lee cualquier cuenta ingresada y la
-// escribe solo un administrador (documento entero, validado). reglasVer/{v}: la app lee reglasVer/13 al entrar; si estas
+// escribe solo un administrador (documento entero, validado). reglasVer/{v}: la app lee reglasVer/{n} al entrar; si estas
 // reglas no están publicadas, la lectura da "sin permiso" y la app avisa que hay que publicarlas (subir el número con cada
 // cambio de reglas, junto con REGLAS_VER en index.html). Bandas viejas sin "creada": al guardarlas se completa.
+// Etapa 4.1a (v0.0.14): zonas nuevas (CABA, Buenos Aires, La Plata, Rosario, Funes), que después edita un administrador
+// (config/general.zonas): las reglas ya no fijan la lista (zonaOk: texto de 1 a 40). "Busco en" de cada cuenta en
+// usuarios/{uid} (solo esa cuenta). reglasVer pasa a 14.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -45,9 +48,12 @@ service cloud.firestore {
     function texto(v, max) {
       return v is string && v.size() <= max;
     }
+    // v0.0.14: las zonas salen de Configuraciones (las edita un administrador), así que no se fija la lista acá.
+    function zonaOk(z) {
+      return z is string && z.size() > 0 && z.size() <= 40;
+    }
     function zonasValidas(l) {
-      return l is list && l.size() <= 6
-        && l.hasOnly(['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']);
+      return l is list && l.size() <= 30;
     }
     // Zonas donde toca la banda de quien lee (su zona y las de "Dónde tocan").
     function misZonas() {
@@ -59,7 +65,7 @@ service cloud.firestore {
         && d.keys().hasAll(['nombre','generos','zona','estado','creada','actualizada'])
         && texto(d.nombre, 60) && d.nombre.size() > 0
         && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
-        && d.zona in ['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']
+        && zonaOk(d.zona)
         && d.estado in ['disp','vac','grab','inac','busca']
         && texto(d.get('wa', ''), 30) && texto(d.get('ig', ''), 60) && texto(d.get('mail', ''), 120)
         && (d.get('wa', '').size() > 0 || d.get('ig', '').size() > 0 || d.get('mail', '').size() > 0)
@@ -85,7 +91,7 @@ service cloud.firestore {
         && d.tipo in ['busca','incompleta','cerrada']
         && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && texto(d.hora, 10) && texto(d.lugar, 80) && texto(d.nota, 200)
-        && d.zona in ['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']
+        && zonaOk(d.zona)
         && d.local in ['bar','club','teatro','aire']
         && d.menores is map && d.menores.keys().hasOnly(['t','h']) && d.menores.t in ['acomp','hasta','no','ne']
         && d.grilla is list && d.grilla.size() >= 1 && d.grilla.size() <= 14 && d.grilla[0] == {'id': request.auth.uid}
@@ -114,7 +120,7 @@ service cloud.firestore {
     }
 
     function configValida(d) {
-      return d.keys().hasOnly(['ticket','equipos','eqNota','por','cuando'])
+      return d.keys().hasOnly(['ticket','equipos','eqNota','zonas','por','cuando'])
         && d.keys().hasAll(['ticket','equipos','eqNota','por','cuando'])
         && d.ticket is map
         && d.ticket.keys().hasOnly(['paso','min','max','avMin','avMax'])
@@ -125,6 +131,7 @@ service cloud.firestore {
         && texto(d.ticket.avMin, 140) && texto(d.ticket.avMax, 140)
         && d.equipos is list && d.equipos.size() >= 1 && d.equipos.size() <= 20
         && texto(d.eqNota, 300)
+        && (!('zonas' in d) || (d.zonas is list && d.zonas.size() >= 1 && d.zonas.size() <= 30))
         && d.por == request.auth.uid && d.cuando == request.time;
     }
     function esAdmin() {
@@ -135,7 +142,7 @@ service cloud.firestore {
         && d.keys().hasAll(['nombre','generos','zona','wa','ig','mail','links','estado','por','creada'])
         && texto(d.nombre, 60) && d.nombre.size() > 0
         && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
-        && d.zona in ['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']
+        && zonaOk(d.zona)
         && d.estado == 'disp'
         && texto(d.wa, 30) && texto(d.ig, 60) && texto(d.mail, 120)
         && d.links is list && d.links.size() <= 5
@@ -157,7 +164,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando'])
         && d.keys().hasAll(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
         && texto(d.nombre, 80) && d.nombre.size() > 0
-        && d.zona in ['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']
+        && zonaOk(d.zona)
         && d.tipo in ['bar','club','teatro','aire']
         && texto(d.ig, 60) && texto(d.carta, 300) && (d.carta == '' || d.carta.matches('^https?://.+'))
         && d.comida in ['comida','bebida','nc'] && d.acceso in ['si','no','nc'] && d.bano in ['si','no','nc']
@@ -306,7 +313,15 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '13';
+      allow get: if ingresado() && v == '14';
+    }
+    // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
+    match /usuarios/{uid} {
+      allow read, delete: if esDueno(uid);
+      allow create, update: if esDueno(uid)
+        && request.resource.data.keys().hasOnly(['buscoEn','actualizada'])
+        && request.resource.data.buscoEn is list && request.resource.data.buscoEn.size() >= 1 && request.resource.data.buscoEn.size() <= 30
+        && request.resource.data.actualizada == request.time;
     }
 
     match /admins/{uid} {
