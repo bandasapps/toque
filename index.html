@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.6">
+<meta name="app-version" content="v0.0.7">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -315,7 +315,8 @@ function ejemplo(){
 /* ================== Estado ================== */
 /* Dos modos que nunca se mezclan:
    - "demo": datos de ejemplo en este navegador (localStorage), nunca sube nada a la nube.
-   - "real": cuenta de Firebase; la banda propia se guarda en Firestore (bandas/{uid} y equipos/{uid}).
+   - "real": cuenta de Firebase; la banda propia se guarda en Firestore (bandas/{uid} y equipos/{uid});
+     "Me interesa" va en intereses/{de}_{para} (v0.0.7).
    MODO null = pantalla de ingreso. */
 const MODO_KEY = "toque_modo";
 let MODO = null, S = null;
@@ -587,6 +588,7 @@ const nGen = () => Q.generos.length;
 const fmt$ = n => "$" + (+n).toLocaleString("es-AR");
 const dotE = e => `<span class="dot d-${e}"></span>`;
 const matchesDe = () => { const m=me(); return S.bandas.filter(b=>b.id!==m.id && m.likes.includes(b.id) && b.likes.includes(m.id)); };
+function badgeM(){ const el=$("#bM"); if(!el || !S) return; const n = matchesDe().length; el.hidden=!n; el.textContent=n; }
 
 const MK_WORD = `<svg viewBox="123.15 95.5 133.70 50" class="mk-word" role="img" aria-label="toque"><text x="172.21" y="130" text-anchor="end" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">to</text><text x="201.67" y="130" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">ue</text><circle cx="187.31" cy="118.5" r="10" fill="#2a2420" stroke="#f07a42" stroke-width="4.6"/><circle cx="187.31" cy="118.5" r="2.4" fill="#f4ece1" fill-opacity="0.85"/><line x1="197.31" y1="106" x2="197.31" y2="142" stroke="#f07a42" stroke-width="4.6"/></svg>`;
 function header(){
@@ -605,13 +607,13 @@ function render(){
   const det = !!(V.detalle || V.fecha || V.local);
   $("#tabbar").hidden = det || !!V.paso; $("#actbar").hidden = !det;
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on", b.dataset.tab===tab));
-  const n = matchesDe().length; $("#bM").hidden=!n; $("#bM").textContent=n;
+  badgeM();
   if(V.detalle) return vDetalle(band(V.detalle));
   if(V.local) return vLocal(loc(V.local));
   if(V.fecha) return vFecha(S.fechas.find(f=>f.id===V.fecha));
   if(V.paso) return vPaso(V.paso);
-  if(MODO==="real" && !["banda","buscar","musicos"].includes(tab)) return vPronto(tab);
-  if(MODO==="real" && (tab==="buscar" || tab==="musicos")) cargarOtras(false);
+  if(MODO==="real" && !["banda","buscar","musicos","matches"].includes(tab)) return vPronto(tab);
+  if(MODO==="real" && ["buscar","musicos","matches"].includes(tab)) cargarOtras(false);
   ({fechas:vFechas, buscar:vBuscar, matches:vMatches, musicos:vMusicos, banda:vBanda})[tab]();
 }
 
@@ -681,7 +683,7 @@ function vDetalle(b){
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
     <div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>
     <div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>`;
-  $("#actin").innerHTML = `${MODO==="real" ? "" : `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}">${yo?"✓ Te interesa":"Me interesa"}</button>`}${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
+  $("#actin").innerHTML = `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}" ${MODO==="real"&&LIKING.has(b.id)?"disabled":""}>${yo?"✓ Te interesa":"Me interesa"}</button>${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
 }
 
 /* ---------- Matches ---------- */
@@ -690,10 +692,14 @@ function vMatches(){
   const m = me(), mt = matchesDe();
   const lesInt = S.bandas.filter(b=>b.likes.includes(m.id) && !m.likes.includes(b.id));
   const pend = S.bandas.filter(b=>m.likes.includes(b.id) && !b.likes.includes(m.id));
+  const real = MODO==="real";
   $("#main").innerHTML = `<h1>Matches</h1><p class="lead">Cuando las dos bandas marcan "Me interesa".</p>
-    ${mt.map(b=>filaSimple(b)).join("") || `<div class="empty">Todavía no hay matches.</div>`}
+    ${real && OTRAS.est!=="ok" ? estadoOtras()
+      : real && OTRAS.intErr ? `<div class="empty">${esc(OTRAS.intErr)}<br><button class="btn sm" style="margin-top:12px" data-act="actualizar">Reintentar</button></div>`
+      : `${mt.map(b=>filaSimple(b)).join("") || `<div class="empty">Todavía no hay matches.${real?"<br>Marcá \u201cMe interesa\u201d en las bandas que te gusten (desde Buscar).":""}</div>`}
     ${lesInt.length?`<p class="count" style="margin-top:22px">Les interesa tu banda</p>${lesInt.map(b=>filaSimple(b)).join("")}`:""}
-    ${pend.length?`<p class="count" style="margin-top:22px">Esperando respuesta</p>${pend.map(b=>filaSimple(b)).join("")}`:""}`;
+    ${pend.length?`<p class="count" style="margin-top:22px">Esperando respuesta</p>${pend.map(b=>filaSimple(b)).join("")}`:""}`}
+    ${real ? `<p class="proto">Matches reales de TOQUE · <a href="#" data-act="actualizar">Actualizar</a></p>` : ""}`;
 }
 
 /* ---------- Músicos ---------- */
@@ -897,6 +903,7 @@ async function alUsuario(u){
   catch(e){ console.error(e); return vLogin("error", errTxt(e)); }
   MODO = "real"; tab = "banda"; mostrarLogin(false); render(); scrollTo(0,0);
   if(S.migrar){ S.migrar = false; guardarNube(); }   // completa zonas y aportes de bandas creadas antes de la v0.0.6
+  cargarOtras(false);   // v0.0.7: en segundo plano, para el número de Matches
 }
 
 async function cargarBanda(u){
@@ -977,11 +984,36 @@ async function cargarOtras(forzar){
         if(a.exists()){ const q = a.data(); b.musicos = Array.isArray(q.musicos) ? q.musicos : []; normEquipo(b); } }
       catch(e){ /* sin permiso: no se muestra */ }
     }));
-    const yo = me(); S.bandas = [yo, ...otras];
+    // v0.0.7 (etapa 2.2b): "Me interesa" de y para mi banda (si falla, Buscar y Músicos siguen andando).
+    const yo = me(); let intErr = "";
+    try{
+      const col = F.collection(FB.db, "intereses");
+      const [de, para] = await Promise.all([F.getDocs(F.query(col, F.where("de", "==", S.me))), F.getDocs(F.query(col, F.where("para", "==", S.me)))]);
+      const mios = [], aMi = new Set();
+      de.forEach(x=>mios.push(x.data().para)); para.forEach(x=>aMi.add(x.data().de));
+      if(!LIKING.size) yo.likes = mios;   // si hay un cambio en camino, se respeta lo local
+      otras.forEach(b=>{ b.likes = aMi.has(b.id) ? [S.me] : []; });
+    }catch(e){ console.error(e); intErr = errTxt(e); }
+    S.bandas = [yo, ...otras];
     if(V.detalle && !band(V.detalle)) V.detalle = null;
-    OTRAS = {est:"ok", t:Date.now()};
+    OTRAS = {est:"ok", t:Date.now(), intErr};
   }catch(e){ console.error(e); OTRAS = {est:"error", t:0, err:errTxt(e)}; }
-  if(MODO==="real" && !V.paso && (tab==="buscar" || tab==="musicos")) render();
+  if(MODO==="real" && !V.paso && (V.detalle || ["buscar","musicos","matches"].includes(tab))) render(); else badgeM();
+}
+/* "Me interesa" en la nube: un documento por par, intereses/{de}_{para} (una banda no escribe en la de otra).
+   Se marca al instante en pantalla; si la nube lo rechaza, se vuelve atrás. */
+const LIKING = new Set();
+async function interes(id){
+  const m = me(), o = band(id); if(!o || id===m.id || LIKING.has(id)) return;
+  const quitar = m.likes.includes(id), F = FB.F, ref = F.doc(FB.db, "intereses", m.id + "_" + id);
+  tog(m.likes, id); LIKING.add(id); render();
+  try{
+    if(quitar) await F.deleteDoc(ref);
+    else await F.setDoc(ref, { de: m.id, para: id, creado: F.serverTimestamp() });
+    if(!quitar && o.likes.includes(m.id)) toast("🤝 ¡Match con " + o.nombre + "!");
+    else toast(quitar ? "Quitaste el \u201cMe interesa\u201d" : "Listo: a " + o.nombre + " le aparece en sus Matches");
+  }catch(e){ console.error(e); tog(m.likes, id); toast(errTxt(e)); }
+  LIKING.delete(id); render();
 }
 function estadoOtras(){
   return OTRAS.est==="error"
@@ -989,11 +1021,9 @@ function estadoOtras(){
     : `<div class="empty">Buscando bandas…</div>`;
 }
 
-/* Pantallas del modo real que llegan en la etapa 2.2b / 2.3 */
+/* Pantallas del modo real que llegan en la etapa 2.3 */
 const PRONTO = {
-  fechas:["Fechas","Las fechas que publiquen las bandas llegan en la próxima versión."],
-  buscar:["Buscar bandas","La búsqueda entre bandas reales llega en la próxima versión."],
-  matches:["Matches","\u201cMe interesa\u201d y los matches entre bandas reales llegan en la próxima versión."]
+  fechas:["Fechas","Las fechas que publiquen las bandas llegan en la próxima versión."]
 };
 function vPronto(t){
   const [ti, tx] = PRONTO[t] || ["",""];
@@ -1085,6 +1115,7 @@ document.addEventListener("click", e=>{
   else if(d.qg){ tog(Q.generos,d.qg); t.classList.toggle("on"); render(); }
   else if(d.qe){ tog(Q.equipo,d.qe); t.classList.toggle("on"); }
   else if(d.quien){ S.me=d.quien; save(); cerrarHoja(); toast("Ahora sos "+me().nombre); render(); }
+  else if(d.like && MODO==="real"){ interes(d.like); }
   else if(d.like){ tog(b.likes,d.like); save(); if(b.likes.includes(d.like)&&band(d.like).likes.includes(b.id)) toast("🤝 ¡Match con "+band(d.like).nombre+"!"); render(); }
   else if(d.bg){ tog(b.generos,d.bg); t.classList.toggle("on"); save(); }
   else if(d.ez){ tog(b.equipoZonas,d.ez); t.classList.toggle("on"); save(); }

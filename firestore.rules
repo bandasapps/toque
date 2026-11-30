@@ -5,6 +5,8 @@ rules_version = '2';
 // Etapa 2.2a (v0.0.6): las bandas se leen entre cuentas con email confirmado. El equipo completo
 // (equipos/{uid}) sigue siendo privado; el que aportan va en aportes/{uid} y solo lo lee una banda
 // que toca en alguna de las zonas donde lo comparten (Firestore protege por documento, no por campo).
+// Etapa 2.2b (v0.0.7): "Me interesa" en intereses/{de}_{para}. Lo escribe y lo quita solo la banda que lo da
+// (una banda no puede escribir en el documento de otra); lo leen solo las dos bandas del par.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -75,6 +77,22 @@ service cloud.firestore {
                   || (ingresado() && misZonas().hasAny(resource.data.equipoZonas));
       allow delete: if esDueno(uid);
       allow create, update: if esDueno(uid) && aportesValido(request.resource.data);
+    }
+
+    match /intereses/{iid} {
+      allow read: if ingresado()
+                  && (resource.data.de == request.auth.uid || resource.data.para == request.auth.uid);
+      allow create, update: if ingresado()
+                  && request.resource.data.keys().hasOnly(['de','para','creado'])
+                  && request.resource.data.de == request.auth.uid
+                  && request.resource.data.para is string
+                  && request.resource.data.para != request.auth.uid
+                  && iid == request.auth.uid + '_' + request.resource.data.para
+                  && request.resource.data.creado == request.time
+                  && exists(/databases/$(database)/documents/bandas/$(request.auth.uid))
+                  && exists(/databases/$(database)/documents/bandas/$(request.resource.data.para));
+      // Quitarlo: solo quien lo dio (el id empieza con su uid; anda aunque ya no exista).
+      allow delete: if ingresado() && iid.split('_')[0] == request.auth.uid;
     }
 
     // Todo lo demás, cerrado.
