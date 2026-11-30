@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.2">
+<meta name="app-version" content="v0.0.3">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -162,6 +162,21 @@
   .item:hover{box-shadow:0 0 0 1px #c95b22aa,0 6px 14px -8px #000c}
   .proto a,.why summary,.tabs button.on{color:var(--acc)}
   .vs-ver{color:var(--mut)!important}
+  /* ingreso real (Firebase) y demo */
+  .login{overflow:auto}
+  .login .in{padding:16px 0;margin:auto}
+  .lf{text-align:left}
+  .lf label.f{margin-top:12px}
+  .lerr{color:var(--acct);font-size:14px;min-height:20px;margin:10px 0 0;text-align:left}
+  .lerr.ok{color:var(--ok)}
+  .llink{border:0;background:none;color:var(--acc);font-size:15px;cursor:pointer;padding:10px 4px}
+  .lmut{color:var(--mut);font-size:13px;margin:2px 0 0}
+  .login .seg{margin-top:18px}
+  .demo{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--wn);border:1px solid #6b5020;border-radius:999px;padding:2px 8px}
+  .paso-n{font-size:13px;color:var(--mut);margin:8px 0 0}
+  .guard{font-size:13px;color:var(--mut);text-align:center;margin:14px 0 0}
+  .guard.err{color:var(--acct)}
+  .btn:disabled{opacity:.55;cursor:default}
   @media (prefers-reduced-motion:reduce){.sheet,.toast{transition:none}}
 </style>
 </head>
@@ -197,9 +212,8 @@
 <line x1="197.3" y1="106" x2="197.3" y2="97" stroke="#857b70" stroke-width="1.2"/>
 <ellipse cx="198.3" cy="96" rx="8" ry="1.8" transform="rotate(-12 198.3 96)" fill="#f2ac3e"/><line x1="208.3" y1="91" x2="212.3" y2="88" stroke="#f2ac3e" stroke-width="1" stroke-opacity="0.7" stroke-linecap="round"/><line x1="209.3" y1="95" x2="214.3" y2="94" stroke="#f2ac3e" stroke-width="1" stroke-opacity="0.7" stroke-linecap="round"/><line x1="204.3" y1="89" x2="206.3" y2="85" stroke="#f2ac3e" stroke-width="1" stroke-opacity="0.7" stroke-linecap="round"/><text x="172.21" y="130" text-anchor="end" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">to</text><text x="201.67" y="130" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">ue</text><circle cx="187.3" cy="118.5" r="10" fill="#2a2420" stroke="#f07a42" stroke-width="4.6"/><circle cx="187.3" cy="118.5" r="2.4" fill="#f4ece1" fill-opacity="0.85"/><line x1="197.3" y1="106" x2="197.3" y2="142" stroke="#f07a42" stroke-width="4.6"/></svg></div>
   <p class="lead" style="margin-top:10px">Encontrá bandas para compartir fecha, sonido y público.</p>
-  <button class="btn" data-login="google">Entrar con Google</button>
-  <button class="btn" data-login="email">Entrar con email</button>
-  <p class="note" style="margin-top:16px">Prototipo: el ingreso es simulado.</p>
+  <div id="loginIn"></div>
+  <p style="margin-top:22px"><button id="verLogin" class="vs-ver" data-vs-open type="button">v—</button></p>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -264,9 +278,14 @@ function ejemplo(){
 }
 
 /* ================== Estado ================== */
-let S; try{ S = JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){}
-if(!S || !S.bandas) S = ejemplo();
-const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+/* Dos modos que nunca se mezclan:
+   - "demo": datos de ejemplo en este navegador (localStorage), nunca sube nada a la nube.
+   - "real": cuenta de Firebase; la banda propia se guarda en Firestore (bandas/{uid} y equipos/{uid}).
+   MODO null = pantalla de ingreso. */
+const MODO_KEY = "toque_modo";
+let MODO = null, S = null;
+function cargarDemo(){ let s; try{ s = JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){} if(!s || !s.bandas) s = ejemplo(); s.logged = true; return s; }
+const save = () => { if(MODO==="demo"){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} } else if(MODO==="real") guardarNube(); };
 const $ = s => document.querySelector(s);
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const me = () => S.bandas.find(b=>b.id===S.me) || S.bandas[0];
@@ -318,6 +337,8 @@ function puntuar(b){
   return {p: Math.round(pts/max*100), why, zona};
 }
 const fmtF = f => f ? f.split("-").reverse().slice(0,2).join("/") : "";
+const lkT = l => /spotify/i.test(l) ? "spotify" : "youtube";
+const lkN = l => lkT(l)==="spotify" ? "Spotify" : "YouTube";
 
 
 /* ================== Propuesta B: presentación ================== */
@@ -496,14 +517,17 @@ const matchesDe = () => { const m=me(); return S.bandas.filter(b=>b.id!==m.id &&
 const MK_WORD = `<svg viewBox="123.15 95.5 133.70 50" class="mk-word" role="img" aria-label="toque"><text x="172.21" y="130" text-anchor="end" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">to</text><text x="201.67" y="130" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">ue</text><circle cx="187.31" cy="118.5" r="10" fill="#2a2420" stroke="#f07a42" stroke-width="4.6"/><circle cx="187.31" cy="118.5" r="2.4" fill="#f4ece1" fill-opacity="0.85"/><line x1="197.31" y1="106" x2="197.31" y2="142" stroke="#f07a42" stroke-width="4.6"/></svg>`;
 function header(){
   const h = $("#hd");
-  if(V.detalle || V.paso || V.fecha || V.local) h.innerHTML = `<button class="back" data-act="back">‹ Volver</button><div class="sp"></div>`;
-  else h.innerHTML = `<div class="logo">${MK_WORD}</div><button id="verBtn" class="vs-ver" type="button">v—</button><div class="sp"></div><button class="av" data-act="quien" title="Cambiar de banda (prototipo)">${esc(me().nombre[0])}</button>`;
+  const ini = ((MODO==="real" ? (me().nombre || (FB&&FB.user&&FB.user.email) || "?") : me().nombre)[0]||"?").toUpperCase();
+  if(V.alta) h.innerHTML = `<div class="logo">${MK_WORD}</div><div class="sp"></div><button class="back" data-act="salir">Salir</button>`;
+  else if(V.detalle || V.paso || V.fecha || V.local) h.innerHTML = `<button class="back" data-act="back">‹ Volver</button><div class="sp"></div>`;
+  else h.innerHTML = `<div class="logo">${MK_WORD}</div><button id="verBtn" class="vs-ver" type="button">v—</button>${MODO==="demo"?'<span class="demo">demo</span>':""}<div class="sp"></div><button class="av" data-act="quien" title="${MODO==="demo"?"Cambiar de banda (demo)":"Tu cuenta"}">${esc(ini)}</button>`;
   if(window.VS && $("#verBtn")) { const b=$("#verBtn"); b.textContent=window.VS.version; b.onclick=window.VS.abrir; }
 }
 function render(){
+  if(!MODO) return;
   header();
-  $("#login").classList.toggle("on", !S.logged);
-  asegurar(); save();
+  $("#login").classList.toggle("on", false);
+  if(MODO==="demo"){ asegurar(); save(); }
   const det = !!(V.detalle || V.fecha || V.local);
   $("#tabbar").hidden = det || !!V.paso; $("#actbar").hidden = !det;
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on", b.dataset.tab===tab));
@@ -512,6 +536,7 @@ function render(){
   if(V.local) return vLocal(loc(V.local));
   if(V.fecha) return vFecha(S.fechas.find(f=>f.id===V.fecha));
   if(V.paso) return vPaso(V.paso);
+  if(MODO==="real" && tab!=="banda") return vPronto(tab);
   ({fechas:vFechas, buscar:vBuscar, matches:vMatches, musicos:vMusicos, banda:vBanda})[tab]();
 }
 
@@ -537,7 +562,7 @@ function vBuscar(){
         <div class="s">${dotE(e)}${esc(b.generos.slice(0,2).join(" · "))} · ${esc(b.zona)}</div></div>
         <div class="pct">${r.p}%<small>afinidad</small></div><span class="chev">›</span></button>`; }).join("")
       || `<div class="empty">No hay bandas con esos criterios.<br><button class="btn sm" style="margin-top:12px" data-act="limpiar">Limpiar filtros</button></div>`}
-    <p class="proto">Prototipo con datos de ejemplo · <a href="#" data-act="reset">Restablecer</a></p>`;
+    <p class="proto">Demo con datos de ejemplo · <a href="#" data-act="reset">Restablecer</a> · <a href="#" data-act="salirDemo">Salir de la demo</a></p>`;
 }
 
 /* ---------- Hoja de cada criterio ---------- */
@@ -552,7 +577,11 @@ function hoja(cual){
     <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t.slice(3))}</button>`).join("")}</div>
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fD" ${Q.soloDisp?"checked":""} style="width:20px;height:20px"> Solo bandas disponibles</label>
     <div class="acts"><button class="btn" data-act="limpiar">Limpiar</button><button class="btn pri" data-act="okMas">Aplicar</button></div>`;
-  if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en el prototipo.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}`;
+  if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}<button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
+  if(cual==="cuenta"){ const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
+    h = `<h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p>
+    <button class="opt" data-act="irDemo">Probar demo<span class="chev">›</span></button>
+    <button class="opt" data-act="salir">Cerrar sesión<span class="chev">›</span></button>`; }
   $("#shin").innerHTML = h; $("#ov").classList.add("on"); $("#sheet").classList.add("on");
 }
 function cerrarHoja(){ $("#ov").classList.remove("on"); $("#sheet").classList.remove("on"); }
@@ -569,7 +598,7 @@ function vDetalle(b){
       <div style="font-weight:500">${yo&&el?"🤝 Hicieron match":"Afinidad con "+esc(m.nombre)}</div>
       <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>
     <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div></div>
-    ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv" href="https://${l==="spotify"?"open.spotify.com/search/":"www.youtube.com/results?search_query="}${encodeURIComponent(b.nombre)}" target="_blank" rel="noopener"><span>${l==="spotify"?"Spotify":"YouTube"} · tema ${i+1}</span><b>›</b></a>`).join("")}</div>`:""}
+    ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv" href="${/^https?:\/\//.test(l) ? esc(l) : "https://"+(lkT(l)==="spotify"?"open.spotify.com/search/":"www.youtube.com/results?search_query=")+encodeURIComponent(b.nombre)}" target="_blank" rel="noopener"><span>${lkN(l)} · tema ${i+1}</span><b>›</b></a>`).join("")}</div>`:""}
     ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${fmt$(s.pmin)} a ${fmt$(s.pmax)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
     ${aporta.length?`<div class="sec"><h2>Equipo que aportan</h2>${vis ? aporta.map(x=>`<div class="kv"><span>${esc(x.rol)}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
@@ -613,29 +642,32 @@ function vBanda(){
   const b = me(), ok = PASOS.filter(p=>p[2](b)).length;
   $("#main").innerHTML = `<h1>${esc(b.nombre)}</h1><p class="lead" style="margin-bottom:0">${ok===5?"Perfil completo 🤘":ok+" de 5 pasos · con todo completo aparecés mejor en las búsquedas"}</p>
     <div class="prog"><i style="width:${ok/5*100}%"></i></div>
-    ${PASOS.map(([id,t,f,res],i)=>`<button class="item" data-paso="${id}"><span class="stepck ${f(b)?"ok":""}">${f(b)?"✓":""}</span><div class="bd"><div class="t">${t}${i<2?"":` <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span>`}</div><div class="s">${esc(res(b))}</div></div><span class="chev">›</span></button>`).join("")}`;
+    ${PASOS.map(([id,t,f,res],i)=>`<button class="item" data-paso="${id}"><span class="stepck ${f(b)?"ok":""}">${f(b)?"✓":""}</span><div class="bd"><div class="t">${t}${i<2?"":` <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span>`}</div><div class="s">${esc(res(b))}</div></div><span class="chev">›</span></button>`).join("")}
+    ${MODO==="real"?`<p class="guard" id="guardado"></p>`:""}`;
+  marcaGuardado();
 }
 function vPaso(id){
   const b = me(); let h = "";
   const chipsH = (list, sel, attr) => `<div class="chips">${list.map(([v,t])=>`<button class="chip ${sel.includes(v)?"on":""}" data-${attr}="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
   const o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
-  if(id==="estado") h = `<h1>Estado</h1><p class="lead">Cómo figura la banda ahora y en fechas futuras.</p>
-    ${Object.entries(ESTADOS).map(([k,t])=>`<button class="opt ${b.estado===k?"on":""}" data-est="${k}">${dotE(k)}${t}<span class="ck">${b.estado===k?"✓":""}</span></button>`).join("")}
+  if(V.alta) h = `<p class="paso-n">Alta de tu banda · paso ${id==="estado"?1:2} de 2</p>`;
+  if(id==="estado") h += `<h1>Estado</h1><p class="lead">Cómo figura la banda ahora y en fechas futuras.</p>
+    ${Object.entries(ESTADOS).map(([k,t])=>`<button class="opt ${b.estado===k?"on":""}" data-est="${k}"><span>${dotE(k)}${t}</span><span class="ck">${b.estado===k?"✓":""}</span></button>`).join("")}
     ${b.estado==="busca"?`<label class="f">¿Qué músico buscan?</label><select id="bBusca">${o([["","Elegí"],...INSTR.map(x=>[x,x])],b.buscaInstr)}</select>`:""}
     <div class="sec" style="margin-top:22px;padding:14px 16px"><h2>Programado</h2>${(b.pausas||[]).map((p,i)=>`<div class="mini"><div class="bd">${ESTADOS[p.mot]}<div class="note">${fmtF(p.desde)} al ${fmtF(p.hasta)}</div></div><button class="x" data-del="pausas" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Nada programado.</p>`}</div>
     <div class="two"><div><label class="f">Desde</label><input type="date" id="pD" value="${hoy()}"></div><div><label class="f">Hasta</label><input type="date" id="pH" value="${addD(14)}"></div></div>
     <label class="f">Motivo</label><select id="pM">${o([["vac","Vacaciones"],["grab","Grabando disco"],["inac","Inactiva"],["busca","Buscando músico"]],"vac")}</select>
     <div class="acts"><button class="btn" data-act="addPausa">Programar</button></div>`;
-  if(id==="basico") h = `<h1>Lo básico</h1><p class="lead">Lo mínimo para aparecer en las búsquedas.</p>
-    <label class="f">Nombre de la banda</label><input type="text" id="bN" value="${esc(b.nombre)}">
+  if(id==="basico") h += `<h1>Lo básico</h1><p class="lead">Lo mínimo para aparecer en las búsquedas.</p>
+    <label class="f">Nombre de la banda</label><input type="text" id="bN" maxlength="60" value="${esc(b.nombre)}">
     <label class="f">Géneros</label>${chipsH(GENEROS.map(g=>[g,g]), b.generos, "bg")}
     <label class="f">Zona</label><select id="bZ">${o(ZONAS.map(z=>[z,z]), b.zona)}</select>
-    <label class="f">WhatsApp</label><input type="text" id="bW" value="${esc(b.wa)}" placeholder="549…">
-    <label class="f">Instagram</label><input type="text" id="bI" value="${esc(b.ig)}" placeholder="sin @">
-    <label class="f">Email</label><input type="email" id="bM" value="${esc(b.mail)}">
+    <label class="f">WhatsApp</label><input type="text" id="bW" maxlength="30" value="${esc(b.wa)}" placeholder="549…">
+    <label class="f">Instagram</label><input type="text" id="bI" maxlength="60" value="${esc(b.ig)}" placeholder="sin @">
+    <label class="f">Email</label><input type="email" id="bM" maxlength="120" value="${esc(b.mail)}">
     <p class="note">Con un contacto alcanza.</p>`;
   if(id==="links") h = `<h1>Tu música</h1><p class="lead">Hasta 5 temas de YouTube o Spotify.</p>
-    <div class="sec">${(b.links||[]).map((l,i)=>`<div class="mini"><div class="bd">${l==="spotify"?"Spotify":"YouTube"} · tema ${i+1}</div><button class="x" data-del="links" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Todavía no hay links.</p>`}</div>
+    <div class="sec">${(b.links||[]).map((l,i)=>`<div class="mini"><div class="bd">${lkN(l)} · tema ${i+1}${/^https?:/.test(l)?`<div class="note" style="overflow-wrap:anywhere">${esc(l.replace(/^https?:\/\/(www\.)?/,"").slice(0,60))}</div>`:""}</div><button class="x" data-del="links" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Todavía no hay links.</p>`}</div>
     ${(b.links||[]).length<5?`<input type="url" id="lU" placeholder="Pegá un link"><div class="acts"><button class="btn" data-act="addLink">Agregar</button></div>`:""}`;
   if(id==="shows") h = `<h1>Dónde tocan</h1><p class="lead">Una fila por zona y tipo de local.</p>
     <div class="sec">${b.shows.map((s,i)=>`<div class="mini"><div class="bd">${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}<div class="note">~${s.pub} personas · ${fmt$(s.pmin)}–${fmt$(s.pmax)} · ${s.arr}% puerta</div></div><button class="x" data-del="shows" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
@@ -660,17 +692,231 @@ function vPaso(id){
     $("#nLoc").onchange=()=>{ const v=$("#nLoc").value; $("#boxNuevo").hidden=v!=="nuevo"; $("#boxZona").hidden=!!v&&v!=="nuevo"; };
     $("#nMe").onchange=()=>{ $("#boxHora").hidden=$("#nMe").value!=="hasta"; };
     return; }
-  $("#main").innerHTML = h + (id!=="musico"?`<div class="acts" style="margin-top:28px"><button class="btn pri" data-act="back">Listo</button></div>`:"");
+  const pie = V.alta ? (id==="estado" ? `<button class="btn pri" data-act="altaSig">Siguiente</button>` : `<button class="btn" data-act="altaAtras">‹ Atrás</button><button class="btn pri" data-act="altaCrear">Crear mi banda</button>`)
+    : `<button class="btn pri" data-act="back">Listo</button>`;
+  $("#main").innerHTML = h + (id!=="musico"?`<div class="acts" style="margin-top:28px">${pie}</div>`:"")
+    + (MODO==="real" && !V.alta && id!=="musico" ? `<p class="guard" id="guardado"></p>` : "");
+  marcaGuardado();
   const ch = (sel, k) => { const el=$(sel); if(el) el.onchange=()=>{ b[k]=el.value.trim(); save(); }; };
   ch("#bN","nombre"); ch("#bW","wa"); ch("#bI","ig"); ch("#bM","mail"); ch("#bZ","zona"); ch("#bBusca","buscaInstr");
   document.querySelectorAll("[data-apo]").forEach(c=>c.onchange=()=>{ b.musicos[c.dataset.apo].ap=c.checked; save(); });
 }
 
+/* ================== Modo real: Firebase (etapa 2.1) ================== */
+const FB_CONFIG = {
+  apiKey: "AIzaSyC2aNLCKkrCmae_lbAmANRcuz6pbeD_Siw",
+  authDomain: "toque-e3b8d.firebaseapp.com",
+  projectId: "toque-e3b8d",
+  storageBucket: "toque-e3b8d.firebasestorage.app",
+  messagingSenderId: "1032018403940",
+  appId: "1:1032018403940:web:8bddc91b021c10d1733571"
+};
+const FB_V = "11.0.2";
+const FB_URL = n => (window.TOQUE_FB_BASE || `https://www.gstatic.com/firebasejs/${FB_V}/`) + `firebase-${n}.js`;
+let FB = null;          // {app, auth, A (módulo auth), F (módulo firestore), db, user}
+let lModo = "in";       // formulario de email: "in" ingresar · "up" crear cuenta
+let guardado = "ok", tGuardar = 0, nSubida = 0;
+/* Campos de la banda que van al documento bandas/{uid}. El equipo va aparte (equipos/{uid}):
+   Firestore protege por documento, no por campo. */
+const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr"];
+const basicoOk = b => PASOS[1][2](b);
+const ERR = {
+  "auth/invalid-credential":"Email o contraseña incorrectos.", "auth/wrong-password":"Email o contraseña incorrectos.",
+  "auth/user-not-found":"Email o contraseña incorrectos.", "auth/invalid-email":"El email no es válido.",
+  "auth/missing-password":"Escribí la contraseña.", "auth/weak-password":"La contraseña tiene que tener al menos 6 caracteres.",
+  "auth/email-already-in-use":"Ya hay una cuenta con ese email: ingresá con tu contraseña o con Google.",
+  "auth/too-many-requests":"Demasiados intentos seguidos. Esperá unos minutos y probá de nuevo.",
+  "auth/network-request-failed":"Sin conexión. Revisá internet y probá de nuevo.",
+  "auth/popup-blocked":"El navegador bloqueó la ventana de Google. Permitila e intentá de nuevo.",
+  "auth/unauthorized-domain":"Este sitio no está autorizado en Firebase (Authentication → Dominios autorizados).",
+  "auth/operation-not-allowed":"Ese método de ingreso no está habilitado en Firebase.",
+  "auth/account-exists-with-different-credential":"Ese email ya entra con otro método: probá con el otro botón.",
+  "permission-denied":"Sin permiso para leer o guardar (revisá las reglas de Firestore).",
+  "unavailable":"Sin conexión con la base de datos. Probá de nuevo."
+};
+const errTxt = e => ERR[e && e.code] || ("Algo salió mal" + (e && e.code ? " (" + e.code + ")" : "") + ". Probá de nuevo.");
+const acs = () => ({ url: location.origin + location.pathname });
+
+function mostrarLogin(on){ $("#login").classList.toggle("on", on); }
+function lMsg(t, ok){ const el = $("#lErr"); if(el){ el.textContent = t || ""; el.classList.toggle("ok", !!ok); } }
+function vLogin(est, extra){
+  MODO = null; mostrarLogin(true); let h = "";
+  if(est==="cargando") h = `<p class="note" style="margin-top:22px">${esc(extra || "Conectando…")}</p>`;
+  else if(est==="inicio") h = `
+    <button class="btn" data-act="gIn">Entrar con Google</button>
+    <button class="btn" data-act="mailForm">Entrar con email</button>
+    <p class="lerr" id="lErr"></p>
+    <button class="llink" data-act="irDemo">Probar demo</button>
+    <p class="lmut">Con datos de ejemplo: no se guarda nada en la nube.</p>`;
+  else if(est==="email") h = `<div class="lf">
+    <div class="seg"><button data-segl="in" class="${lModo==="in"?"on":""}">Ingresar</button><button data-segl="up" class="${lModo==="up"?"on":""}">Crear cuenta</button></div>
+    <label class="f" for="lE">Email</label><input type="email" id="lE" autocomplete="email" value="${esc(extra||"")}">
+    <label class="f" for="lP">Contraseña</label><input type="password" id="lP" autocomplete="${lModo==="up"?"new-password":"current-password"}" style="width:100%;background:#16130f;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;outline:none">
+    ${lModo==="up"?`<label class="f" for="lP2">Repetí la contraseña</label><input type="password" id="lP2" autocomplete="new-password" style="width:100%;background:#16130f;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;outline:none"><p class="lmut">Al menos 6 caracteres. Te vamos a mandar un correo para confirmar la cuenta.</p>`:""}
+    <p class="lerr" id="lErr"></p>
+    <button class="btn pri" style="width:100%" data-act="${lModo==="up"?"mailUp":"mailIn"}">${lModo==="up"?"Crear cuenta":"Ingresar"}</button>
+    </div>
+    ${lModo==="in"?`<button class="llink" data-act="mailOlvido">Olvidé mi contraseña</button><br>`:""}
+    <button class="llink" data-act="loginVolver">‹ Volver</button>`;
+  else if(est==="verificar") h = `<div class="sec lf" style="margin-top:8px"><h2>Confirmá tu email</h2>
+    <p style="margin:0">Te mandamos un correo a <b>${esc(FB.user && FB.user.email)}</b>. Abrí el link para confirmar la cuenta y volvé acá.</p>
+    <p class="note" style="margin:8px 0 0">Si no lo ves, revisá Spam o Promociones.</p></div>
+    <button class="btn pri" data-act="verOk">Ya lo confirmé</button>
+    <button class="btn" data-act="verReenviar">Reenviar el correo</button>
+    <p class="lerr" id="lErr"></p>
+    <button class="llink" data-act="salir">Usar otra cuenta</button>`;
+  else if(est==="sinred") h = `<p class="lerr" style="text-align:center">No se pudo conectar con el servidor.</p>
+    <button class="btn pri" data-act="reintentar">Reintentar</button>
+    <button class="llink" data-act="irDemo">Probar demo</button>`;
+  else if(est==="error") h = `<p class="lerr" style="text-align:center">${esc(extra)}</p>
+    <button class="btn pri" data-act="reintentar">Reintentar</button>
+    <button class="llink" data-act="salir">Cerrar sesión</button>`;
+  $("#loginIn").innerHTML = h;
+  const e1 = $("#lE"); if(e1 && !extra) setTimeout(()=>e1.focus(), 50);
+}
+
+async function iniciarReal(){
+  vLogin("cargando");
+  try{
+    const [App, A] = await Promise.all([import(FB_URL("app")), import(FB_URL("auth"))]);
+    const app = App.initializeApp(FB_CONFIG);
+    // Sin resolver de ventanas emergentes al iniciar (no carga el iframe de Firebase): se pasa solo al entrar con Google.
+    const auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] });
+    auth.languageCode = "es";
+    FB = { app, auth, A, user: null };
+    A.onAuthStateChanged(auth, u => alUsuario(u));
+  }catch(e){ console.error(e); vLogin("sinred"); }
+}
+
+async function alUsuario(u){
+  FB.user = u;
+  if(!u){ S = null; V = {detalle:null,paso:null,fecha:null,local:null}; cerrarHoja(); vLogin("inicio"); return; }
+  if(!u.emailVerified){ vLogin("verificar"); return; }
+  vLogin("cargando", "Abriendo tu banda…");
+  try{ await cargarBanda(u); }
+  catch(e){ console.error(e); return vLogin("error", errTxt(e)); }
+  MODO = "real"; tab = "banda"; mostrarLogin(false); render(); scrollTo(0,0);
+}
+
+async function cargarBanda(u){
+  if(!FB.F){ FB.F = await import(FB_URL("firestore")); FB.db = FB.F.getFirestore(FB.app); }
+  const F = FB.F;
+  const [sb, se] = await Promise.all([F.getDoc(F.doc(FB.db, "bandas", u.uid)), F.getDoc(F.doc(FB.db, "equipos", u.uid))]);
+  const d = sb.exists() ? sb.data() : null, q = se.exists() ? se.data() : {};
+  const b = {id:u.uid, nombre:"", generos:[], zona:ZONAS[0], wa:"", ig:"", mail:u.email||"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[]};
+  if(d) CAMPOS.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
+  if(Array.isArray(q.musicos)) b.musicos = q.musicos;
+  if(Array.isArray(q.equipoZonas)) b.equipoZonas = q.equipoZonas;
+  S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:!!d};
+  V = {detalle:null, paso: d ? null : "estado", fecha:null, local:null, alta: !d};
+  guardado = "ok";
+}
+
+/* Guardado en la nube: se agrupan los cambios (0,7 s) y se suben juntos.
+   Si "Lo básico" quedó incompleto, no se sube (las reglas lo rechazarían). */
+function guardarNube(){
+  if(!S || !S.alta) return;
+  clearTimeout(tGuardar); tGuardar = 0;
+  if(!basicoOk(me())){ guardado = "pendiente"; return marcaGuardado(); }
+  guardado = "guardando"; marcaGuardado();
+  tGuardar = setTimeout(()=>{ tGuardar = 0; subir(false); }, 700);
+}
+async function subir(crear){
+  const F = FB.F, b = me(), uid = FB.user.uid, n = ++nSubida, bt = F.writeBatch(FB.db);
+  const pub = {}; CAMPOS.forEach(k=>pub[k] = b[k]);
+  pub.actualizada = F.serverTimestamp();
+  if(crear){ pub.creada = F.serverTimestamp(); bt.set(F.doc(FB.db, "bandas", uid), pub); }
+  else bt.set(F.doc(FB.db, "bandas", uid), pub, { merge: true });
+  bt.set(F.doc(FB.db, "equipos", uid), { musicos: b.musicos, equipoZonas: b.equipoZonas, actualizada: F.serverTimestamp() });
+  try{ await bt.commit(); if(n===nSubida){ guardado = "ok"; marcaGuardado(); } return true; }
+  catch(e){ console.error(e); if(n===nSubida){ guardado = "error"; marcaGuardado(); } toast(errTxt(e)); return false; }
+}
+function marcaGuardado(){
+  const el = $("#guardado"); if(!el) return;
+  const T = { ok:"Guardado en la nube ✓", guardando:"Guardando…", pendiente:"Falta completar Lo básico: hasta entonces no se guardan los cambios.", error:"No se pudo guardar. Tocá para reintentar." };
+  el.textContent = T[guardado] || ""; el.classList.toggle("err", guardado==="error" || guardado==="pendiente");
+  el.onclick = guardado==="error" ? ()=>guardarNube() : null; el.style.cursor = guardado==="error" ? "pointer" : "";
+}
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden" && tGuardar){ clearTimeout(tGuardar); tGuardar = 0; subir(false); } });
+
+/* Pantallas del modo real que llegan en la etapa 2.2 / 2.3 */
+const PRONTO = {
+  fechas:["Fechas","Las fechas que publiquen las bandas llegan en la próxima versión."],
+  buscar:["Buscar bandas","La búsqueda entre bandas reales llega en la próxima versión."],
+  matches:["Matches","Los matches entre bandas reales llegan en la próxima versión."],
+  musicos:["Músicos","Las bandas que buscan músico y los músicos libres llegan pronto."]
+};
+function vPronto(t){
+  const [ti, tx] = PRONTO[t] || ["",""];
+  $("#main").innerHTML = `<h1>${ti}</h1><p class="lead">${tx}</p>
+    <div class="sec"><p style="margin:0 0 12px">Mientras tanto, completá tu banda: con todo completo vas a aparecer mejor en las búsquedas.</p>
+    <button class="btn pri" style="width:100%" data-tab="banda">Completar mi banda</button></div>
+    <button class="btn" style="width:100%" data-act="irDemo">Ver cómo funciona en la demo</button>`;
+}
+
+function irModo(m){ try{ m ? localStorage.setItem(MODO_KEY, m) : localStorage.removeItem(MODO_KEY); }catch(e){} location.reload(); }
+function leerBasico(b){
+  const v = id => { const el = $(id); return el ? el.value.trim() : null; };
+  [["#bN","nombre"],["#bZ","zona"],["#bW","wa"],["#bI","ig"],["#bM","mail"]].forEach(([id,k])=>{ const x = v(id); if(x!==null) b[k] = x; });
+  b.ig = b.ig.replace(/^@/,"");
+}
+async function hacer(btn, fn){
+  if(btn){ if(btn.disabled) return; btn.disabled = true; }
+  lMsg("");
+  try{ await fn(); }
+  catch(e){ if(!["auth/popup-closed-by-user","auth/cancelled-popup-request"].includes(e && e.code)){ console.error(e); lMsg(errTxt(e)); } }
+  finally{ if(btn && document.body.contains(btn)) btn.disabled = false; }
+}
+const LOGIN_ACTS = {
+  gIn: t => hacer(t, async ()=>{ const A = FB.A, p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt:"select_account" }); await A.signInWithPopup(FB.auth, p, A.browserPopupRedirectResolver); }),
+  mailForm: () => { lModo = "in"; vLogin("email"); },
+  loginVolver: () => vLogin("inicio"),
+  mailIn: t => hacer(t, async ()=>{ await FB.A.signInWithEmailAndPassword(FB.auth, $("#lE").value.trim(), $("#lP").value); }),
+  mailUp: t => hacer(t, async ()=>{
+    const em = $("#lE").value.trim(), p1 = $("#lP").value, p2 = $("#lP2").value;
+    if(p1.length < 6) return lMsg(ERR["auth/weak-password"]);
+    if(p1 !== p2) return lMsg("Las contraseñas no coinciden.");
+    const c = await FB.A.createUserWithEmailAndPassword(FB.auth, em, p1);
+    await FB.A.sendEmailVerification(c.user, acs());
+  }),
+  mailOlvido: t => hacer(t, async ()=>{
+    const em = $("#lE").value.trim(); if(!em) return lMsg("Escribí tu email arriba y tocá de nuevo.");
+    await FB.A.sendPasswordResetEmail(FB.auth, em);
+    lMsg("Si hay una cuenta con ese email, te llega un correo para elegir una contraseña nueva.", true);
+  }),
+  verOk: t => hacer(t, async ()=>{
+    const u = FB.auth.currentUser; await u.reload();
+    if(!u.emailVerified) return lMsg("Todavía no figura confirmado. Abrí el link del correo y probá de nuevo.");
+    await u.getIdToken(true);   // así las reglas de Firestore ven el email confirmado
+    alUsuario(u);
+  }),
+  verReenviar: t => hacer(t, async ()=>{ await FB.A.sendEmailVerification(FB.auth.currentUser, acs()); lMsg("Listo: te reenviamos el correo.", true); }),
+  reintentar: () => location.reload(),
+  irDemo: () => irModo("demo"),
+  salirDemo: () => irModo(""),
+  salir: async t => { cerrarHoja();
+    if(tGuardar){ clearTimeout(tGuardar); tGuardar = 0; await subir(false); }
+    if(FB && FB.auth) await FB.A.signOut(FB.auth); else location.reload(); },
+  altaSig: () => { const b = me(); const bb = $("#bBusca"); if(bb) b.buscaInstr = bb.value; V.paso = "basico"; render(); scrollTo(0,0); },
+  altaAtras: () => { leerBasico(me()); V.paso = "estado"; render(); scrollTo(0,0); },
+  altaCrear: async t => { const b = me(); leerBasico(b);
+    if(!basicoOk(b)) return toast(!b.nombre ? "Poné el nombre de la banda" : !b.generos.length ? "Marcá al menos un género" : "Dejá al menos un contacto");
+    t.disabled = true; t.textContent = "Creando…";
+    if(await subir(true)){ S.alta = true; V = {detalle:null,paso:null,fecha:null,local:null}; tab = "banda"; render(); scrollTo(0,0); toast("¡Listo! " + b.nombre + " ya está en TOQUE"); }
+    else { t.disabled = false; t.textContent = "Crear mi banda"; }
+  }
+};
+// Enter en el formulario de email
+document.addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.closest && e.target.closest("#loginIn .lf")){ const b = $("#loginIn [data-act=mailIn],#loginIn [data-act=mailUp]"); if(b){ e.preventDefault(); b.click(); } } });
+
 /* ---------- Eventos ---------- */
 const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
 document.addEventListener("click", e=>{
   const t = e.target.closest("button,a[data-act]"); if(!t) return;
-  const d = t.dataset, b = me();
+  const d = t.dataset, b = S ? me() : null;
+  if(d.act && LOGIN_ACTS[d.act]){ e.preventDefault(); return LOGIN_ACTS[d.act](t); }
+  if(d.segl){ lModo=d.segl; return vLogin("email"); }
+  if(!S) return;
   if(d.tab){ tab=d.tab; V={detalle:null,paso:null,fecha:null}; render(); scrollTo(0,0); }
   else if(d.fecha){ V.fecha=d.fecha; render(); scrollTo(0,0); }
   else if(d.loc){ V.local=d.loc; V.detalle=null; render(); scrollTo(0,0); }
@@ -687,7 +933,6 @@ document.addEventListener("click", e=>{
   else if(d.qe){ tog(Q.equipo,d.qe); t.classList.toggle("on"); }
   else if(d.quien){ S.me=d.quien; save(); cerrarHoja(); toast("Ahora sos "+me().nombre); render(); }
   else if(d.like){ tog(b.likes,d.like); save(); if(b.likes.includes(d.like)&&band(d.like).likes.includes(b.id)) toast("🤝 ¡Match con "+band(d.like).nombre+"!"); render(); }
-  else if(d.login){ S.logged=true; save(); render(); toast("Ingresaste (simulado)"); }
   else if(d.bg){ tog(b.generos,d.bg); t.classList.toggle("on"); save(); }
   else if(d.ez){ tog(b.equipoZonas,d.ez); t.classList.toggle("on"); save(); }
   else if(d.est){ b.estado=d.est; save(); render(); }
@@ -710,7 +955,7 @@ document.addEventListener("click", e=>{
     else if(a==="carta"){ hojaCarta(t.dataset.url); }
     else if(a==="exp"){ hojaExp(loc(V.local)); }
     else if(a==="pubExp"){ if(!expN) return toast("Elegí de 1 a 5 estrellas"); const l=loc(V.local); l.res=l.res.filter(r=>r.b!==S.me); l.res.push({b:S.me,n:expN,txt:$("#expT").value.trim(),f:hoy()}); save(); cerrarHoja(); toast("¡Gracias! Tu experiencia quedó publicada"); render(); }
-    else if(a==="quien") hoja("quien");
+    else if(a==="quien") hoja(MODO==="demo" ? "quien" : "cuenta");
     else if(a==="cerrar") cerrarHoja();
     else if(a==="okFecha"){ Q.fecha=$("#fF").value; cerrarHoja(); render(); }
     else if(a==="sinFecha"){ Q.fecha=""; cerrarHoja(); render(); }
@@ -718,7 +963,7 @@ document.addEventListener("click", e=>{
     else if(a==="limpiar"){ Q={generos:[],zona:"",local:"",fecha:"",pubMin:"",precioMax:"",equipo:[],soloDisp:true}; cerrarHoja(); render(); }
     else if(a==="reset"){ e.preventDefault(); if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Seguro? Tocá de nuevo"; setTimeout(()=>{delete t.dataset.ok; t.textContent="Restablecer";},4000); return; } S=ejemplo(); S.logged=true; save(); toast("Datos de ejemplo restablecidos"); render(); }
     else if(a==="addPausa"){ const f=$("#pD").value,h=$("#pH").value; if(!f||!h||h<f) return toast("Revisá las fechas"); b.pausas.push({desde:f,hasta:h,mot:$("#pM").value}); save(); render(); toast("Programado"); }
-    else if(a==="addLink"){ const u=$("#lU").value.toLowerCase(); if(!/youtu|spotify/.test(u)) return toast("Tiene que ser de YouTube o Spotify"); b.links.push(u.includes("spotify")?"spotify":"youtube"); save(); render(); }
+    else if(a==="addLink"){ const u=$("#lU").value.trim(); if(!/^https?:\/\/\S+$/i.test(u) || !/youtu|spotify/i.test(u)) return toast("Pegá un link de YouTube o Spotify"); if(b.links.length>=5) return; b.links.push(u.slice(0,300)); save(); render(); }
     else if(a==="addShow"){ const p=+$("#sP").value,mi=+$("#sMin").value,mx=+$("#sMax").value; if(!p||!mi||!mx) return toast("Completá público y precios"); b.shows.push({zona:$("#sZ").value,local:$("#sL").value,pub:p,pmin:Math.min(mi,mx),pmax:Math.max(mi,mx),arr:+$("#sA").value||0}); save(); render(); }
     else if(a==="addEq"){ const q=$("#eE").value.trim(); if(!q) return toast("Completá marca / modelo"); b.musicos.push({rol:$("#eR").value,eq:q,pot:$("#eP").value.trim(),ap:true}); save(); render(); }
     else if(a==="addMus"){ const n=$("#mN").value.trim(), c=$("#mC").value.trim(); if(!n||!c) return toast("Completá nombre y contacto"); S.musicos.unshift({id:"m"+Date.now(),nombre:n,instr:$("#mI").value,zona:$("#mZ").value,contacto:c,eq:$("#mE").value.trim()||"Sin detalle",generos:[]}); save(); segM="sueltos"; V.paso=null; tab="musicos"; render(); toast("¡Listo! Ya figurás"); }
@@ -726,7 +971,10 @@ document.addEventListener("click", e=>{
   else if(d.seg){ segM=d.seg; render(); }
 });
 $("#ov").onclick = cerrarHoja;
-render();
+{ const vl = $("#verLogin"), mv = document.querySelector('meta[name="app-version"]'); if(vl && mv) vl.textContent = mv.content; }
+let modoGuardado = ""; try{ modoGuardado = localStorage.getItem(MODO_KEY) || ""; }catch(e){}
+if(modoGuardado==="demo"){ MODO = "demo"; S = cargarDemo(); render(); }
+else iniciarReal();
 }
 </script>
 <!-- ===== Versión (estándar caja de apps) ===== -->

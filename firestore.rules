@@ -1,0 +1,57 @@
+rules_version = '2';
+// Reglas de Firestore de TOQUE (proyecto toque-e3b8d).
+// Se pegan en la consola: Firestore Database → Reglas → Publicar.
+// Etapa 2.1: cada cuenta lee y escribe solo su banda (bandas/{uid}) y su equipo (equipos/{uid}).
+// Etapa 2.2: las bandas pasan a leerse entre cuentas ingresadas; el equipo sigue aparte
+// porque Firestore protege por documento, no por campo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function ingresado() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function esDueno(uid) {
+      return ingresado() && request.auth.uid == uid;
+    }
+    function texto(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function bandaValida(d) {
+      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','creada','actualizada'])
+        && d.keys().hasAll(['nombre','generos','zona','estado','creada','actualizada'])
+        && texto(d.nombre, 60) && d.nombre.size() > 0
+        && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
+        && d.zona in ['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']
+        && d.estado in ['disp','vac','grab','inac','busca']
+        && texto(d.get('wa', ''), 30) && texto(d.get('ig', ''), 60) && texto(d.get('mail', ''), 120)
+        && (d.get('wa', '').size() > 0 || d.get('ig', '').size() > 0 || d.get('mail', '').size() > 0)
+        && d.get('links', []) is list && d.get('links', []).size() <= 5
+        && d.get('shows', []) is list && d.get('shows', []).size() <= 30
+        && d.get('pausas', []) is list && d.get('pausas', []).size() <= 30
+        && texto(d.get('buscaInstr', ''), 40)
+        && d.actualizada == request.time;
+    }
+    function equipoValido(d) {
+      return d.keys().hasOnly(['musicos','equipoZonas','actualizada'])
+        && d.musicos is list && d.musicos.size() <= 20
+        && d.equipoZonas is list && d.equipoZonas.size() <= 6
+        && d.actualizada == request.time;
+    }
+
+    match /bandas/{uid} {
+      allow read: if esDueno(uid);
+      allow create: if esDueno(uid) && bandaValida(request.resource.data)
+                    && request.resource.data.creada == request.time;
+      allow update: if esDueno(uid) && bandaValida(request.resource.data)
+                    && request.resource.data.creada == resource.data.creada;
+      allow delete: if esDueno(uid);
+    }
+
+    match /equipos/{uid} {
+      allow read, delete: if esDueno(uid);
+      allow create, update: if esDueno(uid) && equipoValido(request.resource.data);
+    }
+
+    // Todo lo demás, cerrado.
+  }
+}

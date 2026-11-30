@@ -14,23 +14,27 @@
 | Repo | luchorcompartidos/toque |
 | URL publicada | https://luchorcompartidos.github.io/toque/ |
 | Tipo | Web HTML (un solo `index.html`) |
-| Estado | Prototipo (datos de ejemplo en localStorage, sin backend) |
-| Última versión (Release) | v0.0.2 — 2026-11-30 |
-| Se conecta con | ninguno por ahora → Firebase (etapa 2) |
+| Estado | Prototipo: ingreso real y alta de la banda en Firebase; el resto sigue en la demo |
+| Última versión (Release) | v0.0.3 — 2026-11-30 |
+| Se conecta con | Firebase, proyecto propio `toque-e3b8d` (Authentication + Firestore en `southamerica-east1`) |
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK) |
 
 ## 2. Etapa actual
-**Etapa 2.1 — Login y registro reales (por empezar; Release Patch → v0.0.3)**
-- Objetivo: proyecto Firebase propio, ingreso con Google y con email (con verificación del correo) y alta de la banda con los pasos de "Mi banda" (obligatorios: Estado y Lo básico). Cada banda real queda guardada en la nube.
-- Antes de empezar, el usuario crea el proyecto en la consola de Firebase (ver "Pasos en la consola" abajo) y pasa la configuración web (`firebaseConfig`, no es secreta).
-- El prototipo actual queda como **"Probar demo"**: sin login, datos de ejemplo en el navegador, nunca sube nada a la nube.
+**Etapa 2.1 — Login y registro reales (cerrada en v0.0.3; falta la prueba del usuario)**
+- Hecho:
+  - Ingreso con **Google** (ventana emergente) y con **email**: crear cuenta (contraseña repetida, mínimo 6), **confirmación del correo** (pantalla "Confirmá tu email" con *Ya lo confirmé* / *Reenviar*), *Olvidé mi contraseña*, mensajes de error en castellano. Sesión recordada en el navegador.
+  - **Alta de la banda** en 2 pasos obligatorios (Estado → Lo básico, con *Crear mi banda*). Después, Mi banda con los 5 pasos; cada cambio se guarda solo en la nube (aviso "Guardado en la nube ✓" / "Guardando…" / error con reintento). Si Lo básico queda incompleto, no se guarda hasta completarlo.
+  - Fechas, Buscar, Matches y Músicos, en modo real: pantalla "llega en la próxima versión" con *Completar mi banda* y *Ver cómo funciona en la demo*.
+  - **Probar demo** separado: desde el ingreso o desde la cuenta; datos de ejemplo en el navegador, sin cargar Firebase. Marca **DEMO** en el encabezado; *Salir de la demo* en "Probar como…" y al pie de Buscar.
+  - Tu música guarda el **link completo** (antes solo el tipo) y lo abre tal cual.
+  - Reglas de Firestore en `firestore.rules`.
+- **Para probar (usuario):**
+  1. Pegar `firestore.rules` en la consola: Firestore Database → Reglas → Publicar (sin esto, guardar da "Sin permiso").
+  2. En https://luchorcompartidos.github.io/toque/: entrar con Google, dar de alta la banda, cambiar algo y recargar (tiene que seguir ahí).
+  3. Cerrar sesión, crear cuenta con email, confirmar el correo y repetir.
+  4. Probar demo y volver.
 
-**Pasos en la consola de Firebase (usuario, ~5 min)**
-1. console.firebase.google.com → Agregar proyecto → nombre `toque` (Analytics no hace falta).
-2. Configuración del proyecto → Tus apps → Web (`</>`) → registrar "TOQUE web" (sin Hosting) → copiar `firebaseConfig`.
-3. Authentication → Comenzar → Método de acceso: habilitar **Google** y **Correo electrónico/contraseña**.
-4. Authentication → Configuración → Dominios autorizados: agregar `luchorcompartidos.github.io`.
-5. Firestore Database → Crear base de datos → modo producción → ubicación `southamerica-east1` (São Paulo).
+**Pasos en la consola de Firebase (hechos el 2026-11-30)**: proyecto `toque` (`toque-e3b8d`), app web "TOQUE web", Google + Correo/contraseña habilitados, `luchorcompartidos.github.io` en Dominios autorizados, Firestore en modo producción en `southamerica-east1`. Pendiente: publicar las reglas (paso 1 de arriba).
 
 **Etapa 1.0 — Prototipo navegable (cerrada en v0.0.1)**
 - Objetivo: validar la carga, la búsqueda con pre-match y las fechas publicadas antes de conectar Firebase.
@@ -44,7 +48,7 @@
 - Look & feel elegido: **Propuesta C** — Figtree, logo "toque" en minúsculas, negro cálido con grano y resplandor naranja arriba, naranja quemado en botones (acento suave en filtros activos), ámbar en estrellas, texto crema, tarjetas con borde y sombra.
 
 ## 3. Próximos pasos
-1. **Etapa 2.1** — Login y registro (Google + email con verificación), alta de banda, "Probar demo" separado. (~15–25% de consumo)
+1. **Probar la 2.1** (ver arriba) y avisar lo que haya que corregir.
 2. **Etapa 2.2** — Bandas, "Me interesa" y matches en Firestore con reglas de seguridad; equipo en documentos aparte por zona (Firestore protege por documento, no por campo). (~25–40%)
 3. **Etapa 2.3** — Fechas, postulaciones, locales y reseñas reales (una reseña por banda y local). (~20–30%)
 4. **Etapa 2.4** — Importación de bandas por planilla (CSV), link de invitación, textos de privacidad y limpieza final. (~8–15%)
@@ -54,7 +58,10 @@
 - 2026-11-30 Backend Firebase (plan gratis Spark), **proyecto propio para TOQUE** (no se reutiliza el de ANote: usuarios externos y reglas distintas).
 - 2026-11-30 Una cuenta administra una banda (el modelo queda listo para sumar integrantes después).
 - 2026-11-30 Pasaje a app real por etapas 2.1 a 2.4; la 2.1 sale como Release Patch (v0.0.3). Arranque con una zona (ej. CABA) y 15–20 bandas conocidas.
-- 2026-11-30 Ingreso con Google y con email.
+- 2026-11-30 Ingreso con Google y con email; con email hay que **confirmar el correo** antes de entrar (las reglas piden `email_verified`).
+- 2026-11-30 Demo y modo real **nunca se mezclan**: la demo no carga Firebase; el modo elegido se recuerda en el navegador (`toque_modo`).
+- 2026-11-30 Documentos por cuenta: `bandas/{uid}` (datos de la banda) y `equipos/{uid}` (equipo aparte desde ya, para que en la 2.2 las bandas se puedan leer entre cuentas sin mostrar el equipo).
+- 2026-11-30 Links de música: se guarda el link completo (resuelve la mitad del pendiente; el reproductor embebido sigue abierto).
 - 2026-11-30 Foco en bandas; músicos sueltos en pestaña aparte, ligada al estado "Buscando músico".
 - 2026-11-30 Primero prototipo HTML con datos de ejemplo para validar antes de construir.
 - 2026-11-30 Equipo visible solo si la zona buscada está entre las zonas donde la banda lo aporta **y** la banda que busca también toca ahí. En Firebase se hará cumplir con reglas de seguridad (no solo en pantalla).
@@ -64,7 +71,7 @@
 
 ## 5. Pendientes / dudas abiertas
 - [ ] Pesos del puntaje (hoy: géneros 40, zona 25, disponibilidad 15, local 10, público 5, precio 5, equipo 10).
-- [ ] ¿Los links de música se guardan completos y se muestran con reproductor embebido? (hoy solo se guarda el tipo).
+- [ ] ¿Los links de música se muestran con reproductor embebido? (desde v0.0.3 se guardan completos).
 - [ ] ¿Matches también entre banda y músico suelto?
 - [ ] Fechas: ¿la postulación avisa al organizador? ¿puede postularse un músico suelto?
 - [ ] Reputación: ¿solo opinan bandas que tocaron ahí? ¿moderación?
@@ -75,16 +82,20 @@
 - [ ] Zonas: lista fija (CABA, GBA Norte/Oeste/Sur, La Plata, Interior) o por partido/localidad.
 
 ## 6. Datos técnicos clave
-- Archivos principales: `index.html` (todo: estilos, datos de ejemplo, lógica). Clave localStorage: `toque_proto_v1`. Fuente Figtree (Google Fonts).
+- Archivos principales: `index.html` (todo: estilos, datos de ejemplo, lógica) y `firestore.rules` (se pegan a mano en la consola). Claves localStorage: `toque_proto_v1` (datos de la demo) y `toque_modo` (`demo` o vacío). Fuente Figtree (Google Fonts).
+- Firebase: SDK web **11.0.2** desde `www.gstatic.com/firebasejs/` con `import()` dinámico (sin compilación). `initializeAuth` con persistencia IndexedDB/localStorage y **sin** resolver de ventanas; `browserPopupRedirectResolver` solo en `signInWithPopup` (como Planillas/ANote). Firestore se carga recién con la sesión iniciada (`getFirestore`, caché en memoria). `firebaseConfig` en `FB_CONFIG` (no es secreta). `window.TOQUE_FB_BASE` permite cambiar la URL de los módulos (pruebas con simulacros).
+- Modo real: `MODO` (`null` ingreso · `demo` · `real`); `S` = `{me: uid, bandas:[la propia], fechas:[], locales:[], musicos:[], alta}`; `save()` en modo real llama a `guardarNube()` (agrupa 0,7 s; `writeBatch` con `bandas/{uid}` en `merge` y `equipos/{uid}`; al crear, `creada` = `serverTimestamp()`); campos de la banda en `CAMPOS`. Alta: `V.alta` + `V.paso` (`estado` → `basico`), acciones `altaSig` / `altaAtras` / `altaCrear`. Acciones de ingreso en `LOGIN_ACTS`; pantallas de ingreso en `vLogin(estado)`.
+- Reglas: cada cuenta lee y escribe solo lo suyo, con email confirmado; validan campos permitidos, nombre (1–60), 1–16 géneros, zona y estado de la lista, al menos un contacto, tamaños de listas (links ≤5, shows/pausas ≤30, músicos ≤20), `actualizada == request.time` y `creada` fija.
 - Modelo (banda): nombre, géneros, zona, wa/ig/mail, links (≤5), shows[{zona, local, pub, pmin, pmax, arr%}], musicos[{rol, eq, pot, ap}], equipoZonas[], estado, pausas[{desde, hasta, mot}], buscaInstr, likes[].
 - Modelo (local): nombre, zona, tipo, ig, carta, comida (comida/bebida/nc), acceso y bano (si/no/nc), res[{b, n 1–5, txt, f}].
 - Modelo (fecha): tipo (busca/incompleta/cerrada), org, fecha, hora, zona, local, loc (id del local), lugar, menores{t: acomp/hasta/no/ne, h}, grilla[{id|nombre}], libres, generos, pub, ticket, arr, equipo[], nota, post[].
 - Marca: carpeta `marca/` con `toque-logo-completo`, `toque-palabra` y `toque-q` (SVG con Figtree embebida + PNG con fondo transparente), versiones `-fondo-oscuro`, `toque-icono.svg` (favicon) y `toque-icono-180.png` (apple-touch-icon). En `index.html` el logo completo va inline en el ingreso (`.mk-full`) y la palabra en el encabezado (`MK_WORD`, `.mk-word`). Medidas: palabra centrada en x=190 (centro del reflector del medio); separación entre letras con métricas reales de Figtree SemiBold.
 - `asegurar()` completa datos viejos del localStorage (crea locales y fechas de ejemplo, asigna `loc` y `menores`).
 - Cómo se publica: push a main → GitHub Pages (rama main, raíz).
-- Cómo se prueba: Chrome headless + Playwright en el entorno de Claude (`/usr/bin/google-chrome`). Sin red, Figtree no carga en las capturas (usa la fuente del sistema).
+- Cómo se prueba: Chrome headless + Playwright en el entorno de Claude (`/usr/bin/google-chrome`). Sin red, Figtree no carga en las capturas (usa la fuente del sistema). Sin red tampoco hay Firebase: el modo real se prueba con módulos simulados (`firebase-app/auth/firestore.js` mínimos) servidos en local y `TOQUE_FB_BASE` apuntando a ellos; el ingreso real lo prueba el usuario en la URL publicada.
 - Releases: según `ESTANDAR-VERSIONES.md` del repo home (`[major]` / `[minor]` / `[patch]` / `[skip release]` en el commit). Flujos de `plantilla/` del repo home (la primera Release toma el número del HTML).
 
 ## 7. Historial (resumido)
+- v0.0.3 2026-11-30 — Etapa 2.1: ingreso real con Google y email (confirmación del correo), alta de la banda en Firestore, reglas, "Probar demo" separado y links de música completos.
 - v0.0.2 2026-11-30 — Logo y marcas (ingreso, encabezado, favicon; carpeta `marca/`).
 - v0.0.1 2026-11-30 — Prototipo navegable con datos de ejemplo (Propuesta C): fechas, locales con reputación, búsqueda, matches, músicos y Mi banda.
