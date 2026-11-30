@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.14">
+<meta name="app-version" content="v0.0.15">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -107,7 +107,8 @@
   .stepck.ok{background:var(--ok);border-color:var(--ok)}
   .mini{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
   .mini:first-child{border-top:0}
-  .mini .bd{flex:1}
+  .mini .bd{flex:1;min-width:0;overflow-wrap:anywhere}
+  .chip,.kv b{overflow-wrap:anywhere}   /* v0.0.15: nombres de Equipo más largos */
   .x{border:0;background:none;color:var(--mut);font-size:18px;cursor:pointer;padding:4px 8px}
   .x:disabled{opacity:.3;cursor:default}
   .mini.on,.lkrow.on{background:var(--accs);margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:12px}
@@ -287,6 +288,7 @@ const EQUIPOS = Object.assign({}, EQUIPOS0);
 const EQ_VIEJO = {"Guitarra":"ampGuitarra","Bajo":"ampBajo","Batería":"bateria","PA":"consola"};
 const EQ_NOTA0 = "Batería: cuerpos y fierros = tambores y sus soportes (sin los soportes de platillos, que van aparte).";
 let EQ_NOTA = EQ_NOTA0;
+const EQ_MAX = 120, EQ_NOTA_MAX = 600;   // v0.0.15 (4.1b): antes 60 y 300
 const eqN = k => EQUIPOS[k] || k;
 const eqClave = k => EQUIPOS[k] ? k : (EQ_VIEJO[k] || k);
 /* Equipos viejos: traduce las claves; los que no tienen equivalente (Teclados, Vientos…) quedan como estaban, marcados "fuera de la lista". */
@@ -458,8 +460,8 @@ function aplicarConfig(c){
   if(typeof t.avMax==="string" && t.avMax.trim()) TICKET.avMax = t.avMax.slice(0,140);
   Object.keys(EQUIPOS).forEach(k=>delete EQUIPOS[k]);
   const l = c && Array.isArray(c.equipos) ? c.equipos.filter(x=>x && /^[A-Za-z0-9]{1,24}$/.test(x.k) && typeof x.t==="string" && x.t.trim()) : [];
-  Object.assign(EQUIPOS, l.length ? Object.fromEntries(l.slice(0,20).map(x=>[x.k, x.t.slice(0,60)])) : EQUIPOS0);
-  EQ_NOTA = c && typeof c.eqNota==="string" ? c.eqNota.slice(0,300) : EQ_NOTA0;
+  Object.assign(EQUIPOS, l.length ? Object.fromEntries(l.slice(0,20).map(x=>[x.k, x.t.slice(0,EQ_MAX)])) : EQUIPOS0);
+  EQ_NOTA = c && typeof c.eqNota==="string" ? c.eqNota.slice(0,EQ_NOTA_MAX) : EQ_NOTA0;
   // v0.0.14 (4.1a): zonas (la Etapa 4.1b suma su edición en Administración).
   const zl = c && Array.isArray(c.zonas) ? c.zonas.filter(x=>x && typeof x.z==="string" && x.z.trim()).slice(0,30)
     .map(x=>({z:x.z.trim().slice(0,40), d: typeof x.d==="string" ? x.d.slice(0,60) : ""})) : [];
@@ -492,7 +494,7 @@ function fechasEjemplo(){
   ];
 }
 const fdia = f => new Date(f+"T12:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"short"});
-const nombreG = g => g.id ? (band(g.id)||{nombre:"?"}).nombre : g.nombre;
+const nombreG = g => g.id ? (band(g.id)||{nombre: OCULTAS.has(g.id) ? "una banda" : "?"}).nombre : g.nombre;
 function encaja(f){
   const m = me();
   if(f.tipo==="cerrada" || f.org===m.id || f.grilla.some(g=>g.id===m.id)) return false;
@@ -509,7 +511,7 @@ function tarjetaF(f){
 }
 function vFechas(){
   const m = me();
-  let l = S.fechas.filter(f=>f.fecha>=hoy() && (enBusco(f.zona) || f.org===m.id || f.grilla.some(g=>g.id===m.id))).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  let l = S.fechas.filter(f=>f.fecha>=hoy() && orgVis(f) && (enBusco(f.zona) || f.org===m.id || f.grilla.some(g=>g.id===m.id))).sort((a,b)=>a.fecha.localeCompare(b.fecha));
   l = segF==="mias" ? l.filter(f=>f.org===m.id || f.grilla.some(g=>g.id===m.id)) : segF==="todas" ? l : l.filter(f=>f.tipo===segF);
   const pill = (k,t) => `<button class="pill ${segF===k?"on":""}" data-segf="${k}">${t}</button>`;
   const real = MODO==="real";
@@ -532,7 +534,7 @@ function vFecha(f){
       <div class="s">${fdia(f.fecha)} · ${esc(f.hora)} h · ${esc(f.zona)} · ${esc(LOCALES[f.local].split(" (")[0])}</div></div>
     ${encaja(f)?`<div class="match" style="padding:12px 18px"><div style="color:var(--ok)">✓ Encaja con tu banda: género, zona y disponibilidad.</div></div>`:""}
     <div class="sec"><h2>Grilla</h2>
-      ${f.grilla.map(g=>g.id&&g.id!==m.id?`<button class="kv lk" data-det="${g.id}"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza ":""}›</b></button>`:`<div class="kv"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza":""}</b></div>`).join("")}
+      ${f.grilla.map(g=>g.id&&g.id!==m.id&&band(g.id)?`<button class="kv lk" data-det="${g.id}"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza ":""}›</b></button>`:`<div class="kv"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza":""}</b></div>`).join("")}
       ${Array.from({length:f.libres},()=>`<div class="kv libre"><span>Lugar libre</span><b>¿tu banda?</b></div>`).join("")}</div>
     ${f.tipo!=="cerrada"?`<div class="sec"><h2>Qué buscan</h2><div class="tags" style="margin-bottom:8px">${f.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div>
       ${f.pub?`<div class="kv"><span>Público esperado</span><b>~${f.pub} personas</b></div>`:""}
@@ -624,7 +626,7 @@ function hojaExp(l){
 }
 function vLocal(l){
   const p = prom(l), mias = l.res.find(r=>r.b===S.me);
-  const prox = S.fechas.filter(f=>f.loc===l.id && f.fecha>=hoy()).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  const prox = S.fechas.filter(f=>f.loc===l.id && f.fecha>=hoy() && orgVis(f)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
   $("#main").innerHTML = `
     <div class="hero"><h1>${esc(l.nombre)}</h1><div class="s">${l.oculto?'<span class="sinrec" style="margin:0">oculto</span> · ':""}${esc(l.zona)} · ${esc(LOCALES[l.tipo].split(" (")[0])}</div></div>
     <div class="match"><div style="font-size:34px;font-weight:500;line-height:1">${l.res.length?n1(p):"–"}</div><div><div class="estr">${est(p)}</div><div class="note">${l.res.length} experiencia${l.res.length!==1?"s":""} de bandas</div></div></div>
@@ -705,8 +707,8 @@ function render(){
   badgeM(); badgeF();
   if(MODO==="real" && tab==="fechas"){ cargarFechas(false); cargarOtras(false); }
   if(MODO==="real" && (V.local || V.fecha || V.paso==="publicar" || V.paso==="admin" || (tab==="fechas" && segFL==="locales"))) cargarLocales(false);
-  if(V.fecha && !S.fechas.find(f=>f.id===V.fecha)) V.fecha = null;
-  if(V.detalle) return vDetalle(band(V.detalle));
+  if(V.fecha && !S.fechas.find(f=>f.id===V.fecha && orgVis(f))) V.fecha = null;
+  if(V.detalle){ const bd = band(V.detalle); if(bd) return vDetalle(bd); V.detalle = null; }
   if(V.local){ const l = loc(V.local); if(l && (!l.oculto || ADMIN)) return vLocal(l);
     if(MODO==="real" && LOC.est!=="ok"){ $("#main").innerHTML = estadoLocales(); $("#actin").innerHTML = ""; return; }
     if(l && l.oculto) toast("Ese local está oculto");
@@ -776,9 +778,10 @@ function vDetalle(b){
   const aporta = b.musicos.filter(x=>x.ap), vis = equipoVisible(b, zona);
   const pausas = (b.pausas||[]).filter(p=>p.hasta>=hoy());
   $("#main").innerHTML = `
-    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(b.zona)}</div></div>
+    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(b.zona)}</div></div>
     ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
       ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="editPre" data-id="${b.id}">Editar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
+    ${MODO==="real" && ADMIN && !b.pre ? `<div class="sec"><h2>Administración</h2>${b.oculta ? '<p class="note" style="margin:0 0 8px">Banda oculta: solo la ven los administradores.</p>' : ""}<div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="ocultarB" data-id="${b.id}">${b.oculta ? "Volver a mostrar" : "Ocultar banda"}</button></div></div>` : ""}
     <div class="match"><div class="ring" style="--p:${r.p}"><span>${r.p}%</span></div><div style="flex:1">
       <div style="font-weight:500">${yo&&el?"🤝 Hicieron match":"Afinidad con "+esc(m.nombre)}</div>
       <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>
@@ -841,6 +844,7 @@ function vBanda(){
   $("#main").innerHTML = `<h1>${esc(b.nombre)}</h1><p class="lead" style="margin-bottom:0">${ok===5?"Perfil completo 🤘":ok+" de 5 pasos · con todo completo aparecés mejor en las búsquedas"}</p>
     <div class="prog"><i style="width:${ok/5*100}%"></i></div>
     ${avisoReglas()}
+    ${MODO==="real" && b.oculta ? `<div class="sec" style="margin-top:16px"><h2>Banda oculta</h2><p class="note" style="margin:0">Las demás bandas no ven tu banda (en Buscar, Músicos, Matches ni Fechas): solo la ven los administradores.${ADMIN ? " Para volver a mostrarla: Tu cuenta → Administración → Bandas ocultas." : ""}</p></div>` : ""}
     ${MODO==="real" && S.acepto!==PRIV_VER ? `<div class="sec" style="margin-top:16px"><h2>Política de privacidad</h2><p class="note" style="margin:0 0 10px">Para seguir usando TOQUE, leé y aceptá la Política de privacidad: cuenta qué datos se guardan, quién los ve y cómo borrarlos.</p>
       <div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="privacidad">Leer</button><button class="btn sm pri" data-act="aceptoPriv">Acepto</button></div></div>` : ""}
     ${PASOS.map(([id,t,f,res],i)=>`<button class="item" data-paso="${id}"><span class="stepck ${f(b)?"ok":""}">${f(b)?"✓":""}</span><div class="bd"><div class="t">${t}${i<2?"":` <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span>`}</div><div class="s">${esc(res(b))}</div></div><span class="chev">›</span></button>`).join("")}
@@ -943,7 +947,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada"]);
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "14";
+const REGLAS_VER = "15";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1037,7 +1041,7 @@ async function alUsuario(u){
   cargarOtras(false);   // v0.0.7: en segundo plano, para el número de Matches
   cargarFechas(false);  // v0.0.8: en segundo plano, para el número de Fechas
   // v0.0.11: ¿es administrador? (para "Importar bandas" y el link de las bandas sin reclamar)
-  FB.F.getDoc(FB.F.doc(FB.db, "admins", u.uid)).then(x=>{ if(x.exists()){ ADMIN = true; cargarAdmin(false); if((V.detalle && !V.paso) || REGLAS_VIEJAS) render(); } }).catch(()=>{});
+  FB.F.getDoc(FB.F.doc(FB.db, "admins", u.uid)).then(x=>{ if(x.exists()){ ADMIN = true; cargarAdmin(false); if(OTRAS.est==="ok") cargarOtras(true); if((V.detalle && !V.paso) || REGLAS_VIEJAS) render(); } }).catch(()=>{});
 }
 
 async function cargarBanda(u){
@@ -1080,7 +1084,7 @@ async function cargarBanda(u){
        // v0.0.13: campos viejos que las reglas ya no aceptan (se borran al guardar) y bandas sin "creada" (se completa).
        limpiar: d ? Object.keys(d).filter(k=>!CAMPOS_OK.includes(k)) : [], sinCreada: !!d && !d.creada};
   OTRAS = {est:"", t:0}; FECH = {est:"", t:0}; LOC = {est:"", t:0}; ADMIN = false; IMP = {est:"", lista:[], filas:null, txt:""};
-  ADM = {est:"", reps:[], admins:[], t:0}; REPS.clear();
+  ADM = {est:"", reps:[], admins:[], t:0}; REPS.clear(); OCULTAS.clear();
   V = {detalle:null, paso: d ? null : "estado", fecha:null, local:null, alta: !d, zonas: !BUSCO};
   guardado = "ok";
 }
@@ -1136,6 +1140,8 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
    las reglas solo lo dejan leer si la banda que busca toca en alguna de las zonas donde lo comparten. */
 const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas"];
 let OTRAS = {est:"", t:0};   // est: "" · cargando · ok · error
+const OCULTAS = new Set();   // v0.0.15 (4.1b): bandas ocultas por la administración (ocultas/{id})
+const orgVis = f => MODO!=="real" || ADMIN || f.org===S.me || !OCULTAS.has(f.org);
 function bandaDe(id, d){
   const b = {id, nombre:"", generos:[], zona:ZONAS[0], wa:"", ig:"", mail:"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[]};
   PUB.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
@@ -1149,11 +1155,14 @@ async function cargarOtras(forzar){
   if(MODO!=="real" || !S || !S.alta || OTRAS.est==="cargando") return;
   if(!forzar && OTRAS.est==="ok" && Date.now() - OTRAS.t < 120000) return;
   OTRAS.est = "cargando";
-  const F = FB.F;
+  const F = FB.F; let ocCambio = false;
   try{
     // v0.0.11: también las bandas precargadas (pre/{id}); si las reglas nuevas todavía no están, se siguen viendo las demás.
-    const [snap, sp] = await Promise.all([F.getDocs(F.query(F.collection(FB.db, "bandas"), F.limit(500))),
-      F.getDocs(F.query(F.collection(FB.db, "pre"), F.limit(500))).catch(e=>{ console.warn("pre:", e && e.code); return null; })]);
+    const [snap, sp, so] = await Promise.all([F.getDocs(F.query(F.collection(FB.db, "bandas"), F.limit(500))),
+      F.getDocs(F.query(F.collection(FB.db, "pre"), F.limit(500))).catch(e=>{ console.warn("pre:", e && e.code); return null; }),
+      // v0.0.15: bandas ocultas (si las reglas nuevas todavía no están, no se oculta ninguna)
+      F.getDocs(F.query(F.collection(FB.db, "ocultas"), F.limit(500))).catch(e=>{ console.warn("ocultas:", e && e.code); return null; })]);
+    OCULTAS.clear(); if(so) so.forEach(x=>OCULTAS.add(x.id));
     const mias = zonasDe(me()), otras = [];
     snap.forEach(x=>{ if(x.id!==S.me) otras.push(bandaDe(x.id, x.data())); });
     if(sp) sp.forEach(x=>{ const b = bandaDe(x.id, x.data()); b.pre = true; b.estado = "disp"; b.pausas = []; otras.push(b); });
@@ -1173,12 +1182,14 @@ async function cargarOtras(forzar){
       if(!LIKING.size) yo.likes = mios;   // si hay un cambio en camino, se respeta lo local
       otras.forEach(b=>{ b.likes = aMi.has(b.id) ? [S.me] : []; });
     }catch(e){ console.error(e); intErr = errTxt(e); }
-    S.bandas = [yo, ...otras];
+    otras.forEach(b=>{ b.oculta = OCULTAS.has(b.id); });
+    ocCambio = !!yo.oculta !== OCULTAS.has(S.me); yo.oculta = OCULTAS.has(S.me);
+    S.bandas = [yo, ...(ADMIN ? otras : otras.filter(b=>!b.oculta))];   // las ocultas solo las ven los administradores
     if(V.detalle && !band(V.detalle)) V.detalle = null;
     OTRAS = {est:"ok", t:Date.now(), intErr};
   }catch(e){ console.error(e); OTRAS = {est:"error", t:0, err:errTxt(e)}; }
-  if(MODO==="real" && !V.paso && (V.detalle || V.fecha || ["buscar","musicos","matches","fechas"].includes(tab))) render(); else badgeM();
-  if(V.paso==="admin"){ pintarAdmin(); if(hojaAdm.pinta) hojaAdm.pinta(); }
+  if(MODO==="real" && !V.paso && (V.detalle || V.fecha || ["buscar","musicos","matches","fechas"].includes(tab) || (tab==="banda" && ocCambio))) render(); else badgeM();
+  if(V.paso==="admin"){ pintarAdmin(); if(hojaAdm.pinta) hojaAdm.pinta(); if(hojaOcB.pinta) hojaOcB.pinta(); }
 }
 /* "Me interesa" en la nube: un documento por par, intereses/{de}_{para} (una banda no escribe en la de otra).
    Se marca al instante en pantalla; si la nube lo rechaza, se vuelve atrás. */
@@ -1838,6 +1849,14 @@ function pintarAdmin(){
   h += `<div class="sec"><h2>Locales ocultos</h2>${LOC.est!=="ok" ? `<p class="note" style="margin:0">${LOC.est==="error" ? esc(LOC.err||"No se pudieron traer los locales.") : "Buscando locales…"}</p>`
     : oc.length ? oc.map(l=>`<div class="mini"><div class="bd">${esc(l.nombre)}<div class="note">${esc(l.zona)} · ${l.res.length} exp.</div></div><button class="btn sm" data-loc="${l.id}">Ver</button><button class="btn sm" data-act="ocultarL" data-id="${l.id}">Volver a mostrar</button></div>`).join("")
     : `<p class="note" style="margin:0">Ninguno. Para ocultar un local, abrilo desde Mejores locales y tocá “Ocultar local”.</p>`}</div>`;
+  // v0.0.15 (4.1b): bandas ocultas (y ocultarse uno mismo).
+  const ob = S.bandas.filter(b=>b.oculta && b.id!==S.me).sort((a,b)=>a.nombre.localeCompare(b.nombre, "es")), yoOc = !!me().oculta;
+  h += `<div class="sec"><h2>Bandas ocultas</h2>
+    <div class="mini"><div class="bd">${esc(me().nombre || "Tu banda")} (vos)<div class="note">${yoOc ? "Oculta: las demás bandas no la ven" : "Visible para todas las bandas"}</div></div><button class="btn sm" data-act="ocultarB" data-id="${S.me}">${yoOc ? "Volver a mostrarme" : "Ocultarme"}</button></div>
+    ${OTRAS.est!=="ok" ? `<p class="note" style="margin:8px 0 0">${OTRAS.est==="error" ? esc(OTRAS.err||"No se pudieron traer las bandas.") : "Buscando bandas…"}</p>`
+      : ob.map(b=>`<div class="mini"><div class="bd">${esc(b.nombre)}<div class="note">${esc(b.zona)}</div></div><button class="btn sm" data-det="${b.id}">Ver</button><button class="btn sm" data-act="ocultarB" data-id="${b.id}">Volver a mostrar</button></div>`).join("")}
+    <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="hojaOcB">＋ Ocultar una banda</button></div>
+    <p class="note" style="margin:8px 0 0">Una banda oculta no sale en Buscar, Músicos, Matches ni Fechas (tampoco sus fechas) para nadie, salvo para los administradores. La banda sigue entrando y usando la app, y ve un aviso en Mi banda.</p></div>`;
   // v0.0.13 (3.2): Configuraciones (tickets y lista de Equipo).
   const eqs = Object.values(EQUIPOS);
   h += `<div class="sec"><h2>Configuraciones</h2>
@@ -1847,7 +1866,7 @@ function pintarAdmin(){
   h += `<div class="sec"><h2>Administradores</h2>${ADM.est!=="ok" ? `<p class="note" style="margin:0">${ADM.est==="error" ? "No se pudo traer la lista." : "Buscando…"}</p>`
     : ADM.admins.map(a=>`<div class="mini"><div class="bd">${esc(a.id===S.me ? (me().nombre || "Tu cuenta") + " (vos)" : (band(a.id)||{}).nombre || a.nombre || "Cuenta sin banda")}</div>${a.id===S.me ? "" : `<button class="x" data-act="quitarAdm" data-id="${a.id}" title="Quitar" aria-label="Quitar">✕</button>`}</div>`).join("")}
     <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="hojaAdm">＋ Sumar administrador</button></div>
-    <p class="note" style="margin:8px 0 0">Un administrador borra reseñas, oculta locales, importa y edita bandas precargadas y suma o quita administradores. Nadie puede quitarse a sí mismo.</p></div>`;
+    <p class="note" style="margin:8px 0 0">Un administrador borra reseñas, oculta locales y bandas, importa y edita bandas precargadas y suma o quita administradores. Nadie puede quitarse a sí mismo.</p></div>`;
   h += `<div class="sec"><h2>Bandas precargadas</h2><button class="opt" data-act="irImportar" style="margin:0">Importar, editar y copiar links<span class="chev">›</span></button></div>`;
   el.innerHTML = h;
 }
@@ -1882,6 +1901,34 @@ async function ocultarL(t){
     l.oculto = ocultar; toast(ocultar ? "Local oculto: ya no sale en el ranking ni al publicar" : "El local volvió a la lista"); render(); }
   catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; delete t.dataset.ok; t.textContent = ocultar ? "Ocultar local" : "Volver a mostrar"; } }
   LOCING = false;
+}
+/* v0.0.15 (4.1b): ocultar bandas. Documento ocultas/{id de la banda} ({por, cuando}); lo crean y lo borran solo los
+   administradores (también para su propia banda). La app no muestra las ocultas a quien no es administrador. */
+let OCUING = false;
+async function ocultarB(t){
+  const id = t.dataset.id, b = id===S.me ? me() : band(id); if(!b || OCUING) return;
+  const ocultar = !b.oculta, txt = t.textContent;
+  if(ocultar && !t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Ocultar? Tocá de nuevo"; return; }
+  OCUING = true; t.disabled = true;
+  const F = FB.F, ref = F.doc(FB.db, "ocultas", id);
+  try{ if(ocultar) await F.setDoc(ref, {por: S.me, cuando: F.serverTimestamp()}); else await F.deleteDoc(ref);
+    b.oculta = ocultar; if(ocultar) OCULTAS.add(id); else OCULTAS.delete(id);
+    toast(id===S.me ? (ocultar ? "Tu banda quedó oculta: solo la ven los administradores" : "Tu banda se vuelve a ver")
+                    : (ocultar ? "Banda oculta: solo la ven los administradores" : "La banda se vuelve a ver"));
+    if(t.closest("#sheet")) cerrarHoja();
+    if(V.paso==="admin" && !V.detalle) pintarAdmin(); else render(); }
+  catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; delete t.dataset.ok; t.textContent = ocultar ? txt.replace("¿Ocultar? Tocá de nuevo", "Ocultar banda") : txt; } }
+  OCUING = false;
+}
+function hojaOcB(){
+  abrirHoja(`<h3>Ocultar una banda</h3><p class="note" style="margin-top:-6px">Deja de verla cualquier banda que no sea administradora. Se puede volver a mostrar.</p>
+    <input type="text" id="ocbQ" placeholder="Buscar banda por nombre"><div id="ocbL" style="margin-top:8px"></div>
+    <div class="acts"><button class="btn" data-act="cerrar">Cerrar</button></div>`);
+  const pinta = () => { const el = $("#ocbL"); if(!el) return; const q = sinTilde(($("#ocbQ")||{value:""}).value);
+    const l = S.bandas.filter(b=>!b.pre && b.id!==S.me && !b.oculta && (!q || sinTilde(b.nombre).includes(q))).sort((a,b)=>a.nombre.localeCompare(b.nombre, "es")).slice(0,30);
+    el.innerHTML = l.map(b=>`<div class="mini"><div class="bd">${esc(b.nombre)}<div class="note">${esc(b.zona)}</div></div><button class="btn sm" data-act="ocultarB" data-id="${b.id}">Ocultar banda</button></div>`).join("")
+      || `<p class="note">${OTRAS.est==="ok" ? "No hay bandas que coincidan." : "Buscando bandas…"}</p>`; };
+  $("#ocbQ").oninput = pinta; pinta(); hojaOcB.pinta = pinta;
 }
 function hojaAdm(){
   abrirHoja(`<h3>Sumar administrador</h3><p class="note" style="margin-top:-6px">Elegí la banda: la cuenta que la administra pasa a ser administradora.</p>
@@ -1951,7 +1998,8 @@ async function guardarPre(t){
    Un solo documento con todo: {ticket:{paso,min,max,avMin,avMax}, equipos:[{k,t}], eqNota, por, cuando}.
    Se guarda entero (las reglas lo validan completo). Las claves del Equipo no cambian al renombrar: lo cargado sigue valiendo. */
 const cfgActual = () => ({ticket: {paso:TICKET.paso, min:TICKET.min, max:TICKET.max, avMin:TICKET.avMin, avMax:TICKET.avMax},
-  equipos: Object.entries(EQUIPOS).map(([k,t])=>({k, t})), eqNota: EQ_NOTA});
+  equipos: Object.entries(EQUIPOS).map(([k,t])=>({k, t})), eqNota: EQ_NOTA,
+  ...(CONFIG && Array.isArray(CONFIG.zonas) && CONFIG.zonas.length ? {zonas: CONFIG.zonas} : {})});   // v0.0.15: no pisar las zonas guardadas
 function hojaCfgT(fab){
   const t = fab ? TICKET0 : TICKET;
   abrirHoja(`<h3>Tickets</h3><p class="note" style="margin-top:-6px">Valen para Dónde tocan, Publicar fecha y el filtro de Buscar. 0 = Entrada libre.</p>
@@ -1968,7 +2016,7 @@ function hojaCfgE(fab){
   abrirHoja(`<h3>Lista de Equipo</h3><p class="note" style="margin-top:-6px">Lo que las bandas cargan en Equipo, lo que hay en el lugar de una fecha y "Necesito que aporten" en Buscar. Hasta 20.</p>
     <div id="cfgEL"></div>
     <div class="acts" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" data-act="cfgAddE">＋ Agregar</button></div>
-    <label class="f">Aclaración (debajo de la lista)</label><textarea id="cEN" rows="2" maxlength="300">${esc(fab ? EQ_NOTA0 : EQ_NOTA)}</textarea>
+    <label class="f">Aclaración (debajo de la lista)</label><textarea id="cEN" rows="3" maxlength="${EQ_NOTA_MAX}">${esc(fab ? EQ_NOTA0 : EQ_NOTA)}</textarea>
     <p class="note" style="margin:8px 0 0">Cambiar un nombre no afecta lo cargado. Si quitás uno, las bandas que lo tenían lo ven como "Ya no está en la lista" y las fechas dejan de mostrarlo.</p>
     <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cfgFabE">Valores de fábrica</button><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgE">Guardar</button></div>`);
   pintarCfgE();
@@ -1976,7 +2024,7 @@ function hojaCfgE(fab){
 function leerCfgE(){ document.querySelectorAll("#cfgEL [data-ce]").forEach(el=>{ const x = CFGE[+el.dataset.ce]; if(x) x.t = el.value; }); }
 function pintarCfgE(){
   const el = $("#cfgEL"); if(!el) return;
-  el.innerHTML = CFGE.map((x,i)=>`<div class="mini"><div class="bd"><input type="text" data-ce="${i}" maxlength="60" value="${esc(x.t)}" placeholder="Nombre del equipo"></div><button class="x" data-act="cfgDelE" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div>`).join("")
+  el.innerHTML = CFGE.map((x,i)=>`<div class="mini"><div class="bd"><textarea data-ce="${i}" rows="2" maxlength="${EQ_MAX}" placeholder="Nombre o descripción del equipo">${esc(x.t)}</textarea></div><button class="x" data-act="cfgDelE" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div>`).join("")
     || `<p class="note">La lista está vacía: agregá al menos uno.</p>`;
 }
 async function guardarCfg(t, c){
@@ -1984,7 +2032,7 @@ async function guardarCfg(t, c){
   const doc = Object.assign(c, {por: S.me, cuando: F.serverTimestamp()});
   try{ await F.setDoc(F.doc(FB.db, "config", "general"), doc); }
   catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Guardar"; } return; }
-  CONFIG = {ticket: c.ticket, equipos: c.equipos, eqNota: c.eqNota}; aplicarConfig(CONFIG);
+  CONFIG = {ticket: c.ticket, equipos: c.equipos, eqNota: c.eqNota}; if(c.zonas) CONFIG.zonas = c.zonas; aplicarConfig(CONFIG);
   cerrarHoja(); toast("Configuración guardada"); render();
 }
 function guardarCfgT(t){
@@ -1999,11 +2047,11 @@ function guardarCfgT(t){
 }
 function guardarCfgE(t){
   leerCfgE();
-  const l = CFGE.map(x=>({k:x.k, t:x.t.replace(/\s+/g, " ").trim().slice(0,60)})).filter(x=>x.t);
+  const l = CFGE.map(x=>({k:x.k, t:x.t.replace(/\s+/g, " ").trim().slice(0,EQ_MAX)})).filter(x=>x.t);
   if(!l.length) return toast("La lista tiene que tener al menos un equipo");
   if(l.length > 20) return toast("Hasta 20 equipos");
   if(new Set(l.map(x=>sinTilde(x.t))).size !== l.length) return toast("Hay dos equipos con el mismo nombre");
-  const c = cfgActual(); c.equipos = l; c.eqNota = $("#cEN").value.replace(/\s+/g, " ").trim().slice(0,300);
+  const c = cfgActual(); c.equipos = l; c.eqNota = $("#cEN").value.replace(/\s+/g, " ").trim().slice(0,EQ_NOTA_MAX);
   guardarCfg(t, c);
 }
 const ACTS32 = {
@@ -2027,6 +2075,8 @@ const ACTS31 = {
   borrarResA: t => borrarResA(t),
   descartarRep: t => descartarRep(t),
   ocultarL: t => ocultarL(t),
+  ocultarB: t => ocultarB(t),
+  hojaOcB: () => hojaOcB(),
   editPre: t => hojaPre(t.dataset.id),
   guardarPre: t => guardarPre(t)
 };
