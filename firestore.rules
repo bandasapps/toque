@@ -11,6 +11,11 @@ rules_version = '2';
 // cuenta con email confirmado. Los datos del lugar van dentro de la fecha (lugarD) hasta la 2.3b (locales).
 // Postulaciones en postulaciones/{fecha}_{banda}: la crea y la retira la banda (solo si la fecha sigue abierta);
 // el organizador la lee y la borra al sumarla a la grilla o al descartarla.
+// Etapa 2.3b1 (v0.0.9): locales en locales/{id}. Cualquier banda los crea y los edita, pero cada edición tiene que
+// guardar en el mismo lote una copia de cómo estaba (locales/{id}/versiones/{v}, campo "antes") y dejar en el local
+// ver = id de esa copia. Las copias no se cambian ni se borran; un administrador las usa para restaurar
+// (es una edición más). Administradores: documento admins/{uid}, creado a mano en la consola (sin campos obligatorios).
+// Reseñas en resenas/{local}_{banda}: una por banda y local; las escribe y las borra solo esa banda.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -88,6 +93,25 @@ service cloud.firestore {
         && d.actualizada == request.time;
     }
 
+    function tieneBanda() {
+      return ingresado() && exists(/databases/$(database)/documents/bandas/$(request.auth.uid));
+    }
+    function datosLocal(d) {
+      return {'nombre': d.nombre, 'zona': d.zona, 'tipo': d.tipo, 'ig': d.ig, 'carta': d.carta,
+              'comida': d.comida, 'acceso': d.acceso, 'bano': d.bano};
+    }
+    function localValido(d) {
+      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
+        && d.keys().hasAll(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
+        && texto(d.nombre, 80) && d.nombre.size() > 0
+        && d.zona in ['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']
+        && d.tipo in ['bar','club','teatro','aire']
+        && texto(d.ig, 60) && texto(d.carta, 300) && (d.carta == '' || d.carta.matches('^https?://.+'))
+        && d.comida in ['comida','bebida','nc'] && d.acceso in ['si','no','nc'] && d.bano in ['si','no','nc']
+        && d.por == request.auth.uid && texto(d.ver, 40)
+        && d.actualizada == request.time;
+    }
+
     match /bandas/{uid} {
       allow read: if ingresado();
       allow create: if esDueno(uid) && bandaValida(request.resource.data)
@@ -149,6 +173,51 @@ service cloud.firestore {
       // Borrar una que ya no existe no hace nada (así no falla el lote al quitar una fecha).
       allow delete: if ingresado()
                   && (pid.split('_')[1] == request.auth.uid || resource == null || resource.data.org == request.auth.uid);
+    }
+
+    match /locales/{lid} {
+      allow read: if ingresado();
+      allow create: if tieneBanda() && localValido(request.resource.data)
+                    && request.resource.data.creador == request.auth.uid && request.resource.data.ver == ''
+                    && request.resource.data.creado == request.time;
+      // Editar: la copia nueva (ver) tiene que existir al final del lote y guardar los datos de antes del cambio.
+      allow update: if tieneBanda() && localValido(request.resource.data)
+                    && request.resource.data.creador == resource.data.creador
+                    && request.resource.data.creado == resource.data.creado
+                    && request.resource.data.ver != resource.data.ver
+                    && getAfter(/databases/$(database)/documents/locales/$(lid)/versiones/$(request.resource.data.ver)).data.antes == datosLocal(resource.data);
+      // Borrar un local: solo desde la consola.
+
+      match /versiones/{vid} {
+        allow read: if ingresado();
+        // Solo junto con la edición del local (que queda apuntando a esta copia) y con los datos que tenía.
+        allow create: if tieneBanda()
+                      && request.resource.data.keys().hasOnly(['antes','por','cuando'])
+                      && request.resource.data.por == request.auth.uid
+                      && request.resource.data.cuando == request.time
+                      && request.resource.data.antes == datosLocal(get(/databases/$(database)/documents/locales/$(lid)).data)
+                      && getAfter(/databases/$(database)/documents/locales/$(lid)).data.ver == vid;
+      }
+    }
+
+    match /resenas/{rid} {
+      allow read: if ingresado();
+      allow create, update: if tieneBanda()
+                  && request.resource.data.keys().hasOnly(['loc','banda','n','txt','f','actualizada'])
+                  && request.resource.data.banda == request.auth.uid
+                  && request.resource.data.loc is string
+                  && rid == request.resource.data.loc + '_' + request.auth.uid
+                  && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 5
+                  && texto(request.resource.data.txt, 500)
+                  && request.resource.data.f is string && request.resource.data.f.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                  && request.resource.data.actualizada == request.time
+                  && exists(/databases/$(database)/documents/locales/$(request.resource.data.loc));
+      allow delete: if ingresado() && rid.split('_')[1] == request.auth.uid;
+    }
+
+    // Administradores: cada cuenta puede leer solo el suyo (para saber si muestra "Restaurar").
+    match /admins/{uid} {
+      allow read: if esDueno(uid);
     }
 
     // Todo lo demás, cerrado.
