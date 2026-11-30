@@ -3,6 +3,7 @@
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
 // Desde v0.0.13: deleteField, campos de bandas (bandaValida), config (solo admin) y reglasVer; window.__REGLAS_VIEJAS simula
 // Desde v0.0.14: usuarios/{uid} (solo la propia cuenta; con __REGLAS_VIEJAS, sin permiso).
+// Desde v0.0.16: reglasVer/16, localidad en bandas (no con __REGLAS_VIEJAS) y ocAviso en config.
 // Desde v0.0.15: reglasVer/15; ocultas/{id} (solo admin, banda existente; con __REGLAS_VIEJAS, sin permiso) y eqNota hasta 600.
 // reglas anteriores a la v0.0.11 publicadas (rechaza reglasVer y "acepto" en bandas). Lo demás queda abierto. Los datos se copian al llamar a set (como Firestore).
 const load = () => JSON.parse(localStorage.getItem("__DB") || "{}");
@@ -22,7 +23,7 @@ const ts = v => v && v.__ts ? {toDate:()=>new Date(v.__ts), toMillis:()=>v.__ts}
 const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) return ts(o); if(Array.isArray(o)) return o.map(wrap); const r = {}; for(const k in o) r[k] = wrap(o[k]); return r; };
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ const db = load();
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/15")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/16")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ if(qr.path==="ocultas" && window.__REGLAS_VIEJAS) throw perm("ocultas"); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -67,14 +68,14 @@ function check(before, after, ops){
     if(col==="admins" && o.op!=="delete" && (!admin || old || !before["bandas/" + id] || nv.por!==uid)) throw perm("sumar admin");
     if(col==="admins" && o.op==="delete" && (!admin || id===uid)) throw perm("quitar admin");
     if(col==="bandas" && o.op!=="delete" && !old && !nv.acepto) throw perm("banda sin acepto");
-    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada'];
-      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito")));
+    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad'];
+      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad")));
       if(bad.length) throw perm("banda campos " + bad.join(","));
       if(!nv.creada) throw perm("banda sin creada"); }
     if(col==="config" && o.op!=="delete"){ const t = nv.ticket || {};
       if(!admin || id!=="general" || nv.por!==uid || !Number.isInteger(t.paso) || !Number.isInteger(t.min) || !Number.isInteger(t.max) || t.max<=t.min
         || !Array.isArray(nv.equipos) || !nv.equipos.length || nv.equipos.length>20 || typeof nv.eqNota!=="string" || nv.eqNota.length>600
-        || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','zonas','por','cuando'].includes(k))) throw perm("config"); }
+        || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','zonas','ocAviso','por','cuando'].includes(k))) throw perm("config"); }
     if(col==="usuarios" && (window.__REGLAS_VIEJAS || id!==uid || (o.op!=="delete" && (!Array.isArray(nv.buscoEn) || !nv.buscoEn.length
       || Object.keys(nv).some(k=>!['buscoEn','actualizada'].includes(k)))))) throw perm("usuarios");
     if(col==="ocultas" && (window.__REGLAS_VIEJAS || !admin || (o.op!=="delete" && (old || nv.por!==uid || !before["bandas/" + id]

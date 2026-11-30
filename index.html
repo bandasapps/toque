@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.15">
+<meta name="app-version" content="v0.0.16">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -260,12 +260,23 @@
 /* ================== Datos base ================== */
 /* v0.0.14 (etapa 4.1a): zonas con su detalle. Salen de Configuraciones (config/general.zonas) si las hay; si no, las de fábrica.
    Son las que elige la banda en su registro y las del 1er filtro "Busco en". */
-const ZONAS0 = [{z:"CABA",d:"Ciudad Autónoma de Buenos Aires"},{z:"Buenos Aires",d:"GBA"},{z:"La Plata",d:"y alrededores"},{z:"Rosario",d:"y alrededores"},{z:"Funes",d:"y alrededores"}];
-const ZONAS = ZONAS0.map(x=>x.z), ZONA_D = Object.fromEntries(ZONAS0.map(x=>[x.z, x.d]));
+/* v0.0.16 (etapa 4.1c): cada zona puede tener un alcance (al: localidades cercanas que suma; la banda puede elegir una en su
+   registro y "Busco en" las incluye) y sus nombres anteriores (an: si un administrador la renombra, lo cargado con el nombre
+   viejo sigue entrando en la zona). */
+const ZONAS0 = [{z:"CABA",d:"Ciudad Autónoma de Buenos Aires",al:[]},{z:"Buenos Aires",d:"GBA",al:[]},
+  {z:"La Plata",d:"y alrededores",al:["Berisso","Ensenada","City Bell"]},{z:"Rosario",d:"y alrededores",al:["Granadero Baigorria","Villa Gobernador Gálvez","Pérez"]},
+  {z:"Funes",d:"y alrededores",al:["Roldán"]}];
+const ZONAS = ZONAS0.map(x=>x.z), ZONA_D = Object.fromEntries(ZONAS0.map(x=>[x.z, x.d])), ZONA_AL = Object.fromEntries(ZONAS0.map(x=>[x.z, x.al.slice()]));
 /* Zonas de antes de la v0.0.14: las del GBA pasan a "Buenos Aires"; las que no están en la lista (ej. "Interior") quedan como
    estaban: se ven, pero no entran en ningún filtro y la banda tiene que elegir una zona nueva en "Lo básico". */
-const ZALIAS = {"gba norte":"Buenos Aires","gba oeste":"Buenos Aires","gba sur":"Buenos Aires","gba":"Buenos Aires"};
-const nz = z => { z = String(z||"").trim(); return ZALIAS[z.toLowerCase()] || z; };
+const ZALIAS0 = {"gba norte":"Buenos Aires","gba oeste":"Buenos Aires","gba sur":"Buenos Aires","gba":"Buenos Aires"};
+/* v0.0.16: ZALIAS se arma en aplicarConfig con las de arriba, los nombres anteriores (an) y las localidades del alcance (al). */
+const ZALIAS = Object.assign({}, ZALIAS0);
+const zk = z => String(z||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const nz = z => { z = String(z||"").trim(); return ZONAS.includes(z) ? z : (ZALIAS[zk(z)] || z); };
+/* Localidad de la banda (v0.0.16), solo si está en el alcance de su zona. */
+const locB = b => b && b.localidad && (ZONA_AL[b.zona]||[]).includes(b.localidad) ? b.localidad : "";
+const zonaB = b => b.zona + (locB(b) ? " · " + locB(b) : "");
 const zonaTxt = z => z + (ZONA_D[z] ? " (" + ZONA_D[z] + ")" : "");
 function normZB(b){ const a = JSON.stringify([b.zona, b.shows, b.equipoZonas]);
   b.zona = nz(b.zona) || ZONAS[0]; (b.shows||[]).forEach(s=>{ if(s) s.zona = nz(s.zona); });
@@ -289,6 +300,8 @@ const EQ_VIEJO = {"Guitarra":"ampGuitarra","Bajo":"ampBajo","Batería":"bateria"
 const EQ_NOTA0 = "Batería: cuerpos y fierros = tambores y sus soportes (sin los soportes de platillos, que van aparte).";
 let EQ_NOTA = EQ_NOTA0;
 const EQ_MAX = 120, EQ_NOTA_MAX = 600;   // v0.0.15 (4.1b): antes 60 y 300
+const ZAL_MAX = 30;   // v0.0.16 (4.1c): localidades por zona en el alcance
+let OC_AVISO = true;  // v0.0.16 (4.1c): aviso "Banda oculta" en Mi banda (Configuraciones)
 const eqN = k => EQUIPOS[k] || k;
 const eqClave = k => EQUIPOS[k] ? k : (EQ_VIEJO[k] || k);
 /* Equipos viejos: traduce las claves; los que no tienen equivalente (Teclados, Vientos…) quedan como estaban, marcados "fuera de la lista". */
@@ -462,13 +475,20 @@ function aplicarConfig(c){
   const l = c && Array.isArray(c.equipos) ? c.equipos.filter(x=>x && /^[A-Za-z0-9]{1,24}$/.test(x.k) && typeof x.t==="string" && x.t.trim()) : [];
   Object.assign(EQUIPOS, l.length ? Object.fromEntries(l.slice(0,20).map(x=>[x.k, x.t.slice(0,EQ_MAX)])) : EQUIPOS0);
   EQ_NOTA = c && typeof c.eqNota==="string" ? c.eqNota.slice(0,EQ_NOTA_MAX) : EQ_NOTA0;
-  // v0.0.14 (4.1a): zonas (la Etapa 4.1b suma su edición en Administración).
+  // v0.0.14 (4.1a): zonas. v0.0.16 (4.1c): con alcance (al) y nombres anteriores (an); se editan en Administración → Configuraciones.
+  const tl = (l, n) => Array.isArray(l) ? [...new Set(l.filter(y=>typeof y==="string" && y.trim()).map(y=>y.trim().slice(0,40)))].slice(0,n) : [];
   const zl = c && Array.isArray(c.zonas) ? c.zonas.filter(x=>x && typeof x.z==="string" && x.z.trim()).slice(0,30)
-    .map(x=>({z:x.z.trim().slice(0,40), d: typeof x.d==="string" ? x.d.slice(0,60) : ""})) : [];
+    .map(x=>({z:x.z.trim().slice(0,40), d: typeof x.d==="string" ? x.d.slice(0,60) : "", al: tl(x.al, ZAL_MAX), an: tl(x.an, 20)})) : [];
   const zs = zl.length ? zl : ZONAS0;
   ZONAS.splice(0, ZONAS.length, ...zs.map(x=>x.z));
   Object.keys(ZONA_D).forEach(k=>delete ZONA_D[k]); zs.forEach(x=>ZONA_D[x.z] = x.d);
-  if(BUSCO){ BUSCO = BUSCO.filter(z=>ZONAS.includes(z)); if(!BUSCO.length) BUSCO = null; }
+  Object.keys(ZONA_AL).forEach(k=>delete ZONA_AL[k]); zs.forEach(x=>ZONA_AL[x.z] = (x.al||[]).filter(y=>!ZONAS.includes(y)));
+  Object.keys(ZALIAS).forEach(k=>delete ZALIAS[k]); Object.assign(ZALIAS, ZALIAS0);
+  zs.forEach(x=>(x.an||[]).forEach(y=>{ if(!ZONAS.includes(y)) ZALIAS[zk(y)] = x.z; }));
+  zs.forEach(x=>ZONA_AL[x.z].forEach(y=>{ ZALIAS[zk(y)] = x.z; }));
+  if(BUSCO){ BUSCO = ZONAS.filter(z=>BUSCO.map(nz).includes(z)); if(!BUSCO.length) BUSCO = null; }
+  // v0.0.16 (4.1c): ¿la banda oculta ve el aviso en Mi banda? (false = se oculta sin que se entere)
+  OC_AVISO = !(c && c.ocAviso === false);
 }
 const redT = n => Math.min(TICKET.max, Math.max(TICKET.min, Math.round((+n||0)/TICKET.paso)*TICKET.paso));
 const fmtT = n => +n===0 ? "Entrada libre" : "$" + (+n).toLocaleString("es-AR");
@@ -738,7 +758,7 @@ function vBuscar(){
     ${MODO==="real" && OTRAS.est!=="ok" ? estadoOtras() : `<div class="count">${lista.length} banda${lista.length!==1?"s":""}</div>
     ${lista.map(({b,r})=>{ const e=estadoEn(b,Q.fecha); return `
       <button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}${b.pre?'<span class="sinrec">sin reclamar</span>':""}</div>
-        <div class="s">${dotE(e)}${esc(b.generos.slice(0,2).join(" · "))} · ${esc(b.zona)}</div></div>
+        <div class="s">${dotE(e)}${esc(b.generos.slice(0,2).join(" · "))} · ${esc(zonaB(b))}</div></div>
         <div class="pct">${r.p}%<small>afinidad</small></div><span class="chev">›</span></button>`; }).join("")
       || (MODO==="real" && S.bandas.length<2 ? `<div class="empty">Todavía no hay otras bandas en TOQUE.<br>Cuando se sumen, aparecen acá.</div>`
         : `<div class="empty">No hay bandas con esos criterios.<br><button class="btn sm" style="margin-top:12px" data-act="limpiar">Limpiar filtros</button></div>`)}`}
@@ -778,7 +798,7 @@ function vDetalle(b){
   const aporta = b.musicos.filter(x=>x.ap), vis = equipoVisible(b, zona);
   const pausas = (b.pausas||[]).filter(p=>p.hasta>=hoy());
   $("#main").innerHTML = `
-    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(b.zona)}</div></div>
+    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta && (ADMIN || OC_AVISO || b.id!==S.me) ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(zonaB(b))}</div></div>
     ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
       ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="editPre" data-id="${b.id}">Editar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
     ${MODO==="real" && ADMIN && !b.pre ? `<div class="sec"><h2>Administración</h2>${b.oculta ? '<p class="note" style="margin:0 0 8px">Banda oculta: solo la ven los administradores.</p>' : ""}<div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="ocultarB" data-id="${b.id}">${b.oculta ? "Volver a mostrar" : "Ocultar banda"}</button></div></div>` : ""}
@@ -827,7 +847,7 @@ function vMusicos(){
 /* ---------- Mi banda: pasos de a uno ---------- */
 const PASOS = [
   ["estado","Estado", b=>true, b=>ESTADOS[estadoEn(b)]],
-  ["basico","Lo básico", b=>!!(b.nombre&&b.generos.length&&ZONAS.includes(b.zona)&&(b.wa||b.ig||b.mail)), b=>b.generos.slice(0,2).join(", ")+" · "+b.zona],
+  ["basico","Lo básico", b=>!!(b.nombre&&b.generos.length&&ZONAS.includes(b.zona)&&(b.wa||b.ig||b.mail)), b=>b.generos.slice(0,2).join(", ")+" · "+zonaB(b)],
   ["links","Tu música", b=>(b.links||[]).length>0, b=>(b.links||[]).length+" de 5 links"],
   ["shows","Dónde tocan", b=>b.shows.length>0, b=>b.shows.length?b.shows.length+" zona"+(b.shows.length>1?"s":"")+" / local"+(b.shows.length>1?"es":""):"Sin cargar"],
   ["equipo","Equipo", b=>b.musicos.length>0&&b.equipoZonas.length>0, b=>b.musicos.length?b.musicos.length+" equipo"+(b.musicos.length>1?"s":"")+" · "+(b.equipoZonas.join(", ")||"sin zona"):"Sin cargar"]
@@ -844,7 +864,7 @@ function vBanda(){
   $("#main").innerHTML = `<h1>${esc(b.nombre)}</h1><p class="lead" style="margin-bottom:0">${ok===5?"Perfil completo 🤘":ok+" de 5 pasos · con todo completo aparecés mejor en las búsquedas"}</p>
     <div class="prog"><i style="width:${ok/5*100}%"></i></div>
     ${avisoReglas()}
-    ${MODO==="real" && b.oculta ? `<div class="sec" style="margin-top:16px"><h2>Banda oculta</h2><p class="note" style="margin:0">Las demás bandas no ven tu banda (en Buscar, Músicos, Matches ni Fechas): solo la ven los administradores.${ADMIN ? " Para volver a mostrarla: Tu cuenta → Administración → Bandas ocultas." : ""}</p></div>` : ""}
+    ${MODO==="real" && b.oculta && (OC_AVISO || ADMIN) ? `<div class="sec" style="margin-top:16px"><h2>Banda oculta</h2><p class="note" style="margin:0">Las demás bandas no ven tu banda (en Buscar, Músicos, Matches ni Fechas): solo la ven los administradores.${ADMIN ? " Para volver a mostrarla: Tu cuenta → Administración → Bandas ocultas." : ""}</p></div>` : ""}
     ${MODO==="real" && S.acepto!==PRIV_VER ? `<div class="sec" style="margin-top:16px"><h2>Política de privacidad</h2><p class="note" style="margin:0 0 10px">Para seguir usando TOQUE, leé y aceptá la Política de privacidad: cuenta qué datos se guardan, quién los ve y cómo borrarlos.</p>
       <div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="privacidad">Leer</button><button class="btn sm pri" data-act="aceptoPriv">Acepto</button></div></div>` : ""}
     ${PASOS.map(([id,t,f,res],i)=>`<button class="item" data-paso="${id}"><span class="stepck ${f(b)?"ok":""}">${f(b)?"✓":""}</span><div class="bd"><div class="t">${t}${i<2?"":` <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span>`}</div><div class="s">${esc(res(b))}</div></div><span class="chev">›</span></button>`).join("")}
@@ -870,6 +890,7 @@ function vPaso(id){
     <label class="f">Nombre de la banda</label><input type="text" id="bN" maxlength="60" value="${esc(b.nombre)}">
     <label class="f">Géneros</label>${chipsH(GENEROS.map(g=>[g,g]), b.generos, "bg")}
     <label class="f">Zona</label><select id="bZ">${o((ZONAS.includes(b.zona) ? [] : [["", b.zona ? "Elegí tu zona (antes: " + b.zona + ")" : "Elegí tu zona"]]).concat(ZONAS.map(z=>[z,zonaTxt(z)])), ZONAS.includes(b.zona) ? b.zona : "")}</select>
+    <div id="boxLoc">${locH(b)}</div>
     <label class="f">WhatsApp</label><input type="text" id="bW" maxlength="30" value="${esc(b.wa)}" placeholder="549…">
     <label class="f">Instagram</label><input type="text" id="bI" maxlength="60" value="${esc(b.ig)}" placeholder="sin @">
     <label class="f">Email</label><input type="email" id="bM" maxlength="120" value="${esc(b.mail)}">
@@ -922,6 +943,8 @@ function vPaso(id){
   const ch = (sel, k) => { const el=$(sel); if(el) el.onchange=()=>{ b[k]=el.value.trim(); save(); }; };
   { const ap = $("#aPriv"); if(ap) ap.onchange = ()=>{ V.privOk = ap.checked; }; }
   ch("#bN","nombre"); ch("#bW","wa"); ch("#bI","ig"); ch("#bM","mail"); ch("#bZ","zona"); ch("#bBusca","buscaInstr");
+  // v0.0.16 (4.1c): localidad del alcance de la zona elegida
+  { const z = $("#bZ"); if(z) z.onchange = ()=>{ b.zona = z.value.trim(); if(!locB(b)) b.localidad = ""; const bx = $("#boxLoc"); if(bx) bx.innerHTML = locH(b); onLoc(b); save(); }; onLoc(b); }
   document.querySelectorAll("[data-apo]").forEach(c=>c.onchange=()=>{ b.musicos[c.dataset.apo].ap=c.checked; save(); });
   document.querySelectorAll("[data-lktit]").forEach(c=>c.onchange=()=>{ const l=b.links[+c.dataset.lktit]; if(l){ l.titulo=c.value.trim().slice(0,100); save(); } });
   ["sMin","sMax"].forEach(k=>{ const el=$("#"+k); if(el) el.onchange=()=>fijaT(k, el.value); });
@@ -945,9 +968,9 @@ let guardado = "ok", tGuardar = 0, nSubida = 0;
    Firestore protege por documento, no por campo. */
 const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr"];
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
-const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada"]);
+const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad"]);   // localidad: v0.0.16
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "15";
+const REGLAS_VER = "16";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1062,6 +1085,7 @@ async function cargarBanda(u){
   const d = sb.exists() ? sb.data() : null, q = se.exists() ? se.data() : {};
   const b = {id:u.uid, nombre:"", generos:[], zona:ZONAS[0], wa:"", ig:"", mail:u.email||"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[]};
   if(d) CAMPOS.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
+  b.localidad = d && typeof d.localidad==="string" ? d.localidad : "";   // v0.0.16 (4.1c)
   normLinks(b);
   if(Array.isArray(q.musicos)) b.musicos = q.musicos;
   if(Array.isArray(q.equipoZonas)) b.equipoZonas = q.equipoZonas;
@@ -1107,6 +1131,8 @@ async function subir(crear){
   const ap = b.musicos.filter(x=>x.ap).map(x=>({rol:x.rol, eq:x.eq, pot:x.pot||"", ap:true}));
   pub.zonas = zonasDe(b).filter(z=>ZONAS.includes(z));
   pub.equipoZonas = ap.length ? b.equipoZonas.filter(z=>ZONAS.includes(z)) : [];
+  // v0.0.16 (4.1c): localidad del alcance (si no eligió, el campo no va: así las bandas sin localidad no dependen de las reglas nuevas)
+  if(locB(b)) pub.localidad = locB(b); else if(!crear) pub.localidad = F.deleteField();
   const rec = crear ? S.reclamo : null;
   if(crear){ pub.creada = F.serverTimestamp(); pub.acepto = PRIV_VER;
     const inv = leerInv(); if(inv && inv.t==="g" && inv.de!==uid) pub.invito = String(inv.de).slice(0,40);
@@ -1138,7 +1164,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
 /* ---------- Etapa 2.2a: las otras bandas (lectura entre cuentas) ----------
    bandas/{uid} lo lee cualquier cuenta con email confirmado. El equipo que aportan va en aportes/{uid}:
    las reglas solo lo dejan leer si la banda que busca toca en alguna de las zonas donde lo comparten. */
-const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas"];
+const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad"];
 let OTRAS = {est:"", t:0};   // est: "" · cargando · ok · error
 const OCULTAS = new Set();   // v0.0.15 (4.1b): bandas ocultas por la administración (ocultas/{id})
 const orgVis = f => MODO!=="real" || ADMIN || f.org===S.me || !OCULTAS.has(f.org);
@@ -1856,12 +1882,14 @@ function pintarAdmin(){
     ${OTRAS.est!=="ok" ? `<p class="note" style="margin:8px 0 0">${OTRAS.est==="error" ? esc(OTRAS.err||"No se pudieron traer las bandas.") : "Buscando bandas…"}</p>`
       : ob.map(b=>`<div class="mini"><div class="bd">${esc(b.nombre)}<div class="note">${esc(b.zona)}</div></div><button class="btn sm" data-det="${b.id}">Ver</button><button class="btn sm" data-act="ocultarB" data-id="${b.id}">Volver a mostrar</button></div>`).join("")}
     <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="hojaOcB">＋ Ocultar una banda</button></div>
-    <p class="note" style="margin:8px 0 0">Una banda oculta no sale en Buscar, Músicos, Matches ni Fechas (tampoco sus fechas) para nadie, salvo para los administradores. La banda sigue entrando y usando la app, y ve un aviso en Mi banda.</p></div>`;
+    <p class="note" style="margin:8px 0 0">Una banda oculta no sale en Buscar, Músicos, Matches ni Fechas (tampoco sus fechas) para nadie, salvo para los administradores. La banda sigue entrando y usando la app${OC_AVISO ? " y ve un aviso en Mi banda" : " y no ve ningún aviso (Configuraciones → Aviso a la banda oculta)"}.</p></div>`;
   // v0.0.13 (3.2): Configuraciones (tickets y lista de Equipo).
   const eqs = Object.values(EQUIPOS);
   h += `<div class="sec"><h2>Configuraciones</h2>
     <div class="mini"><div class="bd">Tickets<div class="note">De a $${TICKET.paso} · de ${esc(fmtT(TICKET.min))} a ${esc(fmt$(TICKET.max))}</div></div><button class="btn sm" data-act="hojaCfgT">Editar</button></div>
     <div class="mini"><div class="bd">Lista de Equipo<div class="note">${eqs.length} ítem${eqs.length!==1?"s":""}: ${esc(eqs.join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgE">Editar</button></div>
+    <div class="mini"><div class="bd">Zonas<div class="note">${ZONAS.length} zona${ZONAS.length!==1?"s":""}: ${esc(ZONAS.map(z=>z + ((ZONA_AL[z]||[]).length ? " (+" + ZONA_AL[z].length + ")" : "")).join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgZ">Editar</button></div>
+    <div class="mini"><div class="bd">Aviso a la banda oculta<div class="note">${OC_AVISO ? "Sí: la banda ve “Banda oculta” en Mi banda" : "No: se oculta sin que la banda se entere"}</div></div><button class="btn sm" data-act="hojaCfgO">Editar</button></div>
     <p class="note" style="margin:8px 0 0">${CONFIG ? "Valen para todas las bandas: cada una los toma al entrar a la app." : "Hoy rigen los valores de fábrica. Lo que guardes vale para todas las bandas (cada una lo toma al entrar a la app)."}</p></div>`;
   h += `<div class="sec"><h2>Administradores</h2>${ADM.est!=="ok" ? `<p class="note" style="margin:0">${ADM.est==="error" ? "No se pudo traer la lista." : "Buscando…"}</p>`
     : ADM.admins.map(a=>`<div class="mini"><div class="bd">${esc(a.id===S.me ? (me().nombre || "Tu cuenta") + " (vos)" : (band(a.id)||{}).nombre || a.nombre || "Cuenta sin banda")}</div>${a.id===S.me ? "" : `<button class="x" data-act="quitarAdm" data-id="${a.id}" title="Quitar" aria-label="Quitar">✕</button>`}</div>`).join("")}
@@ -1999,7 +2027,8 @@ async function guardarPre(t){
    Se guarda entero (las reglas lo validan completo). Las claves del Equipo no cambian al renombrar: lo cargado sigue valiendo. */
 const cfgActual = () => ({ticket: {paso:TICKET.paso, min:TICKET.min, max:TICKET.max, avMin:TICKET.avMin, avMax:TICKET.avMax},
   equipos: Object.entries(EQUIPOS).map(([k,t])=>({k, t})), eqNota: EQ_NOTA,
-  ...(CONFIG && Array.isArray(CONFIG.zonas) && CONFIG.zonas.length ? {zonas: CONFIG.zonas} : {})});   // v0.0.15: no pisar las zonas guardadas
+  ...(CONFIG && Array.isArray(CONFIG.zonas) && CONFIG.zonas.length ? {zonas: CONFIG.zonas} : {}),   // v0.0.15: no pisar las zonas guardadas
+  ...(CONFIG && typeof CONFIG.ocAviso==="boolean" ? {ocAviso: CONFIG.ocAviso} : {})});              // v0.0.16: ni el aviso a la banda oculta
 function hojaCfgT(fab){
   const t = fab ? TICKET0 : TICKET;
   abrirHoja(`<h3>Tickets</h3><p class="note" style="margin-top:-6px">Valen para Dónde tocan, Publicar fecha y el filtro de Buscar. 0 = Entrada libre.</p>
@@ -2032,7 +2061,9 @@ async function guardarCfg(t, c){
   const doc = Object.assign(c, {por: S.me, cuando: F.serverTimestamp()});
   try{ await F.setDoc(F.doc(FB.db, "config", "general"), doc); }
   catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Guardar"; } return; }
-  CONFIG = {ticket: c.ticket, equipos: c.equipos, eqNota: c.eqNota}; if(c.zonas) CONFIG.zonas = c.zonas; aplicarConfig(CONFIG);
+  CONFIG = {ticket: c.ticket, equipos: c.equipos, eqNota: c.eqNota}; if(c.zonas) CONFIG.zonas = c.zonas;
+  if(typeof c.ocAviso==="boolean") CONFIG.ocAviso = c.ocAviso;
+  aplicarConfig(CONFIG); if(S && S.bandas) S.bandas.forEach(normZB);
   cerrarHoja(); toast("Configuración guardada"); render();
 }
 function guardarCfgT(t){
@@ -2054,6 +2085,88 @@ function guardarCfgE(t){
   const c = cfgActual(); c.equipos = l; c.eqNota = $("#cEN").value.replace(/\s+/g, " ").trim().slice(0,EQ_NOTA_MAX);
   guardarCfg(t, c);
 }
+/* ---------- Etapa 4.1c (v0.0.16): Configuraciones → Zonas (con alcance) y Aviso a la banda oculta ----------
+   Zonas: config/general.zonas = [{z, d, al, an}] (nombre, detalle, alcance = localidades cercanas que suma, nombres
+   anteriores). Renombrar guarda el nombre viejo en "an": las bandas, fechas y locales cargados con ese nombre siguen en la
+   zona (cada banda lo corrige al entrar). Quitar una zona: lo cargado con ella queda fuera de los filtros (la banda tiene
+   que elegir otra en "Lo básico"). Aviso: config/general.ocAviso (false = la banda oculta no ve ningún aviso). */
+function locH(b){
+  const al = ZONA_AL[b.zona] || [];
+  if(!al.length) return "";
+  const sel = locB(b);
+  return `<label class="f">Localidad (opcional)</label><select id="bLoc">${[["", "Toda la zona / no especificar"]].concat(al.map(x=>[x,x])).map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("")}</select>
+    <p class="note" style="margin:4px 0 0">${esc(b.zona)} también incluye: ${esc(al.join(", "))}.</p>`;
+}
+function onLoc(b){ const el = $("#bLoc"); if(el) el.onchange = ()=>{ b.localidad = el.value; save(); }; }
+let CFGZ = [];
+const zLista = t => [...new Set(String(t||"").split(/[,;\n]/).map(x=>x.replace(/\s+/g, " ").trim().slice(0,40)).filter(Boolean))];
+function hojaCfgZ(fab){
+  const src = fab ? ZONAS0 : ZONAS.map(z=>({z, d: ZONA_D[z]||"", al: ZONA_AL[z]||[],
+    an: ((CONFIG && Array.isArray(CONFIG.zonas) ? CONFIG.zonas : []).find(x=>x && x.z===z) || {}).an || []}));
+  CFGZ = src.map(x=>({z: x.z, d: x.d||"", al: (x.al||[]).join(", "), an: (x.an||[]).slice(), orig: fab ? "" : x.z}));
+  abrirHoja(`<h3>Zonas</h3><p class="note" style="margin-top:-6px">Las que elige la banda en su registro, las de "Busco en" y las de fechas y locales. Hasta 30, en este orden.</p>
+    <div id="cfgZL"></div>
+    <div class="acts" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" data-act="cfgAddZ">＋ Agregar zona</button></div>
+    <p class="note" style="margin:8px 0 0"><b>Alcance</b>: localidades cercanas que suma la zona, separadas por coma (hasta ${ZAL_MAX}). La banda puede elegir una en "Lo básico" y "Busco en" las incluye. Si renombrás una zona, lo cargado con el nombre anterior sigue entrando en ella. Si la quitás, las bandas que la tenían tienen que elegir otra.</p>
+    <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cfgFabZ">Valores de fábrica</button><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgZ">Guardar</button></div>`);
+  pintarCfgZ();
+}
+function leerCfgZ(){ document.querySelectorAll("#cfgZL [data-cz]").forEach(el=>{ const x = CFGZ[+el.dataset.cz]; if(x) x[el.dataset.k] = el.value; }); }
+function pintarCfgZ(){
+  const el = $("#cfgZL"); if(!el) return;
+  el.innerHTML = CFGZ.map((x,i)=>`<div class="mini" style="align-items:flex-start"><div class="bd">
+      <input type="text" data-cz="${i}" data-k="z" maxlength="40" placeholder="Nombre de la zona" value="${esc(x.z)}">
+      <input type="text" data-cz="${i}" data-k="d" maxlength="60" placeholder="Detalle (ej. y alrededores)" value="${esc(x.d)}" style="margin-top:6px">
+      <textarea data-cz="${i}" data-k="al" rows="2" placeholder="Alcance: localidades cercanas, separadas por coma" style="margin-top:6px">${esc(x.al)}</textarea>
+      ${x.orig && x.z.trim() && x.z.trim()!==x.orig ? `<div class="note">Antes: ${esc(x.orig)}</div>` : ""}</div>
+    <div style="display:flex;flex-direction:column;gap:4px"><button class="x" data-act="cfgUpZ" data-i="${i}" title="Subir" aria-label="Subir" ${i?"":"disabled"}>↑</button><button class="x" data-act="cfgDnZ" data-i="${i}" title="Bajar" aria-label="Bajar" ${i<CFGZ.length-1?"":"disabled"}>↓</button><button class="x" data-act="cfgDelZ" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div></div>`).join("")
+    || `<p class="note">No hay zonas: agregá al menos una.</p>`;
+}
+function guardarCfgZ(t){
+  leerCfgZ();
+  const l = CFGZ.map(x=>({z: x.z.replace(/\s+/g, " ").trim().slice(0,40), d: x.d.replace(/\s+/g, " ").trim().slice(0,60), al: zLista(x.al), an: x.an.slice(), orig: x.orig}))
+    .filter(x=>x.z || x.d || x.al.length);
+  if(!l.length) return toast("Tiene que haber al menos una zona");
+  if(l.some(x=>!x.z)) return toast("Hay una zona sin nombre");
+  if(l.length > 30) return toast("Hasta 30 zonas");
+  const nom = l.map(x=>zk(x.z));
+  if(new Set(nom).size !== l.length) return toast("Hay dos zonas con el mismo nombre");
+  const mal = l.find(x=>x.al.length > ZAL_MAX); if(mal) return toast("El alcance de " + mal.z + " tiene más de " + ZAL_MAX + " localidades");
+  const vistas = {};
+  for(const x of l) for(const y of x.al){
+    if(nom.includes(zk(y))) return toast(y + " ya es una zona: no puede estar en el alcance de " + x.z);
+    if(vistas[zk(y)]) return toast(y + " está en el alcance de " + vistas[zk(y)] + " y de " + x.z);
+    vistas[zk(y)] = x.z; }
+  const zonas = l.map(x=>{ let an = x.an.concat(x.orig && x.orig!==x.z ? [x.orig] : []);
+    an = [...new Set(an)].filter(y=>!nom.includes(zk(y)) && !vistas[zk(y)]).slice(-20);
+    return Object.assign({z: x.z, d: x.d, al: x.al}, an.length ? {an} : {}); });
+  const c = cfgActual(); c.zonas = zonas;
+  guardarCfg(t, c);
+}
+function hojaCfgO(){
+  V.ocAv = OC_AVISO;
+  abrirHoja(`<h3>Aviso a la banda oculta</h3><p class="note" style="margin-top:-6px">Cuando un administrador oculta una banda, ¿la banda lo ve en Mi banda?</p>
+    <div id="cfgOL"></div>
+    <p class="note" style="margin:8px 0 0">Vale para todas las bandas ocultas, también las que ya están ocultas. Los administradores siempre ven la marca “oculta”. Por la API la banda podría llegar a enterarse (la lista de ocultas la lee la app de todas las cuentas para esconderlas).</p>
+    <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgO">Guardar</button></div>`);
+  pintarCfgO();
+}
+function pintarCfgO(){ const el = $("#cfgOL"); if(!el) return;
+  el.innerHTML = [[true, "Sí, avisarle", "Ve “Banda oculta” en Mi banda"], [false, "No, ocultarla sin que se entere", "No ve ningún aviso ni la marca “oculta”"]]
+    .map(([v,t,n])=>`<button class="opt ${V.ocAv===v?"on":""}" data-act="cfgOcSel" data-v="${v?1:0}"><span>${t}<span class="note" style="display:block">${n}</span></span><span class="ck">${V.ocAv===v?"✓":""}</span></button>`).join(""); }
+const ACTS41C = {
+  hojaCfgZ: () => hojaCfgZ(false),
+  cfgFabZ: () => hojaCfgZ(true),
+  cfgAddZ: () => { leerCfgZ(); if(CFGZ.length >= 30) return toast("Hasta 30 zonas");
+    CFGZ.push({z:"", d:"", al:"", an:[], orig:""}); pintarCfgZ(); const l = document.querySelectorAll('#cfgZL [data-k="z"]'); if(l.length) l[l.length-1].focus(); },
+  cfgDelZ: t => { leerCfgZ(); CFGZ.splice(+t.dataset.i, 1); pintarCfgZ(); },
+  cfgUpZ: t => { leerCfgZ(); const i = +t.dataset.i; if(i>0){ [CFGZ[i-1], CFGZ[i]] = [CFGZ[i], CFGZ[i-1]]; pintarCfgZ(); } },
+  cfgDnZ: t => { leerCfgZ(); const i = +t.dataset.i; if(i<CFGZ.length-1){ [CFGZ[i+1], CFGZ[i]] = [CFGZ[i], CFGZ[i+1]]; pintarCfgZ(); } },
+  guardarCfgZ: t => guardarCfgZ(t),
+  hojaCfgO: () => hojaCfgO(),
+  cfgOcSel: t => { V.ocAv = t.dataset.v==="1"; pintarCfgO(); },
+  guardarCfgO: t => { const c = cfgActual(); c.ocAviso = !!V.ocAv; guardarCfg(t, c); }
+};
 const ACTS32 = {
   hojaCfgT: () => hojaCfgT(false),
   hojaCfgE: () => hojaCfgE(false),
@@ -2064,7 +2177,8 @@ const ACTS32 = {
   cfgDelE: t => { leerCfgE(); CFGE.splice(+t.dataset.i, 1); pintarCfgE(); },
   guardarCfgT: t => guardarCfgT(t),
   guardarCfgE: t => guardarCfgE(t),
-  chkReglas: t => chkReglas(t)
+  chkReglas: t => chkReglas(t),
+  ...ACTS41C
 };
 const ACTS31 = {
   irAdmin: () => { cerrarHoja(); V = {detalle:null, paso:"admin", fecha:null, local:null}; render(); scrollTo(0,0); },
@@ -2110,7 +2224,7 @@ function vZonas(){
   $("#main").innerHTML = `<h1>¿Dónde buscás?</h1>
     <p class="lead">Elegí una o varias zonas. Se aplica en toda la app y lo cambiás cuando quieras desde <b>${BUSCO && BUSCO.length>1 ? "Zonas" : "Busco en"}</b>, arriba.</p>
     <div class="sec"><h2>Busco en:</h2>
-      ${ZONAS.map(z=>`<button class="opt ${sel.includes(z)?"on":""}" data-zsel="${esc(z)}"><span>${esc(z)}${ZONA_D[z]?`<span class="note" style="display:block">${esc(ZONA_D[z])}</span>`:""}</span><span class="ck">${sel.includes(z)?"✓":""}</span></button>`).join("")}
+      ${ZONAS.map(z=>`<button class="opt ${sel.includes(z)?"on":""}" data-zsel="${esc(z)}"><span>${esc(z)}${ZONA_D[z]?`<span class="note" style="display:block">${esc(ZONA_D[z])}</span>`:""}${(ZONA_AL[z]||[]).length?`<span class="note" style="display:block">Incluye: ${esc(ZONA_AL[z].join(", "))}</span>`:""}</span><span class="ck">${sel.includes(z)?"✓":""}</span></button>`).join("")}
     </div>
     <button class="btn" style="width:100%" data-act="zTodas">${todas ? "Desmarcar todas" : "Todas"}</button>
     <button class="btn pri" style="width:100%;margin-top:10px" data-act="zListo" ${sel.length?"":"disabled"}>${sel.length ? "Buscar en " + (sel.length===1 ? sel[0] : sel.length + " zonas") : "Elegí al menos una zona"}</button>
@@ -2132,7 +2246,8 @@ const ACTS41 = {
 function irModo(m){ try{ m ? localStorage.setItem(MODO_KEY, m) : localStorage.removeItem(MODO_KEY); }catch(e){} location.reload(); }
 function leerBasico(b){
   const v = id => { const el = $(id); return el ? el.value.trim() : null; };
-  [["#bN","nombre"],["#bZ","zona"],["#bW","wa"],["#bI","ig"],["#bM","mail"]].forEach(([id,k])=>{ const x = v(id); if(x!==null) b[k] = x; });
+  [["#bN","nombre"],["#bZ","zona"],["#bW","wa"],["#bI","ig"],["#bM","mail"],["#bLoc","localidad"]].forEach(([id,k])=>{ const x = v(id); if(x!==null) b[k] = x; });
+  if(!locB(b)) b.localidad = "";
   b.ig = b.ig.replace(/^@/,"");
 }
 async function hacer(btn, fn){

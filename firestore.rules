@@ -39,6 +39,9 @@ rules_version = '2';
 // Etapa 4.1b (v0.0.15): bandas ocultas en ocultas/{id de la banda} ({por, cuando}): las crea y las borra solo un administrador
 // (también la suya); las lee cualquier cuenta ingresada y la app no muestra esas bandas (ni sus fechas) a quien no es
 // administrador. Aclaración de la lista de Equipo hasta 600 caracteres (antes 300). reglasVer pasa a 15.
+// Etapa 4.1c (v0.0.16): zonas editables con alcance (config/general.zonas: [{z, d, al, an}], hasta 30) y aviso a la banda
+// oculta (config/general.ocAviso, sí/no). La banda puede guardar su localidad (una del alcance de su zona; texto hasta 40).
+// reglasVer pasa a 16.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -64,7 +67,7 @@ service cloud.firestore {
       return exists(p) ? get(p).data.get('zonas', [get(p).data.zona]) : [];
     }
     function bandaValida(d) {
-      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada'])
+      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad'])
         && d.keys().hasAll(['nombre','generos','zona','estado','creada','actualizada'])
         && texto(d.nombre, 60) && d.nombre.size() > 0
         && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
@@ -79,6 +82,7 @@ service cloud.firestore {
         && zonasValidas(d.get('zonas', [d.zona])) && d.get('zonas', [d.zona]).hasAll([d.zona])
         && zonasValidas(d.get('equipoZonas', []))
         && texto(d.get('acepto', ''), 10) && texto(d.get('invito', ''), 40)
+        && texto(d.get('localidad', ''), 40)
         && d.actualizada == request.time;
     }
     function equipoValido(d) {
@@ -123,7 +127,7 @@ service cloud.firestore {
     }
 
     function configValida(d) {
-      return d.keys().hasOnly(['ticket','equipos','eqNota','zonas','por','cuando'])
+      return d.keys().hasOnly(['ticket','equipos','eqNota','zonas','ocAviso','por','cuando'])
         && d.keys().hasAll(['ticket','equipos','eqNota','por','cuando'])
         && d.ticket is map
         && d.ticket.keys().hasOnly(['paso','min','max','avMin','avMax'])
@@ -135,6 +139,7 @@ service cloud.firestore {
         && d.equipos is list && d.equipos.size() >= 1 && d.equipos.size() <= 20
         && texto(d.eqNota, 600)
         && (!('zonas' in d) || (d.zonas is list && d.zonas.size() >= 1 && d.zonas.size() <= 30))
+        && (!('ocAviso' in d) || d.ocAviso is bool)
         && d.por == request.auth.uid && d.cuando == request.time;
     }
     function esAdmin() {
@@ -316,7 +321,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '15';
+      allow get: if ingresado() && v == '16';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {
