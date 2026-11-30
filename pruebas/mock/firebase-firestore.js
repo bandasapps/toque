@@ -1,6 +1,7 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
-// reclamos (clave) y acepto al crear la banda. Lo demás queda abierto. Los datos se copian al llamar a set (como Firestore).
+// reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// Lo demás queda abierto. Los datos se copian al llamar a set (como Firestore).
 const load = () => JSON.parse(localStorage.getItem("__DB") || "{}");
 const store = db => localStorage.setItem("__DB", JSON.stringify(db));
 window.__WRITES = window.__WRITES || [];
@@ -25,7 +26,7 @@ export async function getDocs(qr){ const db = load(), depth = qr.path.split("/")
 const fill = (d, now) => { const r = {}; for(const k in d) r[k] = d[k]===TS ? {__ts: now} : d[k]; return r; };
 const perm = m => { const e = new Error("permission " + m); e.code = "permission-denied"; return e; };
 function check(before, after, ops){
-  const uid = window.__UID;
+  const uid = window.__UID, admin = !!before["admins/" + uid];
   for(const o of ops){ const [col, id, sub] = o.path.split("/");
     const nv = after[o.path], old = before[o.path];
     if(col==="fechas" && o.op!=="delete"){
@@ -35,9 +36,14 @@ function check(before, after, ops){
       if(nv.loc && !after["locales/" + nv.loc]) throw perm("fecha loc inexistente");
       if(old && old.org!==uid) throw perm("fecha ajena");
     }
-    if(col==="locales" && !sub && o.op!=="delete"){
+    const OC = ['oculto','ocultoPor','ocultoCuando'];
+    const cambia = old && nv ? Object.keys(Object.assign({}, old, nv)).filter(k=>JSON.stringify(old[k])!==JSON.stringify(nv[k])) : [];
+    if(col==="locales" && !sub && o.op!=="delete" && old && cambia.length && cambia.every(k=>OC.includes(k))){
+      if(!admin || typeof nv.oculto!=="boolean" || nv.ocultoPor!==uid) throw perm("ocultar local");
+    } else if(col==="locales" && !sub && o.op!=="delete"){
       const keys = ['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'];
-      if(keys.some(k=>!(k in nv)) || Object.keys(nv).some(k=>!keys.includes(k))) throw perm("local campos");
+      if(keys.some(k=>!(k in nv)) || Object.keys(nv).some(k=>!keys.includes(k) && !OC.includes(k))) throw perm("local campos");
+      if((!old && OC.some(k=>k in nv)) || cambia.some(k=>OC.includes(k))) throw perm("oculto en edicion");
       if(nv.por!==uid) throw perm("local por");
       if(!old && (nv.creador!==uid || nv.ver!=="")) throw perm("local crear");
       if(old){ if(nv.ver===old.ver) throw perm("local ver"); const v = after["locales/"+id+"/versiones/"+nv.ver]; if(!v) throw perm("local sin copia");
@@ -45,7 +51,13 @@ function check(before, after, ops){
     }
     if(col==="locales" && o.op==="delete" && !sub) throw perm("borrar local");
     if(col==="resenas" && o.op!=="delete" && id !== nv.loc + "_" + uid) throw perm("resena id");
-    const admin = !!before["admins/" + uid], rec = after["reclamos/" + id];
+    const rec = after["reclamos/" + id];
+    if(col==="resenas" && o.op==="delete" && id.split("_")[1]!==uid && !admin) throw perm("borrar resena");
+    if(col==="reportes" && o.op!=="delete"){ if(old || nv.por!==uid || nv.banda===uid || nv.res!==nv.loc + "_" + nv.banda || id!==nv.res + "_" + uid
+      || !['ofensiva','falsa','spam','datos','otro'].includes(nv.motivo) || !after["resenas/" + nv.res]) throw perm("reporte"); }
+    if(col==="reportes" && o.op==="delete" && !admin && !(old && old.por===uid)) throw perm("borrar reporte");
+    if(col==="admins" && o.op!=="delete" && (!admin || old || !before["bandas/" + id] || nv.por!==uid)) throw perm("sumar admin");
+    if(col==="admins" && o.op==="delete" && (!admin || id===uid)) throw perm("quitar admin");
     if(col==="bandas" && o.op!=="delete" && !old && !nv.acepto) throw perm("banda sin acepto");
     if((col==="pre" || col==="preClave") && o.op!=="delete" && !admin) throw perm(col + " sin admin");
     if((col==="pre" || col==="preClave") && o.op==="delete" && !admin && !(rec && !before["reclamos/" + id] && rec.uid===uid)) throw perm(col + " borrar");

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.11">
+<meta name="app-version" content="v0.0.12">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -155,6 +155,7 @@
   textarea{width:100%;background:var(--bg);border:1px solid transparent;border-radius:12px;padding:12px 14px;font:inherit;font-size:16px;outline:none;resize:vertical}textarea:focus{border-color:var(--acc)}
   .rev{padding:12px 0;border-top:1px solid var(--line);font-size:15px}.rev:first-of-type{border-top:0}
   .lk2{border:0;background:none;padding:0;font-weight:500;cursor:pointer;color:var(--ink)}
+  .racc{margin-top:6px;font-size:13px;color:var(--mut)}.racc .lk2{font-size:13px;color:var(--mut);font-weight:400;text-decoration:underline;text-underline-offset:3px}
   .rk{flex:none;width:26px;text-align:center;font-weight:600;color:var(--mut)}
   /* ===== Propuesta C: negro cálido + naranja ===== */
   :root{color-scheme:dark;--bg:#16130f;--card:#29221c;--ink:#f4ece1;--mut:#a69a8b;--line:#4a3e33;--acc:#f07a42;--accs:#33221a;--accb:#c95b22;--acct:#ff9f6e;--ok:#8fcfae;--oks:#1d2e26;--wn:#f2ac3e;--wns:#3a2c15;--no:#6d6358}
@@ -533,11 +534,14 @@ const loc = id => (S.locales||[]).find(l=>l.id===id);
 /* v0.0.10 (2.3b2): la fecha apunta al local (loc). El nombre se muestra desde el local (por si lo corrigieron). */
 const lugarN = f => { const l = f.loc && loc(f.loc); return l ? l.nombre : f.lugar; };
 const mismoNom = (a, b) => String(a||"").trim().toLowerCase() === String(b||"").trim().toLowerCase();
-const buscarLocal = (nombre, zona) => (S.locales||[]).find(x=>x.zona===zona && mismoNom(x.nombre, nombre));
+/* v0.0.12 (3.1): los locales ocultos por un administrador no salen en el ranking, al publicar ni al buscar duplicados. */
+const visibles = () => (S.locales||[]).filter(l=>!l.oculto);
+const buscarLocal = (nombre, zona) => visibles().find(x=>x.zona===zona && mismoNom(x.nombre, nombre));
 function secLugar(f){
   const l = f.loc && loc(f.loc), real = MODO==="real";
+  if(l && l.oculto && !ADMIN) return `<div class="sec"><h2>El lugar</h2><div class="kv"><span>Nombre</span><b>${esc(l.nombre)}</b></div>${filasLocal(l)}</div>`;
   if(l){ const p = prom(l);
-    return `<div class="sec"><h2>El lugar</h2><button class="kv lk" data-loc="${l.id}"><span><span class="estr">${est(p)}</span> ${l.res.length?n1(p)+" · "+l.res.length+" exp.":"sin experiencias"}</span><b style="color:var(--acc)">Ver reputación ›</b></button>${filasLocal(l)}</div>`; }
+    return `<div class="sec"><h2>El lugar</h2>${l.oculto?'<p class="note" style="margin:0 0 8px">Local oculto por la administración (solo lo ven los administradores).</p>':""}<button class="kv lk" data-loc="${l.id}"><span><span class="estr">${est(p)}</span> ${l.res.length?n1(p)+" · "+l.res.length+" exp.":"sin experiencias"}</span><b style="color:var(--acc)">Ver reputación ›</b></button>${filasLocal(l)}</div>`; }
   if(real && f.loc && LOC.est!=="error") return `<div class="sec"><h2>El lugar</h2><p class="note" style="margin:0">Buscando los datos del lugar…</p></div>`;
   if(real && f.lugarD) return `<div class="sec"><h2>El lugar</h2>${filasLocal(f.lugarD)}<p class="note" style="margin:10px 0 0">Este lugar todavía no está en Mejores locales: se suma solo cuando la banda que organiza vuelva a entrar.</p></div>`;
   return `<div class="sec"><h2>El lugar</h2><p class="note" style="margin:0">${f.lugar ? "Sin más datos del lugar." : "A definir."}</p></div>`;
@@ -570,23 +574,23 @@ function vLocal(l){
   const p = prom(l), mias = l.res.find(r=>r.b===S.me);
   const prox = S.fechas.filter(f=>f.loc===l.id && f.fecha>=hoy()).sort((a,b)=>a.fecha.localeCompare(b.fecha));
   $("#main").innerHTML = `
-    <div class="hero"><h1>${esc(l.nombre)}</h1><div class="s">${esc(l.zona)} · ${esc(LOCALES[l.tipo].split(" (")[0])}</div></div>
+    <div class="hero"><h1>${esc(l.nombre)}</h1><div class="s">${l.oculto?'<span class="sinrec" style="margin:0">oculto</span> · ':""}${esc(l.zona)} · ${esc(LOCALES[l.tipo].split(" (")[0])}</div></div>
     <div class="match"><div style="font-size:34px;font-weight:500;line-height:1">${l.res.length?n1(p):"–"}</div><div><div class="estr">${est(p)}</div><div class="note">${l.res.length} experiencia${l.res.length!==1?"s":""} de bandas</div></div></div>
     <div class="sec"><h2>El lugar</h2>${filasLocal(l)}
-      <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="editLocal">Editar datos</button>${MODO==="real"?`<button class="btn sm" data-act="histLocal">Historial de cambios</button>`:""}</div></div>
+      <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="editLocal">Editar datos</button>${MODO==="real"?`<button class="btn sm" data-act="histLocal">Historial de cambios</button>`:""}${MODO==="real"&&ADMIN?`<button class="btn sm" data-act="ocultarL" data-id="${l.id}">${l.oculto?"Volver a mostrar":"Ocultar local"}</button>`:""}</div></div>
     ${prox.length?`<p class="count" style="margin-top:18px">Próximas fechas acá</p>${prox.map(tarjetaF).join("")}`:""}
-    <div class="sec"><h2>Experiencias</h2>${l.res.slice().sort((a,b)=>b.f.localeCompare(a.f)).map(r=>`<div class="rev"><div><span class="estr">${est(r.n)}</span> <button class="lk2" data-det="${r.b}" ${r.b===S.me?"disabled":""}>${esc((band(r.b)||{nombre:MODO==="real"?"Una banda":"?"}).nombre)}${r.b===S.me?" (vos)":""}</button> <span class="note">· ${fmtF(r.f)}</span></div><div>${esc(r.txt)}</div></div>`).join("") || `<p class="note" style="margin:0">Todavía nadie contó su experiencia.</p>`}</div>`;
+    <div class="sec"><h2>Experiencias</h2>${l.res.slice().sort((a,b)=>b.f.localeCompare(a.f)).map(r=>`<div class="rev"><div><span class="estr">${est(r.n)}</span> <button class="lk2" data-det="${r.b}" ${r.b===S.me?"disabled":""}>${esc((band(r.b)||{nombre:MODO==="real"?"Una banda":"?"}).nombre)}${r.b===S.me?" (vos)":""}</button> <span class="note">· ${fmtF(r.f)}</span></div><div>${esc(r.txt)}</div>${accRev(l, r)}</div>`).join("") || `<p class="note" style="margin:0">Todavía nadie contó su experiencia.</p>`}</div>`;
   $("#actin").innerHTML = `<button class="btn ${mias?"":"pri"}" data-act="exp">${mias?"Editar mi experiencia":"★ Contar mi experiencia"}</button>`;
 }
 function vLocales(){
-  const l = S.locales.slice().sort((a,b)=>(prom(b)-prom(a)) || (b.res.length-a.res.length));
+  const l = visibles().sort((a,b)=>(prom(b)-prom(a)) || (b.res.length-a.res.length));
   return l.map((x,i)=>`<button class="item" data-loc="${x.id}"><span class="rk">${x.res.length?i+1:"–"}</span><div class="bd"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.zona)} · ${esc(LOCALES[x.tipo].split(" (")[0])}</div></div>
     <div class="pct" style="color:var(--ink)">${x.res.length?`<span class="estr">★</span> ${n1(prom(x))}<small>${x.res.length} exp.</small>`:`<small>sin exp.</small>`}</div><span class="chev">›</span></button>`).join("");
 }
 
 /* Opciones del lugar al publicar: locales de la lista (los de tu zona primero), "A definir" o uno nuevo. */
 function opcionesLoc(sel){
-  const z = me().zona, l = (S.locales||[]).slice().sort((a,b)=>((b.zona===z)-(a.zona===z)) || a.nombre.localeCompare(b.nombre, "es"));
+  const z = me().zona, l = visibles().sort((a,b)=>((b.zona===z)-(a.zona===z)) || a.nombre.localeCompare(b.nombre, "es"));
   const cargando = MODO==="real" && LOC.est!=="ok";
   return `<option value="">A definir</option>${l.map(x=>`<option value="${x.id}" ${x.id===sel?"selected":""}>${esc(x.nombre)} · ${esc(x.zona)}</option>`).join("")}`
     + (cargando ? `<option disabled>${LOC.est==="error" ? "No se pudieron traer los locales" : "Buscando locales…"}</option>` : "")
@@ -646,11 +650,12 @@ function render(){
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on", b.dataset.tab===tab));
   badgeM(); badgeF();
   if(MODO==="real" && tab==="fechas"){ cargarFechas(false); cargarOtras(false); }
-  if(MODO==="real" && (V.local || V.fecha || V.paso==="publicar" || (tab==="fechas" && segFL==="locales"))) cargarLocales(false);
+  if(MODO==="real" && (V.local || V.fecha || V.paso==="publicar" || V.paso==="admin" || (tab==="fechas" && segFL==="locales"))) cargarLocales(false);
   if(V.fecha && !S.fechas.find(f=>f.id===V.fecha)) V.fecha = null;
   if(V.detalle) return vDetalle(band(V.detalle));
-  if(V.local){ const l = loc(V.local); if(l) return vLocal(l);
+  if(V.local){ const l = loc(V.local); if(l && (!l.oculto || ADMIN)) return vLocal(l);
     if(MODO==="real" && LOC.est!=="ok"){ $("#main").innerHTML = estadoLocales(); $("#actin").innerHTML = ""; return; }
+    if(l && l.oculto) toast("Ese local está oculto");
     V.local = null; }
   if(V.fecha) return vFecha(S.fechas.find(f=>f.id===V.fecha));
   if(V.paso) return vPaso(V.paso);
@@ -701,7 +706,7 @@ function hoja(cual){
   if(cual==="cuenta"){ const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
     h = `<h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p>
     <button class="opt" data-act="invitar">Invitar bandas a TOQUE<span class="chev">›</span></button>
-    ${ADMIN ? `<button class="opt" data-act="irImportar">Importar bandas (administrador)<span class="chev">›</span></button>` : ""}
+    ${ADMIN ? `<button class="opt" data-act="irAdmin">Administración${ADM.est==="ok" && nReps() ? ` <span class="badge b-busca" style="margin-left:6px">${nReps()} reportada${nReps()!==1?"s":""}</span>` : ""}<span class="chev">›</span></button>` : ""}
     <button class="opt" data-act="privacidad">Política de privacidad<span class="chev">›</span></button>
     <button class="opt" data-act="irDemo">Probar demo<span class="chev">›</span></button>
     <button class="opt" data-act="salir">Cerrar sesión<span class="chev">›</span></button>
@@ -719,7 +724,7 @@ function vDetalle(b){
   $("#main").innerHTML = `
     <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(b.zona)}</div></div>
     ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
-      ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
+      ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="editPre" data-id="${b.id}">Editar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
     <div class="match"><div class="ring" style="--p:${r.p}"><span>${r.p}%</span></div><div style="flex:1">
       <div style="font-weight:500">${yo&&el?"🤝 Hicieron match":"Afinidad con "+esc(m.nombre)}</div>
       <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>
@@ -792,6 +797,7 @@ function vPaso(id){
   const chipsH = (list, sel, attr) => `<div class="chips">${list.map(([v,t])=>`<button class="chip ${sel.includes(v)?"on":""}" data-${attr}="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
   const o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
   if(id==="importar") return vImportar();
+  if(id==="admin") return vAdmin();
   if(V.alta) h = `<p class="paso-n">Alta de tu banda · paso ${id==="estado"?1:2} de 2</p>`
     + (S.reclamo ? `<p class="aviso">Estás reclamando <b>${esc(S.reclamo.nombre)}</b>: revisá los datos que cargamos y completalos</p>` : "");
   if(id==="estado") h += `<h1>Estado</h1><p class="lead">Cómo figura la banda ahora y en fechas futuras.</p>
@@ -961,7 +967,7 @@ async function alUsuario(u){
   cargarOtras(false);   // v0.0.7: en segundo plano, para el número de Matches
   cargarFechas(false);  // v0.0.8: en segundo plano, para el número de Fechas
   // v0.0.11: ¿es administrador? (para "Importar bandas" y el link de las bandas sin reclamar)
-  FB.F.getDoc(FB.F.doc(FB.db, "admins", u.uid)).then(x=>{ if(x.exists()){ ADMIN = true; if(V.detalle && !V.paso) render(); } }).catch(()=>{});
+  FB.F.getDoc(FB.F.doc(FB.db, "admins", u.uid)).then(x=>{ if(x.exists()){ ADMIN = true; cargarAdmin(false); if(V.detalle && !V.paso) render(); } }).catch(()=>{});
 }
 
 async function cargarBanda(u){
@@ -990,6 +996,7 @@ async function cargarBanda(u){
   S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:!!d, migrar: !!d && !Array.isArray(d.zonas),
        reclamo: rec, acepto: d ? String(d.acepto||"") : ""};
   OTRAS = {est:"", t:0}; FECH = {est:"", t:0}; LOC = {est:"", t:0}; ADMIN = false; IMP = {est:"", lista:[], filas:null, txt:""};
+  ADM = {est:"", reps:[], admins:[], t:0}; REPS.clear();
   V = {detalle:null, paso: d ? null : "estado", fecha:null, local:null, alta: !d};
   guardado = "ok";
 }
@@ -1082,6 +1089,7 @@ async function cargarOtras(forzar){
     OTRAS = {est:"ok", t:Date.now(), intErr};
   }catch(e){ console.error(e); OTRAS = {est:"error", t:0, err:errTxt(e)}; }
   if(MODO==="real" && !V.paso && (V.detalle || V.fecha || ["buscar","musicos","matches","fechas"].includes(tab))) render(); else badgeM();
+  if(V.paso==="admin"){ pintarAdmin(); if(hojaAdm.pinta) hojaAdm.pinta(); }
 }
 /* "Me interesa" en la nube: un documento por par, intereses/{de}_{para} (una banda no escribe en la de otra).
    Se marca al instante en pantalla; si la nube lo rechaza, se vuelve atrás. */
@@ -1245,7 +1253,7 @@ let LOC = {est:"", t:0}, ADMIN = false, LOCING = false;
 const CAMPOS_L = ["nombre","zona","tipo","ig","carta","comida","acceso","bano"];
 function localDe(id, d){
   return Object.assign({id, nombre: String(d.nombre||"").slice(0,80) || "Local", zona: ZONAS.includes(d.zona) ? d.zona : ZONAS[0],
-    tipo: LOCALES[d.tipo] ? d.tipo : "bar", creador: String(d.creador||""), por: String(d.por||""), ver: String(d.ver||""), res: []}, lugarDe(d));
+    tipo: LOCALES[d.tipo] ? d.tipo : "bar", creador: String(d.creador||""), por: String(d.por||""), ver: String(d.ver||""), oculto: d.oculto===true, res: []}, lugarDe(d));
 }
 const datosL = l => { const d = {}; CAMPOS_L.forEach(k=>d[k] = l[k]); return d; };
 async function cargarLocales(forzar){
@@ -1262,9 +1270,11 @@ async function cargarLocales(forzar){
       o.res.push({b:r.banda, n:entre(r.n, 1, 5), txt:String(r.txt||"").slice(0,500), f:/^\d{4}-\d{2}-\d{2}$/.test(r.f) ? r.f : hoy()}); });
     S.locales = l; ADMIN = !!(ad && ad.exists());
     LOC = {est:"ok", t:Date.now()};
+    misReportes();   // v0.0.12: para mostrar "Ya la reportaste"
   }catch(e){ console.error(e); LOC = {est:"error", t:0, err:errTxt(e)}; }
   if(MODO!=="real") return;
   if(V.paso==="publicar") refrescarSelLoc();
+  else if(V.paso==="admin"){ pintarAdmin(); if(V.local && !V.detalle) render(); }
   else if(!V.paso && !V.detalle && (V.local || V.fecha || (tab==="fechas" && segFL==="locales"))) render();
   migrarLugares();
 }
@@ -1322,7 +1332,7 @@ async function guardarLocal(t){
   if(!nom) return toast("Poné el nombre del local");
   if(carta && !urlOk(carta)) return toast("La carta tiene que ser un link que empiece con http:// o https://");
   const d = Object.assign({nombre:nom, zona:$("#eZ").value, tipo:$("#eT").value}, lugarDe({ig:$("#eI").value.trim().replace(/^@/,""), carta, comida:$("#eCo").value, acceso:$("#eA").value, bano:$("#eB").value}));
-  const igual = S.locales.find(x=>x.id!==(l&&l.id) && x.zona===d.zona && x.nombre.toLowerCase()===nom.toLowerCase());
+  const igual = visibles().find(x=>x.id!==(l&&l.id) && x.zona===d.zona && x.nombre.toLowerCase()===nom.toLowerCase());
   if(igual){ cerrarHoja(); V.local = igual.id; render(); scrollTo(0,0); return toast("Ese local ya está cargado en esa zona"); }
   if(l && CAMPOS_L.every(k=>l[k]===d[k])){ cerrarHoja(); return toast("No hubo cambios"); }
   if(MODO!=="real"){
@@ -1476,7 +1486,7 @@ async function borrarCuenta(t){
   const F = FB.F, db = FB.db, uid = u.uid, q = (c, f) => F.getDocs(F.query(F.collection(db, c), F.where(f, "==", uid)));
   try{
     const snaps = await Promise.all([q("intereses","de"), q("intereses","para"), q("postulaciones","banda"), q("postulaciones","org"),
-      q("fechas","org"), q("resenas","banda"), q("reclamos","uid")]);
+      q("fechas","org"), q("resenas","banda"), q("reclamos","uid"), q("reportes","por")]);
     const refs = new Map();
     snaps.forEach(s=>s.forEach(x=>refs.set(x.ref.path, x.ref)));
     ["equipos","aportes","bandas"].forEach(c=>{ const r = F.doc(db, c, uid); refs.set(r.path, r); });
@@ -1561,7 +1571,7 @@ function pintarPre(){
     : `<p class="count">${L.length} banda${L.length!==1?"s":""} sin reclamar</p>
       ${L.length ? `<div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="copiarTodos">Copiar todos los links</button></div>` : ""}
       ${L.map(x=>`<div class="mini"><div class="bd">${esc(x.nombre)}<div class="note">${esc(x.zona)}</div></div>
-        <button class="btn sm" data-act="linkPre" data-id="${x.id}">Copiar link</button><button class="x" data-act="borrarPre" data-id="${x.id}" title="Borrar" aria-label="Borrar">✕</button></div>`).join("")
+        <button class="btn sm" data-act="linkPre" data-id="${x.id}">Copiar link</button><button class="btn sm" data-act="editPre" data-id="${x.id}">Editar</button><button class="x" data-act="borrarPre" data-id="${x.id}" title="Borrar" aria-label="Borrar">✕</button></div>`).join("")
         || `<p class="note">Todavía no hay bandas precargadas.</p>`}`;
 }
 function pintarFilas(){
@@ -1648,6 +1658,206 @@ const ACTS24 = {
   borrarPre: t => borrarPre(t.dataset.id, t)
 };
 
+/* ================== Etapa 3.1 (v0.0.12): Administración y reportes ==================
+   Administración (Tu cuenta → Administración, solo administradores): reseñas reportadas (borrar la reseña o descartar
+   los reportes), locales ocultos (volver a mostrarlos), administradores (sumar eligiendo una banda; quitar a otros, nunca
+   a uno mismo) y acceso a Importar / editar bandas precargadas.
+   Reportes en reportes/{local}_{banda}_{quien reporta}: uno por banda y reseña; los lee y los borra la administración
+   (y quien reportó). La reseña NO queda marcada para los demás: solo quien reportó ve "Ya la reportaste".
+   Ocultar un local: campo oculto (y ocultoPor/ocultoCuando) que solo cambia un administrador; no sale en el ranking,
+   al publicar ni al buscar duplicados; las fechas que lo usan siguen mostrando sus datos (sin la reputación). */
+const MOTIVOS = {ofensiva:"Ofensiva o agresiva", falsa:"Falsa o de alguien que no tocó ahí", spam:"Publicidad o spam", datos:"Expone datos personales", otro:"Otro motivo"};
+let ADM = {est:"", reps:[], admins:[], t:0};
+const REPS = new Set();   // reseñas que reporté (modo real)
+const nReps = () => new Set(ADM.reps.map(r=>r.res)).size;
+const yaRep = rid => MODO==="real" ? REPS.has(rid) : (S.reps||[]).includes(rid);
+function accRev(l, r){
+  const rid = l.id + "_" + r.b, a = [];
+  if(r.b!==S.me) a.push(yaRep(rid) ? `<span class="note">Ya la reportaste</span>` : `<button class="lk2 mut" data-act="reportar" data-r="${rid}">Reportar</button>`);
+  if(MODO==="real" && ADMIN) a.push(`<button class="lk2 mut" data-act="borrarResA" data-r="${rid}">Borrar (administración)</button>`);
+  return a.length ? `<div class="racc">${a.join(" · ")}</div>` : "";
+}
+async function misReportes(){
+  if(MODO!=="real") return; const F = FB.F;
+  try{ const s = await F.getDocs(F.query(F.collection(FB.db, "reportes"), F.where("por", "==", S.me)));
+    REPS.clear(); s.forEach(x=>REPS.add(String(x.data().res||""))); if(V.local) render(); }
+  catch(e){ console.warn("reportes:", e && e.code); }   // reglas viejas: no se marca nada
+}
+function hojaReporte(rid){
+  V.repRid = rid;
+  abrirHoja(`<h3>Reportar esta experiencia</h3><p class="note" style="margin-top:-6px">Lo ve solo la administración, que decide si la borra. La reseña no queda marcada para las demás bandas.</p>
+    ${Object.entries(MOTIVOS).map(([k,t],i)=>`<label class="opt tipo"><span>${esc(t)}</span><input type="radio" name="rmot" value="${k}" ${i===0?"checked":""}></label>`).join("")}
+    <label class="f">Detalle (opcional)</label><textarea id="repN" rows="3" maxlength="200" placeholder="Contá en pocas palabras qué pasa"></textarea>
+    <div class="acts"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="enviarRep">Enviar reporte</button></div>`);
+}
+async function enviarReporte(t){
+  const rid = V.repRid; if(!rid || yaRep(rid)) return cerrarHoja();
+  const [lid, bid] = rid.split("_"), mot = (document.querySelector("input[name=rmot]:checked")||{}).value || "otro", nota = $("#repN").value.trim().slice(0,200);
+  const ok = "Gracias: la administración lo va a revisar";
+  if(MODO!=="real"){ (S.reps = S.reps || []).push(rid); save(); cerrarHoja(); toast(ok); return render(); }
+  t.disabled = true; t.textContent = "Enviando…";
+  const F = FB.F;
+  try{ await F.setDoc(F.doc(FB.db, "reportes", rid + "_" + S.me), {res:rid, loc:lid, banda:bid, por:S.me, motivo:mot, nota, cuando:F.serverTimestamp()}); }
+  catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Enviar reporte"; } return; }
+  REPS.add(rid); ADM.t = 0; cerrarHoja(); toast(ok); render();
+}
+/* ---------- Administración ---------- */
+async function cargarAdmin(forzar){
+  if(MODO!=="real" || !ADMIN || ADM.est==="cargando") return;
+  if(!forzar && ADM.est==="ok" && Date.now() - ADM.t < 60000) return;
+  ADM.est = "cargando"; pintarAdmin();
+  const F = FB.F, col = c => F.collection(FB.db, c);
+  try{
+    const [rs, as] = await Promise.all([F.getDocs(F.query(col("reportes"), F.limit(500))), F.getDocs(F.query(col("admins"), F.limit(100)))]);
+    const reps = []; rs.forEach(x=>{ const d = x.data(); reps.push({id:x.id, res:String(d.res||""), loc:String(d.loc||""), banda:String(d.banda||""), por:String(d.por||""),
+      motivo: MOTIVOS[d.motivo] ? d.motivo : "otro", nota:String(d.nota||"").slice(0,200), cuando: d.cuando && d.cuando.toDate ? d.cuando.toDate() : null}); });
+    reps.sort((a,b)=>(b.cuando||0) - (a.cuando||0));
+    const admins = []; as.forEach(x=>admins.push({id:x.id, nombre:String((x.data()||{}).nombre||"")}));
+    ADM = {est:"ok", reps, admins, t:Date.now()};
+  }catch(e){ console.error(e); ADM = {est:"error", reps:[], admins:[], t:0, err:errTxt(e)}; }
+  pintarAdmin();
+}
+function vAdmin(){
+  if(!ADMIN){ V.paso = null; return render(); }
+  $("#main").innerHTML = `<h1>Administración</h1><p class="lead">Solo la ven los administradores. <button class="lk2" style="color:var(--acc)" data-act="actualizarAdm">Actualizar</button></p><div id="admIn"></div>`;
+  $("#actin").innerHTML = "";
+  pintarAdmin(); cargarAdmin(false); cargarOtras(false);
+}
+function pintarAdmin(){
+  const el = $("#admIn"); if(!el) return;
+  const nom = id => id===S.me ? "vos" : ((band(id)||{}).nombre || "una banda");
+  let h = `<div class="sec"><h2>Reseñas reportadas</h2>`;
+  if(ADM.est==="error") h += `<p class="note" style="margin:0">${esc(ADM.err)}</p><button class="btn sm" style="margin-top:10px" data-act="actualizarAdm">Reintentar</button>`;
+  else if(ADM.est!=="ok") h += `<p class="note" style="margin:0">Buscando reportes…</p>`;
+  else { const g = {}; ADM.reps.forEach(r=>{ (g[r.res] = g[r.res] || []).push(r); });
+    h += Object.keys(g).map(rid=>{ const rs = g[rid], l = loc(rs[0].loc), r = l && l.res.find(x=>x.b===rs[0].banda);
+      return `<div class="rev"><div><b>${esc(l ? l.nombre : "Local que ya no está")}</b>${l && l.oculto ? ' <span class="sinrec">oculto</span>' : ""} <span class="note">· de ${esc(nom(rs[0].banda))}</span></div>
+        ${r ? `<div><span class="estr">${est(r.n)}</span> <span class="note">· ${fmtF(r.f)}</span></div><div>${r.txt ? esc(r.txt) : '<span class="note">(sin comentario)</span>'}</div>`
+            : `<div class="note">${LOC.est==="ok" ? "La reseña ya no existe (la borró su banda)." : "Buscando la reseña…"}</div>`}
+        <div class="note" style="margin-top:6px">${rs.length} reporte${rs.length!==1?"s":""}: ${rs.map(x=>esc(MOTIVOS[x.motivo] + (x.nota ? " (“" + x.nota + "”)" : "") + ", " + nom(x.por))).join(" · ")}</div>
+        <div class="acts" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap">${r ? `<button class="btn sm" data-act="borrarResA" data-r="${rid}">Borrar reseña</button>` : ""}<button class="btn sm" data-act="descartarRep" data-r="${rid}">${r ? "Descartar reportes" : "Quitar de la lista"}</button>${l ? `<button class="btn sm" data-loc="${l.id}">Ver local</button>` : ""}</div></div>`; }).join("")
+      || `<p class="note" style="margin:0">No hay reseñas reportadas.</p>`; }
+  h += `</div>`;
+  const oc = (S.locales||[]).filter(l=>l.oculto);
+  h += `<div class="sec"><h2>Locales ocultos</h2>${LOC.est!=="ok" ? `<p class="note" style="margin:0">${LOC.est==="error" ? esc(LOC.err||"No se pudieron traer los locales.") : "Buscando locales…"}</p>`
+    : oc.length ? oc.map(l=>`<div class="mini"><div class="bd">${esc(l.nombre)}<div class="note">${esc(l.zona)} · ${l.res.length} exp.</div></div><button class="btn sm" data-loc="${l.id}">Ver</button><button class="btn sm" data-act="ocultarL" data-id="${l.id}">Volver a mostrar</button></div>`).join("")
+    : `<p class="note" style="margin:0">Ninguno. Para ocultar un local, abrilo desde Mejores locales y tocá “Ocultar local”.</p>`}</div>`;
+  h += `<div class="sec"><h2>Administradores</h2>${ADM.est!=="ok" ? `<p class="note" style="margin:0">${ADM.est==="error" ? "No se pudo traer la lista." : "Buscando…"}</p>`
+    : ADM.admins.map(a=>`<div class="mini"><div class="bd">${esc(a.id===S.me ? (me().nombre || "Tu cuenta") + " (vos)" : (band(a.id)||{}).nombre || a.nombre || "Cuenta sin banda")}</div>${a.id===S.me ? "" : `<button class="x" data-act="quitarAdm" data-id="${a.id}" title="Quitar" aria-label="Quitar">✕</button>`}</div>`).join("")}
+    <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="hojaAdm">＋ Sumar administrador</button></div>
+    <p class="note" style="margin:8px 0 0">Un administrador borra reseñas, oculta locales, importa y edita bandas precargadas y suma o quita administradores. Nadie puede quitarse a sí mismo.</p></div>`;
+  h += `<div class="sec"><h2>Bandas precargadas</h2><button class="opt" data-act="irImportar" style="margin:0">Importar, editar y copiar links<span class="chev">›</span></button></div>`;
+  el.innerHTML = h;
+}
+async function reportesDe(rid){
+  const F = FB.F, s = await F.getDocs(F.query(F.collection(FB.db, "reportes"), F.where("res", "==", rid))), l = [];
+  s.forEach(x=>l.push(x.id)); return l;
+}
+async function borrarResA(t){
+  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Borrar? Tocá de nuevo"; return; }
+  const rid = t.dataset.r, [lid, bid] = rid.split("_"), F = FB.F; t.disabled = true; t.textContent = "Borrando…";
+  try{ const reps = await reportesDe(rid), bt = F.writeBatch(FB.db);
+    bt.delete(F.doc(FB.db, "resenas", rid)); reps.forEach(id=>bt.delete(F.doc(FB.db, "reportes", id)));
+    await bt.commit(); }
+  catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Borrar"; delete t.dataset.ok; } return; }
+  const l = loc(lid); if(l) l.res = l.res.filter(x=>x.b!==bid);
+  ADM.reps = ADM.reps.filter(x=>x.res!==rid); REPS.delete(rid);
+  toast("Reseña borrada"); render();
+}
+async function descartarRep(t){
+  const rid = t.dataset.r, F = FB.F; t.disabled = true;
+  try{ const reps = await reportesDe(rid), bt = F.writeBatch(FB.db); reps.forEach(id=>bt.delete(F.doc(FB.db, "reportes", id))); await bt.commit(); }
+  catch(e){ console.error(e); toast(errTxt(e)); t.disabled = false; return; }
+  ADM.reps = ADM.reps.filter(x=>x.res!==rid); toast("Reportes descartados: la reseña queda como está"); pintarAdmin();
+}
+async function ocultarL(t){
+  const l = loc(t.dataset.id); if(!l || LOCING) return;
+  const ocultar = !l.oculto;
+  if(ocultar && !t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Ocultar? Tocá de nuevo"; return; }
+  LOCING = true; t.disabled = true;
+  const F = FB.F;
+  try{ await F.updateDoc(F.doc(FB.db, "locales", l.id), {oculto: ocultar, ocultoPor: S.me, ocultoCuando: F.serverTimestamp()});
+    l.oculto = ocultar; toast(ocultar ? "Local oculto: ya no sale en el ranking ni al publicar" : "El local volvió a la lista"); render(); }
+  catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; delete t.dataset.ok; t.textContent = ocultar ? "Ocultar local" : "Volver a mostrar"; } }
+  LOCING = false;
+}
+function hojaAdm(){
+  abrirHoja(`<h3>Sumar administrador</h3><p class="note" style="margin-top:-6px">Elegí la banda: la cuenta que la administra pasa a ser administradora.</p>
+    <input type="text" id="admQ" placeholder="Buscar banda por nombre"><div id="admL" style="margin-top:8px"></div>
+    <div class="acts"><button class="btn" data-act="cerrar">Cerrar</button></div>`);
+  const pinta = () => { const el = $("#admL"); if(!el) return; const q = sinTilde(($("#admQ")||{value:""}).value), ya = new Set(ADM.admins.map(a=>a.id));
+    const l = S.bandas.filter(b=>!b.pre && b.id!==S.me && !ya.has(b.id) && (!q || sinTilde(b.nombre).includes(q))).sort((a,b)=>a.nombre.localeCompare(b.nombre, "es")).slice(0,30);
+    el.innerHTML = l.map(b=>`<div class="mini"><div class="bd">${esc(b.nombre)}<div class="note">${esc(b.zona)}</div></div><button class="btn sm" data-act="sumarAdm" data-id="${b.id}">Hacer administrador</button></div>`).join("")
+      || `<p class="note">${OTRAS.est==="ok" ? "No hay bandas que coincidan." : "Buscando bandas…"}</p>`; };
+  $("#admQ").oninput = pinta; pinta(); hojaAdm.pinta = pinta;
+}
+async function sumarAdm(t){
+  const b = band(t.dataset.id); if(!b) return;
+  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Seguro? Tocá de nuevo"; return; }
+  t.disabled = true; const F = FB.F;
+  try{ await F.setDoc(F.doc(FB.db, "admins", b.id), {nombre: String(b.nombre).slice(0,60), por: S.me, cuando: F.serverTimestamp()}); }
+  catch(e){ console.error(e); toast(errTxt(e)); t.disabled = false; return; }
+  ADM.admins.push({id:b.id, nombre:b.nombre}); cerrarHoja(); toast(b.nombre + " ya es administradora"); pintarAdmin();
+}
+async function quitarAdm(t){
+  const id = t.dataset.id; if(id===S.me) return;
+  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Quitar?"; return; }
+  t.disabled = true;
+  try{ await FB.F.deleteDoc(FB.F.doc(FB.db, "admins", id)); }
+  catch(e){ console.error(e); toast(errTxt(e)); t.disabled = false; return; }
+  ADM.admins = ADM.admins.filter(a=>a.id!==id); toast("Administrador quitado"); pintarAdmin();
+}
+/* ---------- Editar una banda precargada (pre/{id}) ---------- */
+async function hojaPre(id){
+  let b = S.bandas.find(x=>x.id===id && x.pre);
+  if(!b){ try{ const s = await FB.F.getDoc(FB.F.doc(FB.db, "pre", id)); if(!s.exists()) return toast("Esa banda ya no está (¿la reclamaron?)"); b = bandaDe(id, s.data()); b.pre = true; }
+    catch(e){ return toast(errTxt(e)); } }
+  V.editPre = id; hojaPre.links = (b.links||[]).slice();
+  abrirHoja(`<h3>Editar ${esc(b.nombre)}</h3><p class="note" style="margin-top:-6px">Banda sin reclamar. Cuando la reclame, arranca con estos datos.</p>
+    <label class="f">Nombre</label><input type="text" id="prN" maxlength="60" value="${esc(b.nombre)}">
+    <label class="f">Zona</label><select id="prZ">${ZONAS.map(z=>`<option value="${esc(z)}" ${z===b.zona?"selected":""}>${esc(z)}</option>`).join("")}</select>
+    <label class="f">Géneros</label><div class="chips">${GENEROS.map(g=>`<button class="chip ${b.generos.includes(g)?"on":""}" data-pg="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+    <div class="two"><div><label class="f">WhatsApp</label><input type="text" id="prW" inputmode="numeric" value="${esc(b.wa)}"></div><div><label class="f">Instagram</label><input type="text" id="prI" placeholder="sin @" value="${esc(b.ig)}"></div></div>
+    <label class="f">Email</label><input type="email" id="prM" value="${esc(b.mail)}">
+    <label class="f">Links de YouTube o Spotify (uno por renglón, hasta ${LINKS_MAX})</label><textarea id="prL" rows="3">${esc((b.links||[]).map(l=>l.url).join("\n"))}</textarea>
+    <div class="acts"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarPre">Guardar</button></div>`);
+}
+async function guardarPre(t){
+  const id = V.editPre; if(!id) return;
+  const nombre = $("#prN").value.replace(/\s+/g, " ").trim().slice(0,60), zona = $("#prZ").value;
+  const generos = [...document.querySelectorAll("#shin [data-pg].on")].map(x=>x.dataset.pg).slice(0,16);
+  const wa = $("#prW").value.replace(/\D/g, "").slice(0,30);
+  const ig = $("#prI").value.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "").slice(0,60);
+  const mail = $("#prM").value.trim().slice(0,120), us = $("#prL").value.split(/\s+/).filter(Boolean);
+  if(!nombre) return toast("Poné el nombre de la banda");
+  if(!generos.length) return toast("Marcá al menos un género");
+  if(!ZONAS.includes(zona)) return toast("Elegí la zona");
+  if(mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return toast("El email no es válido");
+  if(us.some(u=>!/^https?:\/\/\S+$/i.test(u) || !/youtu|spotify/i.test(u))) return toast("Los links tienen que ser de YouTube o Spotify");
+  if(us.length > LINKS_MAX) return toast("Podés cargar hasta " + LINKS_MAX + " links");
+  if(S.bandas.some(x=>x.id!==id && x.zona===zona && sinTilde(x.nombre)===sinTilde(nombre))) return toast("Ya hay una banda con ese nombre en esa zona");
+  const links = us.map(u=>{ u = u.slice(0,300); const o = (hojaPre.links||[]).find(l=>l.url===u); return {url:u, titulo: o ? String(o.titulo||"").slice(0,100) : ""}; });
+  t.disabled = true; t.textContent = "Guardando…";
+  try{ await FB.F.updateDoc(FB.F.doc(FB.db, "pre", id), {nombre, generos, zona, wa, ig, mail, links, por:S.me}); }
+  catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Guardar"; } return; }
+  const b = S.bandas.find(x=>x.id===id); if(b) Object.assign(b, {nombre, generos, zona, wa, ig, mail, links});
+  const x = IMP.lista.find(y=>y.id===id); if(x){ x.nombre = nombre; x.zona = zona; }
+  V.editPre = null; cerrarHoja(); toast("Datos de la banda guardados");
+  if(V.paso==="importar" && !V.detalle) pintarPre(); else render();
+}
+const ACTS31 = {
+  irAdmin: () => { cerrarHoja(); V = {detalle:null, paso:"admin", fecha:null, local:null}; render(); scrollTo(0,0); },
+  actualizarAdm: () => { cargarAdmin(true); cargarLocales(true); cargarOtras(true); },
+  hojaAdm: () => hojaAdm(),
+  sumarAdm: t => sumarAdm(t),
+  quitarAdm: t => quitarAdm(t),
+  borrarResA: t => borrarResA(t),
+  descartarRep: t => descartarRep(t),
+  ocultarL: t => ocultarL(t),
+  editPre: t => hojaPre(t.dataset.id),
+  guardarPre: t => guardarPre(t)
+};
+
 function irModo(m){ try{ m ? localStorage.setItem(MODO_KEY, m) : localStorage.removeItem(MODO_KEY); }catch(e){} location.reload(); }
 function leerBasico(b){
   const v = id => { const el = $(id); return el ? el.value.trim() : null; };
@@ -1720,13 +1930,14 @@ document.addEventListener("click", e=>{
   if(d.segl){ lModo=d.segl; return vLogin("email"); }
   if(!S) return;
   if(d.act && ACTS24[d.act] && MODO==="real"){ e.preventDefault(); return ACTS24[d.act](t); }
+  if(d.act && ACTS31[d.act] && MODO==="real"){ e.preventDefault(); return ACTS31[d.act](t); }
   if(d.tab){ tab=d.tab; V={detalle:null,paso:null,fecha:null}; render(); scrollTo(0,0); }
   else if(d.fecha){ V.fecha=d.fecha; render(); scrollTo(0,0); }
   else if(d.loc){ V.local=d.loc; V.detalle=null; render(); scrollTo(0,0); }
   else if(d.segfl){ segFL=d.segfl; render(); }
   else if(d.star){ expN=+d.star; document.querySelectorAll("[data-star]").forEach(x=>x.classList.toggle("on", +x.dataset.star<=expN)); }
   else if(d.segf){ segF=d.segf; render(); }
-  else if(d.fg||d.fe){ t.classList.toggle("on"); }
+  else if(d.fg||d.fe||d.pg){ t.classList.toggle("on"); }
   else if(d.sumar && MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) sumarReal(f, d.sumar); }
   else if(d.descartar){ const f=S.fechas.find(x=>x.id===V.fecha); if(!f) return; if(MODO==="real") descartarReal(f, d.descartar); else { f.post=f.post.filter(x=>x!==d.descartar); save(); toast("Postulación descartada"); render(); } }
   else if(d.sumar){ const f=S.fechas.find(x=>x.id===V.fecha); if(f.libres<1) return; f.post=f.post.filter(x=>x!==d.sumar); f.grilla.push({id:d.sumar}); f.libres--; if(!f.libres){ f.tipo="cerrada"; toast("¡Grilla completa! Ahora es Próximo toque"); } else toast("Sumada a la grilla"); save(); render(); }
@@ -1749,7 +1960,7 @@ document.addEventListener("click", e=>{
   else if(d.del){ b[d.del].splice(+d.i,1); V.lkEdit=V.shEdit=null; save(); render(); }
   else if(d.act){
     const a = d.act;
-    if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
+    if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else if(V.paso==="admin" && (V.local||V.detalle)){ V.local=null; V.detalle=null; } else if(V.paso==="importar" && !V.detalle && ADMIN) V.paso="admin"; else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
     else if(a==="postular" && MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) postular(f); }
     else if(a==="postular"){ const f=S.fechas.find(x=>x.id===V.fecha); tog(f.post,b.id); save(); toast(f.post.includes(b.id)?"Te postulaste: le avisamos a "+band(f.org).nombre:"Postulación retirada"); render(); }
     else if(a==="compartirF"){ const f=S.fechas.find(x=>x.id===V.fecha); const txt=`Próximo toque: ${f.grilla.map(nombreG).join(" + ")} · ${fdia(f.fecha)} ${f.hora} h · ${f.lugar} (${f.zona})`; try{ navigator.clipboard.writeText(txt).then(()=>toast("Texto copiado para compartir"),()=>toast(txt)); }catch(x){ toast(txt); } }
@@ -1769,6 +1980,8 @@ document.addEventListener("click", e=>{
     else if(a==="guardarLocal"){ guardarLocal(t); }
     else if(a==="histLocal"){ hojaHist(loc(V.local)); }
     else if(a==="restaurar"){ if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Restaurar? Tocá de nuevo"; return; } restaurarVer(loc(V.local), t.dataset.v, t); }
+    else if(a==="reportar"){ hojaReporte(t.dataset.r); }
+    else if(a==="enviarRep"){ enviarReporte(t); }
     else if(a==="actualizarL"){ e.preventDefault(); cargarLocales(true); render(); }
     else if(a==="pubExp"){ if(!expN) return toast("Elegí de 1 a 5 estrellas"); const l=loc(V.local); l.res=l.res.filter(r=>r.b!==S.me); l.res.push({b:S.me,n:expN,txt:$("#expT").value.trim(),f:hoy()}); save(); cerrarHoja(); toast("¡Gracias! Tu experiencia quedó publicada"); render(); }
     else if(a==="quien") hoja(MODO==="demo" ? "quien" : "cuenta");

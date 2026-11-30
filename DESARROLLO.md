@@ -14,22 +14,23 @@
 | Repo | luchorcompartidos/toque |
 | URL publicada | https://luchorcompartidos.github.io/toque/ |
 | Tipo | Web HTML (un solo `index.html`) |
-| Estado | Etapa 2 completa: ingreso real, Mi banda, Buscar, Músicos, Matches, Fechas con postulaciones y Mejores locales con datos reales en Firebase; importación de bandas por CSV con links para reclamarlas, invitaciones, Política de privacidad y Borrar mi cuenta |
-| Última versión (Release) | v0.0.11 — 2026-11-30 |
+| Estado | Etapa 2 completa (todo real en Firebase: ingreso, Mi banda, Buscar, Músicos, Matches, Fechas, Mejores locales, importación por CSV, invitaciones, privacidad). Etapa 3.1: Administración en la app y Reportar reseñas |
+| Última versión (Release) | v0.0.12 — 2026-11-30 |
 | Se conecta con | Firebase, proyecto propio `toque-e3b8d` (Authentication + Firestore en `southamerica-east1`) |
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK) |
 
 ## 2. Etapa actual
-**Etapa 2.4 — Importación, invitaciones, privacidad y limpieza (cerrada en v0.0.11; falta la prueba del usuario)** · Próxima: **Etapa 3.1**
-- Hecho: el administrador importa bandas desde un CSV (revisión fila por fila, duplicados por nombre y zona); aparecen "sin reclamar" en Buscar y cada una tiene su **link para reclamarla** (la cuenta nueva arranca con esos datos). **Invitar bandas** comparte un link general. **Política de privacidad** con casilla obligatoria al crear la banda (y **Acepto** para las que ya existían) y **Borrar mi cuenta**. Limpieza: `zonas`/`equipoZonas` ahora sí llegan a la banda en la nube (antes no se guardaban); fuera código sin uso.
-- **Para probar (usuario)**: 1) pegar el `firestore.rules` nuevo en la consola y **Publicar** (obligatorio: sin esto no se pueden crear bandas nuevas); 2) pasos 2 a 6 en `DESARROLLO-TECNICO.md` → A (2.4).
-- Pendientes de prueba de antes (pasos en `DESARROLLO-TECNICO.md` → A): v0.0.10 (local al publicar), v0.0.9 (crear `admins/{tu UID}` a mano, locales y reseñas), v0.0.8, v0.0.7, v0.0.6 y v0.0.3–v0.0.5.
+**Etapa 3.1 — Administración y reportes (cerrada en v0.0.12; falta la prueba del usuario)** · Próxima: **Etapa 3.2**
+- Hecho: Tu cuenta → **Administración** (solo administradores): reseñas reportadas (Borrar reseña / Descartar reportes), locales ocultos (Volver a mostrar), sumar y quitar administradores (nunca a uno mismo) e Importar con **Editar** bandas precargadas. En el local: **Ocultar local** y **Borrar (administración)** en cada reseña. Cualquier banda: **Reportar** una reseña ajena (motivo + detalle); la marca no la ven los demás, solo quien reportó ("Ya la reportaste").
+- **Para probar (usuario)**: 1) pegar el `firestore.rules` nuevo en la consola y **Publicar** (obligatorio; incluye las de la 2.4); 2) pasos 2 a 6 en `DESARROLLO-TECNICO.md` → A (3.1).
+- Pendientes de prueba de antes (pasos en `DESARROLLO-TECNICO.md` → A): v0.0.11 (ojo: Importar ahora está en Administración), v0.0.10, v0.0.9 (crear `admins/{tu UID}` a mano: sigue haciendo falta para el primer administrador), v0.0.8, v0.0.7, v0.0.6 y v0.0.3–v0.0.5.
 
 ## 3. Próximos pasos
-1. **Etapa 3.1** — Módulo de Administrador en la app (borrar reseñas y locales, sumar administradores, editar bandas precargadas) y moderación básica (reportar reseñas). (~15–25%)
+1. **Etapa 3.2** — Administración → **Configuraciones**: valores de tickets (paso, mínimo, tope) con mensajes de aviso y lista de Equipo configurables (hoy fijos en `TICKET` y `EQUIPOS`). (~15–20%)
 2. Después: avisos fuera de la app (push/mail requieren Cloud Functions → plan Blaze).
 
 ## 4. Decisiones tomadas (las últimas; todas en `DESARROLLO-TECNICO.md` → B)
+- 2026-11-30 v0.0.12 (3.1): completa; locales se **ocultan** (no se borran; las fechas siguen mostrando el lugar); reseñas reportadas **solo a la lista del administrador**, sin marca visible para los demás; administradores se suman eligiendo una banda y nadie se quita a sí mismo. Release Patch.
 - 2026-11-30 v0.0.11 (2.4): importa solo un administrador; importadas visibles "sin reclamar" (sin Me interesa); link personal para reclamar (solo cuenta sin banda) + link general; clave del link aparte (`preClave`, solo administradores); privacidad obligatoria al crear la banda (`acepto` = `p1`). Release Patch.
 - 2026-11-30 v0.0.10 (2.3b2): local de la lista o nuevo al publicar (si coincide nombre y zona, se usa el existente); la fecha guarda `loc` y ya no `lugarD`; las fechas viejas las pasa la app del organizador (el `lugarD` queda de respaldo; las pasadas no se pasan); el nombre del lugar se muestra desde el local. Release Patch.
 - 2026-11-30 v0.0.8 (2.3a): solo bandas se postulan; aviso al organizador dentro de la app (número en Fechas); postulaciones en documentos aparte.
@@ -43,23 +44,24 @@
 - [ ] ¿Matches también entre banda y músico suelto?
 - [ ] Fechas: ¿postulación de músicos sueltos? (hoy solo bandas). ¿Avisar a la banda que la sumaron o la descartaron? (hoy lo ve al abrir la fecha).
 - [ ] Fechas cerradas que todavía tienen postulaciones: quedan en "Se postularon" para descartarlas (no suman al número).
-- [ ] Reputación: moderación (hoy un administrador solo puede borrar reseñas o locales desde la consola). Si crecen mucho, guardar promedio y cantidad en el local en lugar de leer todas las reseñas.
-- [ ] Módulo de Administrador en la app (borrar reseñas/locales, sumar administradores); hoy solo "Restaurar" en el historial.
+- [ ] Reputación: si crecen mucho, guardar promedio y cantidad en el local en lugar de leer todas las reseñas.
+- [ ] Reportes: ¿también de bandas, fechas o datos de locales? (hoy solo reseñas). Los locales ocultos se siguen pudiendo leer por la API (la app los esconde).
 - [ ] Carta: la vista previa depende de que el sitio la permita (los PDF van por el visor de Google Docs); si no, se abre en otra pestaña.
-- [ ] Privacidad: completar `PRIV_MAIL` (mail de contacto) en `index.html`; revisar el texto con alguien que sepa de la Ley 25.326 antes de abrir al público (incluye que los datos se guardan en Brasil); falta "reportar reseñas".
-- [ ] Bandas precargadas: hoy solo se borran y se vuelven a importar; ¿editarlas desde la app? Invitación general: ¿hacer algo con `invito` (ej. sugerir Match con quien invitó)?
+- [ ] Privacidad (`PRIV_MAIL` ya completado por el usuario en la web): revisar el texto con alguien que sepa de la Ley 25.326 antes de abrir al público (incluye que los datos se guardan en Brasil).
+- [ ] Invitación general: ¿hacer algo con `invito` (ej. sugerir Match con quien invitó)?
 - [ ] Confirmar cuotas del plan Spark al crear el proyecto; avisos por ahora solo dentro de la app.
-- [ ] **Módulo de reglas configurables** (próximas entregas): valores de tickets (paso, mínimo, tope) con mensajes de aviso, y lista de Equipo configurable, desde un módulo de Administrador → Configuraciones.
+- [ ] **Módulo de reglas configurables** (Etapa 3.2): valores de tickets (paso, mínimo, tope) con mensajes de aviso, y lista de Equipo configurable, desde Administración → Configuraciones.
 - [ ] Zonas: lista fija (CABA, GBA Norte/Oeste/Sur, La Plata, Interior) o por partido/localidad.
 
 ## 6. Datos técnicos clave (resumen; detalle en `DESARROLLO-TECNICO.md` → C)
 - Archivos: `index.html` (todo: estilos, datos de ejemplo, lógica), `firestore.rules` (se pegan a mano en la consola), `marca/` (logos), `pruebas/` (Firebase simulado y script de prueba de Playwright).
-- Firebase: SDK web 11.0.2 con `import()` dinámico; `window.TOQUE_FB_BASE` cambia la URL de los módulos (pruebas). Colecciones: `bandas` (con `acepto`, `invito`), `equipos`, `aportes`, `intereses`, `fechas` (con `loc`), `postulaciones`, `locales` (+ `versiones`), `resenas`, `admins`, `pre` (precargadas), `preClave` (clave del link, solo admin), `reclamos`.
-- Carga en segundo plano: `cargarOtras` (también `pre`), `cargarFechas`, `cargarLocales` (estados `OTRAS` / `FECH` / `LOC`); `migrarLugares()` pasa las fechas viejas a locales. Etapa 2.4: bloque propio en `index.html` (`tomarInv`, `vImportar`/`IMP`, `hojaPriv`, `borrarCuenta`, acciones en `ACTS24`).
-- Cómo se prueba: Chrome headless + Playwright en el entorno de Claude con los módulos simulados de `pruebas/mock/` (copiar a `/tmp/pt/mock/`; ver `pruebas/prueba-2.4.py` y `prueba-2.3b2.py`). El ingreso real lo prueba el usuario en la URL publicada.
+- Firebase: SDK web 11.0.2 con `import()` dinámico; `window.TOQUE_FB_BASE` cambia la URL de los módulos (pruebas). Colecciones: `bandas` (con `acepto`, `invito`), `equipos`, `aportes`, `intereses`, `fechas` (con `loc`), `postulaciones`, `locales` (+ `versiones`), `resenas`, `admins` (se suman desde la app desde la v0.0.12; el primero, a mano), `pre` (precargadas), `preClave` (clave del link, solo admin), `reclamos`, `reportes` (de reseñas). Locales con `oculto`.
+- Carga en segundo plano: `cargarOtras` (también `pre`), `cargarFechas`, `cargarLocales` (estados `OTRAS` / `FECH` / `LOC`); `migrarLugares()` pasa las fechas viejas a locales. Etapa 2.4: bloque propio en `index.html` (`tomarInv`, `vImportar`/`IMP`, `hojaPriv`, `borrarCuenta`, acciones en `ACTS24`). Etapa 3.1: bloque propio (`vAdmin`/`pintarAdmin`/`ADM`, `accRev`, reportes, `ocultarL`, `hojaPre`, acciones en `ACTS31`).
+- Cómo se prueba: Chrome headless + Playwright en el entorno de Claude con los módulos simulados de `pruebas/mock/` (copiar a `/tmp/pt/mock/`; ver `pruebas/prueba-3.1.py`, `prueba-2.4.py` y `prueba-2.3b2.py`). Las reglas reales no se pueden probar en el entorno de Claude: se controlan al publicarlas y en la prueba del usuario. El ingreso real lo prueba el usuario en la URL publicada.
 - Cómo se publica: push a main → GitHub Pages (rama main, raíz). Releases según `ESTANDAR-VERSIONES.md` del repo home (`[major]` / `[minor]` / `[patch]` / `[skip release]` en el commit).
 
 ## 7. Historial (resumido; completo en `DESARROLLO-TECNICO.md` → D)
+- v0.0.12 2026-11-30 — Etapa 3.1: Administración en la app (reportadas, ocultar locales, administradores, editar precargadas) y Reportar reseñas.
 - v0.0.11 2026-11-30 — Etapa 2.4: importación CSV con links para reclamar, invitaciones, privacidad, Borrar mi cuenta y arreglo de zonas en la nube.
 - v0.0.10 2026-11-30 — Etapa 2.3b2: local de la lista al publicar, Ver reputación desde la fecha, Próximas fechas en el local y pasaje de fechas viejas a locales.
 - v0.0.9 2026-11-30 — Etapa 2.3b1: Mejores locales real, reseñas, edición con copias e historial para administradores.

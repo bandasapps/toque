@@ -45,8 +45,9 @@ with sync_playwright() as pw:
     d = dbq(p)["bandas/u1"]; check("zonas en bandas/u1", d.get("zonas")==["CABA"], d.get("zonas")); p.click("[data-act=back]"); p.wait_for_timeout(300)
     # 2) Importar (admin)
     p.click("[data-act=quien]"); p.wait_for_timeout(300)
-    t = p.inner_text("#shin"); check("cuenta: invitar/importar/privacidad/borrar", all(x in t for x in ["Invitar bandas","Importar bandas","Política de privacidad","Borrar mi cuenta"]))
-    p.click("[data-act=irImportar]"); p.wait_for_timeout(800)
+    t = p.inner_text("#shin"); check("cuenta: invitar/administración/privacidad/borrar", all(x in t for x in ["Invitar bandas","Administración","Política de privacidad","Borrar mi cuenta"]))
+    # v0.0.12: Importar quedó dentro de Administración
+    p.click("[data-act=irAdmin]"); p.wait_for_timeout(600); p.click("#admIn [data-act=irImportar]"); p.wait_for_timeout(800)
     p.fill("#csvT", CSV); p.click("[data-act=csvVer]"); p.wait_for_timeout(300)
     res = p.inner_text("#csvRes"); print("   revisión:", res.replace("\n"," | ")[:600])
     check("2 ok, 1 ya está, 1 error", "2 para importar · 1 ya están · 1 con errores" in res)
@@ -62,7 +63,7 @@ with sync_playwright() as pw:
     p.screenshot(path="/tmp/pt/24-2-importado.png", full_page=True)
     tok = db["preClave/"+nueva]["tok"]
     # 3) Buscar: sin reclamar
-    p.click("[data-act=back]"); p.wait_for_timeout(300); p.click("[data-tab=buscar]"); p.wait_for_timeout(900)
+    p.click("[data-act=back]"); p.wait_for_timeout(300); p.click("[data-act=back]"); p.wait_for_timeout(300); p.click("[data-tab=buscar]"); p.wait_for_timeout(900)
     check("Buscar muestra sin reclamar", p.inner_text("main").count("sin reclamar")==2)
     p.click(f"[data-det='{nueva}']"); p.wait_for_timeout(400)
     check("detalle: Me interesa deshabilitado", p.is_disabled("#actin button:first-child")); check("admin: copiar link", p.query_selector("[data-act=linkPre]") is not None)

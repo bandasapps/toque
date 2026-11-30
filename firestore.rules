@@ -24,6 +24,11 @@ rules_version = '2';
 // clave en preClave/{id} (solo administradores). Reclamo: en el mismo lote se crea la banda, reclamos/{id} con la clave
 // (tiene que coincidir con preClave) y se borran pre/{id} y preClave/{id}. Una cuenta puede borrar todo lo suyo
 // (también los "Me interesa" que recibió) para "Borrar mi cuenta".
+// Etapa 3.1 (v0.0.12): Administración en la app. Un administrador suma administradores (admins/{uid} de una cuenta con
+// banda) y quita a otros (nunca a sí mismo); borra cualquier reseña; oculta o vuelve a mostrar un local (campos oculto,
+// ocultoPor y ocultoCuando, que solo cambia un administrador y que las ediciones comunes no tocan); edita bandas
+// precargadas (ya se podía). Reportes de reseñas en reportes/{local}_{banda}_{quien reporta}: los crea una banda (no sobre
+// su propia reseña), los leen y los borran la administración y quien reportó. Nadie más ve que una reseña fue reportada.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -131,7 +136,7 @@ service cloud.firestore {
               'comida': d.comida, 'acceso': d.acceso, 'bano': d.bano};
     }
     function localValido(d) {
-      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
+      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando'])
         && d.keys().hasAll(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
         && texto(d.nombre, 80) && d.nombre.size() > 0
         && d.zona in ['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']
@@ -211,14 +216,22 @@ service cloud.firestore {
       allow read: if ingresado();
       allow create: if tieneBanda() && localValido(request.resource.data)
                     && request.resource.data.creador == request.auth.uid && request.resource.data.ver == ''
-                    && request.resource.data.creado == request.time;
+                    && request.resource.data.creado == request.time
+                    && !request.resource.data.keys().hasAny(['oculto','ocultoPor','ocultoCuando']);
       // Editar: la copia nueva (ver) tiene que existir al final del lote y guardar los datos de antes del cambio.
       allow update: if tieneBanda() && localValido(request.resource.data)
                     && request.resource.data.creador == resource.data.creador
                     && request.resource.data.creado == resource.data.creado
                     && request.resource.data.ver != resource.data.ver
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['oculto','ocultoPor','ocultoCuando'])
                     && getAfter(/databases/$(database)/documents/locales/$(lid)/versiones/$(request.resource.data.ver)).data.antes == datosLocal(resource.data);
-      // Borrar un local: solo desde la consola.
+      // v0.0.12: ocultar / volver a mostrar: solo un administrador y solo esos tres campos.
+      allow update: if esAdmin()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['oculto','ocultoPor','ocultoCuando'])
+                    && request.resource.data.oculto is bool
+                    && request.resource.data.ocultoPor == request.auth.uid
+                    && request.resource.data.ocultoCuando == request.time;
+      // Borrar un local: solo desde la consola (en la app se oculta).
 
       match /versiones/{vid} {
         allow read: if ingresado();
@@ -244,12 +257,39 @@ service cloud.firestore {
                   && request.resource.data.f is string && request.resource.data.f.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
                   && request.resource.data.actualizada == request.time
                   && exists(/databases/$(database)/documents/locales/$(request.resource.data.loc));
-      allow delete: if ingresado() && rid.split('_')[1] == request.auth.uid;
+      // v0.0.12: también un administrador (moderación).
+      allow delete: if (ingresado() && rid.split('_')[1] == request.auth.uid) || esAdmin();
     }
 
-    // Administradores: cada cuenta puede leer solo el suyo (para saber si muestra "Restaurar").
+    // v0.0.12 (3.1): reportes de reseñas. Uno por banda y reseña; no sobre la propia.
+    match /reportes/{rpid} {
+      allow read: if esAdmin() || (ingresado() && resource.data.por == request.auth.uid);
+      allow create: if tieneBanda()
+                  && request.resource.data.keys().hasOnly(['res','loc','banda','por','motivo','nota','cuando'])
+                  && request.resource.data.keys().hasAll(['res','loc','banda','por','motivo','nota','cuando'])
+                  && request.resource.data.por == request.auth.uid
+                  && request.resource.data.loc is string && request.resource.data.banda is string
+                  && request.resource.data.banda != request.auth.uid
+                  && request.resource.data.res == request.resource.data.loc + '_' + request.resource.data.banda
+                  && rpid == request.resource.data.res + '_' + request.auth.uid
+                  && request.resource.data.motivo in ['ofensiva','falsa','spam','datos','otro']
+                  && texto(request.resource.data.nota, 200)
+                  && request.resource.data.cuando == request.time
+                  && exists(/databases/$(database)/documents/resenas/$(request.resource.data.res));
+      allow delete: if esAdmin() || (ingresado() && resource.data.por == request.auth.uid);
+    }
+
+    // Administradores: cada cuenta lee el suyo (para saber si es administrador); un administrador lee la lista.
+    // v0.0.12: un administrador suma a otra cuenta que tenga banda y quita a otros (nunca a sí mismo, así siempre queda uno).
     match /admins/{uid} {
-      allow read: if esDueno(uid);
+      allow read: if esDueno(uid) || esAdmin();
+      allow create: if esAdmin()
+                    && request.resource.data.keys().hasOnly(['nombre','por','cuando'])
+                    && texto(request.resource.data.nombre, 60)
+                    && request.resource.data.por == request.auth.uid
+                    && request.resource.data.cuando == request.time
+                    && exists(/databases/$(database)/documents/bandas/$(uid));
+      allow delete: if esAdmin() && uid != request.auth.uid;
     }
 
     // v0.0.11 (2.4): bandas precargadas. Las lee cualquier cuenta ingresada; las escribe un administrador.
