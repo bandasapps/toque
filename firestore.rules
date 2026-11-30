@@ -7,6 +7,10 @@ rules_version = '2';
 // que toca en alguna de las zonas donde lo comparten (Firestore protege por documento, no por campo).
 // Etapa 2.2b (v0.0.7): "Me interesa" en intereses/{de}_{para}. Lo escribe y lo quita solo la banda que lo da
 // (una banda no puede escribir en el documento de otra); lo leen solo las dos bandas del par.
+// Etapa 2.3a (v0.0.8): fechas en fechas/{id}; las escribe solo la banda que organiza (org) y las lee cualquier
+// cuenta con email confirmado. Los datos del lugar van dentro de la fecha (lugarD) hasta la 2.3b (locales).
+// Postulaciones en postulaciones/{fecha}_{banda}: la crea y la retira la banda (solo si la fecha sigue abierta);
+// el organizador la lee y la borra al sumarla a la grilla o al descartarla.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -51,6 +55,32 @@ service cloud.firestore {
         && d.equipoZonas is list && d.equipoZonas.size() <= 6
         && d.actualizada == request.time;
     }
+    function fechaValida(d) {
+      return d.keys().hasOnly(['org','tipo','fecha','hora','zona','local','lugar','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada'])
+        && d.keys().hasAll(['org','tipo','fecha','hora','zona','local','lugar','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada'])
+        && d.org == request.auth.uid
+        && d.tipo in ['busca','incompleta','cerrada']
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && texto(d.hora, 10) && texto(d.lugar, 80) && texto(d.nota, 200)
+        && d.zona in ['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']
+        && d.local in ['bar','club','teatro','aire']
+        && d.menores is map && d.menores.keys().hasOnly(['t','h']) && d.menores.t in ['acomp','hasta','no','ne']
+        && d.grilla is list && d.grilla.size() >= 1 && d.grilla.size() <= 14 && d.grilla[0] == {'id': request.auth.uid}
+        && d.libres is int && d.libres >= 0 && d.libres <= 6 && ((d.libres == 0) == (d.tipo == 'cerrada'))
+        && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
+        && d.pub is int && d.pub >= 0 && d.pub <= 100000
+        && d.ticket is int && d.ticket >= 0 && d.ticket <= 90000
+        && d.arr is int && d.arr >= 0 && d.arr <= 100
+        && d.equipo is list && d.equipo.size() <= 10
+        && (!('lugarD' in d) || (d.lugarD is map && d.lugarD.keys().hasOnly(['ig','carta','comida','acceso','bano'])
+            && texto(d.lugarD.get('ig', ''), 60) && texto(d.lugarD.get('carta', ''), 300)))
+        && d.actualizada == request.time;
+    }
+    // La fecha existe, la organiza "org" (que no es quien se postula) y todavía tiene lugares libres.
+    function fechaAbierta(fid, org) {
+      let f = get(/databases/$(database)/documents/fechas/$(fid)).data;
+      return f.org == org && org != request.auth.uid && f.tipo != 'cerrada' && f.libres > 0;
+    }
     function aportesValido(d) {
       return d.keys().hasOnly(['musicos','equipoZonas','actualizada'])
         && d.musicos is list && d.musicos.size() <= 20
@@ -93,6 +123,32 @@ service cloud.firestore {
                   && exists(/databases/$(database)/documents/bandas/$(request.resource.data.para));
       // Quitarlo: solo quien lo dio (el id empieza con su uid; anda aunque ya no exista).
       allow delete: if ingresado() && iid.split('_')[0] == request.auth.uid;
+    }
+
+    match /fechas/{fid} {
+      allow read: if ingresado();
+      allow create: if ingresado() && exists(/databases/$(database)/documents/bandas/$(request.auth.uid))
+                    && fechaValida(request.resource.data) && request.resource.data.creada == request.time;
+      allow update: if ingresado() && resource.data.org == request.auth.uid
+                    && fechaValida(request.resource.data) && request.resource.data.creada == resource.data.creada;
+      allow delete: if ingresado() && resource.data.org == request.auth.uid;
+    }
+
+    match /postulaciones/{pid} {
+      allow read: if ingresado()
+                  && (resource.data.banda == request.auth.uid || resource.data.org == request.auth.uid);
+      allow create: if ingresado()
+                  && request.resource.data.keys().hasOnly(['fecha','banda','org','creado'])
+                  && request.resource.data.banda == request.auth.uid
+                  && request.resource.data.fecha is string && request.resource.data.org is string
+                  && pid == request.resource.data.fecha + '_' + request.auth.uid
+                  && request.resource.data.creado == request.time
+                  && exists(/databases/$(database)/documents/bandas/$(request.auth.uid))
+                  && fechaAbierta(request.resource.data.fecha, request.resource.data.org);
+      // Retirarla: la banda (el id termina con su uid). Sumarla o descartarla: el organizador.
+      // Borrar una que ya no existe no hace nada (así no falla el lote al quitar una fecha).
+      allow delete: if ingresado()
+                  && (pid.split('_')[1] == request.auth.uid || resource == null || resource.data.org == request.auth.uid);
     }
 
     // Todo lo demás, cerrado.

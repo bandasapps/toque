@@ -4,6 +4,6 @@ Web app para que bandas y artistas se anoten con pocos datos, publiquen fechas (
 
 Logos y marcas: carpeta `marca/` (logo completo, palabra sola e ícono "q", en SVG y PNG).
 
-**Estado:** prototipo. Ingreso con Google o email, Mi banda, Buscar, Músicos y Matches ("Me interesa") con bandas reales en Firebase (proyecto propio); el resto se puede recorrer en **Probar demo**, con datos de ejemplo que quedan en el navegador. Reglas de Firestore en `firestore.rules`. Ver `DESARROLLO.md`.
+**Estado:** prototipo. Ingreso con Google o email, Mi banda, Buscar, Músicos, Matches ("Me interesa") y Fechas con postulaciones, con bandas reales en Firebase (proyecto propio); los locales con reputación se pueden recorrer en **Probar demo**, con datos de ejemplo que quedan en el navegador. Reglas de Firestore en `firestore.rules`. Ver `DESARROLLO.md`.
 
 App: https://luchorcompartidos.github.io/toque/
