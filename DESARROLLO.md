@@ -20,6 +20,18 @@
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK) |
 
 ## 2. Etapa actual
+**Etapa 2.1 — Login y registro reales (por empezar; Release Patch → v0.0.3)**
+- Objetivo: proyecto Firebase propio, ingreso con Google y con email (con verificación del correo) y alta de la banda con los pasos de "Mi banda" (obligatorios: Estado y Lo básico). Cada banda real queda guardada en la nube.
+- Antes de empezar, el usuario crea el proyecto en la consola de Firebase (ver "Pasos en la consola" abajo) y pasa la configuración web (`firebaseConfig`, no es secreta).
+- El prototipo actual queda como **"Probar demo"**: sin login, datos de ejemplo en el navegador, nunca sube nada a la nube.
+
+**Pasos en la consola de Firebase (usuario, ~5 min)**
+1. console.firebase.google.com → Agregar proyecto → nombre `toque` (Analytics no hace falta).
+2. Configuración del proyecto → Tus apps → Web (`</>`) → registrar "TOQUE web" (sin Hosting) → copiar `firebaseConfig`.
+3. Authentication → Comenzar → Método de acceso: habilitar **Google** y **Correo electrónico/contraseña**.
+4. Authentication → Configuración → Dominios autorizados: agregar `luchorcompartidos.github.io`.
+5. Firestore Database → Crear base de datos → modo producción → ubicación `southamerica-east1` (São Paulo).
+
 **Etapa 1.0 — Prototipo navegable (cerrada en v0.0.1)**
 - Objetivo: validar la carga, la búsqueda con pre-match y las fechas publicadas antes de conectar Firebase.
 - Hecho: 5 pestañas — **Fechas** (inicio), Buscar, Matches, Músicos, Mi banda.
@@ -32,12 +44,16 @@
 - Look & feel elegido: **Propuesta C** — Figtree, logo "toque" en minúsculas, negro cálido con grano y resplandor naranja arriba, naranja quemado en botones (acento suave en filtros activos), ámbar en estrellas, texto crema, tarjetas con borde y sombra.
 
 ## 3. Próximos pasos
-1. Revisar el prototipo publicado y ajustar campos, textos y pesos del puntaje.
-2. Etapa 2: Firebase (Auth Google + email, Firestore: bandas, músicos, fechas, locales, reseñas) y reglas de seguridad (visibilidad del equipo, una reseña por banda y local).
-3. Etapa 3: avisos (match, postulación a una fecha) y moderación básica.
+1. **Etapa 2.1** — Login y registro (Google + email con verificación), alta de banda, "Probar demo" separado. (~15–25% de consumo)
+2. **Etapa 2.2** — Bandas, "Me interesa" y matches en Firestore con reglas de seguridad; equipo en documentos aparte por zona (Firestore protege por documento, no por campo). (~25–40%)
+3. **Etapa 2.3** — Fechas, postulaciones, locales y reseñas reales (una reseña por banda y local). (~20–30%)
+4. **Etapa 2.4** — Importación de bandas por planilla (CSV), link de invitación, textos de privacidad y limpieza final. (~8–15%)
+5. Después: avisos fuera de la app (push/mail requieren Cloud Functions → plan Blaze) y moderación básica.
 
 ## 4. Decisiones tomadas
-- 2026-11-30 Backend Firebase (plan gratis), como ANote — base compartida multiusuario.
+- 2026-11-30 Backend Firebase (plan gratis Spark), **proyecto propio para TOQUE** (no se reutiliza el de ANote: usuarios externos y reglas distintas).
+- 2026-11-30 Una cuenta administra una banda (el modelo queda listo para sumar integrantes después).
+- 2026-11-30 Pasaje a app real por etapas 2.1 a 2.4; la 2.1 sale como Release Patch (v0.0.3). Arranque con una zona (ej. CABA) y 15–20 bandas conocidas.
 - 2026-11-30 Ingreso con Google y con email.
 - 2026-11-30 Foco en bandas; músicos sueltos en pestaña aparte, ligada al estado "Buscando músico".
 - 2026-11-30 Primero prototipo HTML con datos de ejemplo para validar antes de construir.
@@ -53,6 +69,9 @@
 - [ ] Fechas: ¿la postulación avisa al organizador? ¿puede postularse un músico suelto?
 - [ ] Reputación: ¿solo opinan bandas que tocaron ahí? ¿moderación?
 - [ ] Carta: la vista previa depende de que el sitio la permita (los PDF van por el visor de Google Docs); si no, se abre en otra pestaña.
+- [ ] Privacidad: texto con consentimiento al registrarse, borrar cuenta, reportar reseñas; revisar Ley 25.326 (protección de datos personales) antes de abrir al público.
+- [ ] Contactos (WhatsApp, Instagram, mail) visibles solo para usuarios ingresados.
+- [ ] Confirmar cuotas del plan Spark al crear el proyecto; avisos por ahora solo dentro de la app.
 - [ ] Zonas: lista fija (CABA, GBA Norte/Oeste/Sur, La Plata, Interior) o por partido/localidad.
 
 ## 6. Datos técnicos clave
