@@ -1,13 +1,15 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
-// Lo demás queda abierto. Los datos se copian al llamar a set (como Firestore).
+// Desde v0.0.13: deleteField, campos de bandas (bandaValida), config (solo admin) y reglasVer; window.__REGLAS_VIEJAS simula
+// reglas anteriores a la v0.0.11 publicadas (rechaza reglasVer y "acepto" en bandas). Lo demás queda abierto. Los datos se copian al llamar a set (como Firestore).
 const load = () => JSON.parse(localStorage.getItem("__DB") || "{}");
 const store = db => localStorage.setItem("__DB", JSON.stringify(db));
 window.__WRITES = window.__WRITES || [];
 const TS = "__TS__";
 export function getFirestore(){ return {}; }
 export function serverTimestamp(){ return TS; }
+const DEL = "__DEL__"; export function deleteField(){ return DEL; }
 let n = 0; const auto = () => "a" + Date.now().toString(36) + (n++) + Math.floor(Math.random()*1000);
 export function collection(db, ...p){ return {type:"col", path:p.join("/")}; }
 export function doc(a, ...p){ if(a && a.type==="col"){ return {type:"doc", path:a.path + "/" + (p[0] || auto()), get id(){ return this.path.split("/").pop(); }}; }
@@ -17,14 +19,17 @@ export function query(c, ...q){ return {type:"q", path:c.path, q}; }
 const ts = v => v && v.__ts ? {toDate:()=>new Date(v.__ts), toMillis:()=>v.__ts} : v;
 const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) return ts(o); if(Array.isArray(o)) return o.map(wrap); const r = {}; for(const k in o) r[k] = wrap(o[k]); return r; };
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
-export async function getDoc(r){ const db = load(); return snap(r.path, db[r.path]); }
+export async function getDoc(r){ const db = load();
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/13")) throw perm("reglasVer");
+  return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
   for(const c of (qr.q||[])){ if(c.k==="w") l = l.filter(([k,d])=> c.op==="==" ? d[c.f]===c.v : c.op===">=" ? d[c.f]>=c.v : true);
     if(c.k==="o") l.sort((a,b)=>{ const x=a[1][c.f], y=b[1][c.f], vx = x&&x.__ts||x, vy = y&&y.__ts||y; return (vx>vy?1:vx<vy?-1:0) * (c.d==="desc"?-1:1); });
     if(c.k==="l") l = l.slice(0, c.n); }
   const docs = l.map(([k,d])=>snap(k, d)); return {docs, size:docs.length, empty:!docs.length, forEach:f=>docs.forEach(f)}; }
 const fill = (d, now) => { const r = {}; for(const k in d) r[k] = d[k]===TS ? {__ts: now} : d[k]; return r; };
-const perm = m => { const e = new Error("permission " + m); e.code = "permission-denied"; return e; };
+const sinDel = o => { for(const k in o) if(o[k]===DEL) delete o[k]; return o; };
+function perm(m){ const e = new Error("permission " + m); e.code = "permission-denied"; return e; }
 function check(before, after, ops){
   const uid = window.__UID, admin = !!before["admins/" + uid];
   for(const o of ops){ const [col, id, sub] = o.path.split("/");
@@ -59,6 +64,14 @@ function check(before, after, ops){
     if(col==="admins" && o.op!=="delete" && (!admin || old || !before["bandas/" + id] || nv.por!==uid)) throw perm("sumar admin");
     if(col==="admins" && o.op==="delete" && (!admin || id===uid)) throw perm("quitar admin");
     if(col==="bandas" && o.op!=="delete" && !old && !nv.acepto) throw perm("banda sin acepto");
+    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada'];
+      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito")));
+      if(bad.length) throw perm("banda campos " + bad.join(","));
+      if(!nv.creada) throw perm("banda sin creada"); }
+    if(col==="config" && o.op!=="delete"){ const t = nv.ticket || {};
+      if(!admin || id!=="general" || nv.por!==uid || !Number.isInteger(t.paso) || !Number.isInteger(t.min) || !Number.isInteger(t.max) || t.max<=t.min
+        || !Array.isArray(nv.equipos) || !nv.equipos.length || nv.equipos.length>20 || typeof nv.eqNota!=="string"
+        || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','por','cuando'].includes(k))) throw perm("config"); }
     if((col==="pre" || col==="preClave") && o.op!=="delete" && !admin) throw perm(col + " sin admin");
     if((col==="pre" || col==="preClave") && o.op==="delete" && !admin && !(rec && !before["reclamos/" + id] && rec.uid===uid)) throw perm(col + " borrar");
     if(col==="reclamos" && o.op!=="delete"){ const c = before["preClave/" + id];
@@ -66,7 +79,7 @@ function check(before, after, ops){
   }
 }
 function apply(ops){ const before = load(), after = JSON.parse(JSON.stringify(before)), now = Date.now();
-  for(const o of ops){ if(o.op==="set") after[o.path] = o.merge ? Object.assign({}, after[o.path]||{}, fill(o.d, now)) : fill(o.d, now);
+  for(const o of ops){ if(o.op==="set") after[o.path] = sinDel(o.merge ? Object.assign({}, after[o.path]||{}, fill(o.d, now)) : fill(o.d, now));
     else if(o.op==="update"){ if(!after[o.path]) { const e = new Error("not-found"); e.code = "not-found"; throw e; } after[o.path] = Object.assign({}, after[o.path], fill(o.d, now)); }
     else if(o.op==="delete") delete after[o.path]; }
   if(window.__FAIL) { const e = window.__FAIL; window.__FAIL = null; throw e; }

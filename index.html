@@ -258,11 +258,13 @@ const LOCALES = {bar:"Bar / pub (hasta 100)",club:"Club / sala (100–400)",teat
 const GENEROS = ["Rock","Pop","Indie","Punk","Metal","Stoner","Blues","Funk","Reggae","Ska","Cumbia","Jazz","Folk","Tango","Hip hop","Electrónica"];
 const ESTADOS = {disp:"Disponible",vac:"De vacaciones",grab:"Grabando disco",inac:"Inactiva",busca:"Buscando músico"};
 const INSTR = ["Voz","Guitarra","Bajo","Batería","Teclados","Vientos","Percusión","DJ / Máquinas"];
-/* v0.0.5: lista de Equipo (a futuro, configurable desde Administración → Configuraciones).
-   Se guarda la clave; EQ_VIEJO traduce las claves de antes (instrumentos / PA). */
-const EQUIPOS = {ampGuitarra:"Amplificador de guitarra", ampBajo:"Amplificador de bajo", bateria:"Batería: cuerpos y fierros", platillos:"Batería: soportes de platillos", monitores:"Monitores", consola:"Consola"};
+/* v0.0.5: lista de Equipo. Se guarda la clave; EQ_VIEJO traduce las claves de antes (instrumentos / PA).
+   v0.0.13 (3.2): configurable desde Administración → Configuraciones (config/general); esta es la lista de fábrica. */
+const EQUIPOS0 = {ampGuitarra:"Amplificador de guitarra", ampBajo:"Amplificador de bajo", bateria:"Batería: cuerpos y fierros", platillos:"Batería: soportes de platillos", monitores:"Monitores", consola:"Consola"};
+const EQUIPOS = Object.assign({}, EQUIPOS0);
 const EQ_VIEJO = {"Guitarra":"ampGuitarra","Bajo":"ampBajo","Batería":"bateria","PA":"consola"};
-const EQ_NOTA = "Batería: cuerpos y fierros = tambores y sus soportes (sin los soportes de platillos, que van aparte).";
+const EQ_NOTA0 = "Batería: cuerpos y fierros = tambores y sus soportes (sin los soportes de platillos, que van aparte).";
+let EQ_NOTA = EQ_NOTA0;
 const eqN = k => EQUIPOS[k] || k;
 const eqClave = k => EQUIPOS[k] ? k : (EQ_VIEJO[k] || k);
 /* Equipos viejos: traduce las claves; los que no tienen equivalente (Teclados, Vientos…) quedan como estaban, marcados "fuera de la lista". */
@@ -338,7 +340,7 @@ let tab = "buscar", segM = "bandas";
 let Q = {generos:[], zona:"", local:"", fecha:"", pubMin:"", precioMax:"", equipo:[], soloDisp:true};
 let abiertas = {basico:true};
 
-function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("on"),2200); }
+function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("on"), Math.max(2200, String(t).length*55)); }
 
 /* Estado efectivo en una fecha: las pausas programadas mandan sobre el estado manual */
 function estadoEn(b, fecha){
@@ -414,8 +416,26 @@ function pedirTitulo(b, url){
   });
 }
 /* Tickets (v0.0.4): de a $100, de $0 (Entrada libre) a $90.000.
-   A futuro, configurables desde Administración → Configuraciones. */
-const TICKET = {paso:100, min:0, max:90000};
+   v0.0.13 (3.2): paso, mínimo, tope y mensajes de aviso configurables desde Administración → Configuraciones. */
+const TICKET0 = {paso:100, min:0, max:90000, avMin:"El ticket no puede ser menor a {min}.", avMax:"El ticket no puede pasar de {max}."};
+const TICKET = Object.assign({}, TICKET0);
+/* Aviso de ticket fuera de rango ({min}, {max} y {paso} se reemplazan por los valores). Devuelve el valor ya ajustado. */
+const avisoT = (v, t) => { if(v==="" || v===null || v===undefined) return redT(v);
+  const n = +v, m = n > TICKET.max ? t.avMax : n < TICKET.min ? t.avMin : "";
+  if(m) toast(m.replace(/\{min\}/g, fmtT(TICKET.min)).replace(/\{max\}/g, fmtT(TICKET.max)).replace(/\{paso\}/g, "$" + TICKET.paso));
+  return redT(v); };
+/* Aplica config/general (null = valores de fábrica). Se llama al entrar, antes de leer bandas y fechas. */
+function aplicarConfig(c){
+  const t = c && c.ticket || {}, ok = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+  Object.assign(TICKET, TICKET0);
+  if(ok(t.paso, 1, 100000) && ok(t.min, 0, 10000000) && ok(t.max, 1, 10000000) && t.max > t.min){ TICKET.paso = t.paso; TICKET.min = t.min; TICKET.max = t.max; }
+  if(typeof t.avMin==="string" && t.avMin.trim()) TICKET.avMin = t.avMin.slice(0,140);
+  if(typeof t.avMax==="string" && t.avMax.trim()) TICKET.avMax = t.avMax.slice(0,140);
+  Object.keys(EQUIPOS).forEach(k=>delete EQUIPOS[k]);
+  const l = c && Array.isArray(c.equipos) ? c.equipos.filter(x=>x && /^[A-Za-z0-9]{1,24}$/.test(x.k) && typeof x.t==="string" && x.t.trim()) : [];
+  Object.assign(EQUIPOS, l.length ? Object.fromEntries(l.slice(0,20).map(x=>[x.k, x.t.slice(0,60)])) : EQUIPOS0);
+  EQ_NOTA = c && typeof c.eqNota==="string" ? c.eqNota.slice(0,300) : EQ_NOTA0;
+}
 const redT = n => Math.min(TICKET.max, Math.max(TICKET.min, Math.round((+n||0)/TICKET.paso)*TICKET.paso));
 const fmtT = n => +n===0 ? "Entrada libre" : "$" + (+n).toLocaleString("es-AR");
 const rangoT = s => s.pmin===s.pmax ? fmtT(s.pmin) : fmtT(s.pmin)+" a $"+(+s.pmax).toLocaleString("es-AR");
@@ -615,9 +635,9 @@ function formPublicar(){
     <label class="f">Otras bandas ya confirmadas</label><input type="text" id="nO" placeholder="Separadas por coma (opcional)">
     <div id="boxLib"><label class="f">¿Cuántas bandas faltan?</label><input type="number" id="nN" min="1" max="6" value="2"></div>
     <label class="f">Géneros que buscan</label><div class="chips">${GENEROS.map(g=>`<button class="chip ${m.generos.includes(g)?"on":""}" data-fg="${esc(g)}">${esc(g)}</button>`).join("")}</div>
-    <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="0" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000"></div></div>
+    <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000"></div></div>
     <div id="boxArr"><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70"></div>
-    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip" data-fe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${EQ_NOTA}</p>
+    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip" data-fe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
     <label class="f">Nota</label><input type="text" id="nNo" maxlength="200" placeholder="Algo más que convenga saber">
     <div class="acts" style="margin-top:24px"><button class="btn" data-act="back">Cancelar</button><button class="btn pri" data-act="publicarF">Publicar</button></div>`;
 }
@@ -698,8 +718,8 @@ function hoja(cual){
   if(cual==="genero") h = `<h3>Géneros</h3><p class="note" style="margin-top:-6px">Sin marcar, se usan los de tu banda (${esc(m.generos.join(", "))}).</p><div class="chips">${GENEROS.map(g=>`<button class="chip ${Q.generos.includes(g)?"on":""}" data-qg="${esc(g)}">${esc(g)}</button>`).join("")}</div><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`;
   if(cual==="mas") h = `<h3>Más filtros</h3>
     <label class="f">Tipo de local</label><select id="fL">${[["","Cualquiera"],...Object.entries(LOCALES)].map(([v,t])=>`<option value="${v}" ${Q.local===v?"selected":""}>${esc(t)}</option>`).join("")}</select>
-    <div class="two"><div><label class="f">Público mínimo</label><input type="number" id="fP" min="0" step="10" value="${Q.pubMin}" placeholder="100"></div><div><label class="f">Ticket hasta</label><input type="number" id="fT" min="0" max="${TICKET.max}" step="${TICKET.paso}" value="${Q.precioMax}" placeholder="Sin tope"></div></div><p class="note" style="margin:6px 0 0">Ticket de a $${TICKET.paso}; 0 = solo Entrada libre.</p>
-    <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${EQ_NOTA}</p>
+    <div class="two"><div><label class="f">Público mínimo</label><input type="number" id="fP" min="0" step="10" value="${Q.pubMin}" placeholder="100"></div><div><label class="f">Ticket hasta</label><input type="number" id="fT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" value="${Q.precioMax}" placeholder="Sin tope"></div></div><p class="note" style="margin:6px 0 0">Ticket de a $${TICKET.paso}; 0 = solo Entrada libre.</p>
+    <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fD" ${Q.soloDisp?"checked":""} style="width:20px;height:20px"> Solo bandas disponibles</label>
     <div class="acts"><button class="btn" data-act="limpiar">Limpiar</button><button class="btn pri" data-act="okMas">Aplicar</button></div>`;
   if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}<button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
@@ -778,7 +798,7 @@ const PASOS = [
 /* Ticket desde/hasta: redondea a $100, respeta el tope y mantiene "hasta" ≥ "desde". */
 function fijaT(k, v){
   const a=$("#sMin"), z=$("#sMax"); if(!a||!z) return;
-  const n = redT(v);
+  const n = avisoT(v, TICKET);
   if(k==="sMin"){ a.value=n; if(redT(z.value)<n) z.value=n; } else { z.value=n; if(redT(a.value)>n) a.value=n; }
   $("#sMinT").textContent = fmtT(redT(a.value)); $("#sMaxT").textContent = fmtT(redT(z.value));
 }
@@ -786,6 +806,7 @@ function vBanda(){
   const b = me(), ok = PASOS.filter(p=>p[2](b)).length;
   $("#main").innerHTML = `<h1>${esc(b.nombre)}</h1><p class="lead" style="margin-bottom:0">${ok===5?"Perfil completo 🤘":ok+" de 5 pasos · con todo completo aparecés mejor en las búsquedas"}</p>
     <div class="prog"><i style="width:${ok/5*100}%"></i></div>
+    ${avisoReglas()}
     ${MODO==="real" && S.acepto!==PRIV_VER ? `<div class="sec" style="margin-top:16px"><h2>Política de privacidad</h2><p class="note" style="margin:0 0 10px">Para seguir usando TOQUE, leé y aceptá la Política de privacidad: cuenta qué datos se guardan, quién los ve y cómo borrarlos.</p>
       <div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="privacidad">Leer</button><button class="btn sm pri" data-act="aceptoPriv">Acepto</button></div></div>` : ""}
     ${PASOS.map(([id,t,f,res],i)=>`<button class="item" data-paso="${id}"><span class="stepck ${f(b)?"ok":""}">${f(b)?"✓":""}</span><div class="bd"><div class="t">${t}${i<2?"":` <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span>`}</div><div class="s">${esc(res(b))}</div></div><span class="chev">›</span></button>`).join("")}
@@ -835,13 +856,13 @@ function vPaso(id){
     <div class="two"><div><label class="f">Zona</label><select id="sZ">${o(ZONAS.map(z=>[z,z]), s0.zona)}</select></div><div><label class="f">Local</label><select id="sL">${o(Object.entries(LOCALES).map(([k,t])=>[k,t.split(" (")[0]]),s0.local)}</select></div></div>
     <div class="two"><div><label class="f">Público aprox.</label><input type="number" id="sP" min="1" value="${s0.pub}" placeholder="80"></div><div><label class="f">% de la puerta</label><input type="number" id="sA" min="0" max="100" value="${s0.arr}" placeholder="70"></div></div>
     <div class="two"><div><label class="f">Ticket desde</label>${stp("sMin", redT(s0.pmin))}</div><div><label class="f">Ticket hasta</label>${stp("sMax", redT(s0.pmax))}</div></div>
-    <p class="note">De a $${TICKET.paso}, de Entrada libre ($0) a ${fmt$(TICKET.max)}.</p>
+    <p class="note">De a $${TICKET.paso}, de ${TICKET.min ? fmt$(TICKET.min) : "Entrada libre ($0)"} a ${fmt$(TICKET.max)}.</p>
     <div class="acts">${ed!=null?`<button class="btn" data-act="shCancel">Cancelar</button><button class="btn pri" data-act="shGuardar">Guardar cambios</button>`:`<button class="btn" data-act="addShow">Agregar</button>`}</div>`; }
   if(id==="equipo") h = `<h1>Equipo</h1><p class="lead">Lo ven solo las bandas que buscan en las zonas que marques y que también tocan ahí.</p>
     <div class="sec">${b.musicos.map((x,i)=>`<div class="mini"><div class="bd">${esc(eqN(x.rol))} — ${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}${EQUIPOS[x.rol]?"":`<div class="note" style="color:var(--wn)">Ya no está en la lista: quitalo y cargalo con uno de la lista.</div>`}<div class="note"><label><input type="checkbox" data-apo="${i}" ${x.ap?"checked":""}> Lo presta</label></div></div><button class="x" data-del="musicos" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
     <label class="f">Zonas donde lo llevan</label>${chipsH(ZONAS.map(z=>[z,z]), b.equipoZonas, "ez")}
     <label class="f">Agregar equipo</label><select id="eR">${o(Object.entries(EQUIPOS),"ampGuitarra")}</select>
-    <p class="note" style="margin:6px 0 0">${EQ_NOTA}</p>
+    <p class="note" style="margin:6px 0 0">${esc(EQ_NOTA)}</p>
     <div class="two"><div><label class="f">Marca / modelo</label><input type="text" id="eE"></div><div><label class="f">Potencia</label><input type="text" id="eP" placeholder="450 W"></div></div>
     <div class="acts"><button class="btn" data-act="addEq">Agregar</button></div>`;
   if(id==="musico") h = `<h1>Anotarme como músico</h1><p class="lead">Para que te encuentren las bandas que buscan.</p>
@@ -885,6 +906,11 @@ let guardado = "ok", tGuardar = 0, nSubida = 0;
 /* Campos de la banda que van al documento bandas/{uid}. El equipo va aparte (equipos/{uid}):
    Firestore protege por documento, no por campo. */
 const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr"];
+/* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
+const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada"]);
+/* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
+const REGLAS_VER = "13";
+let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
   "auth/invalid-credential":"Email o contraseña incorrectos.", "auth/wrong-password":"Email o contraseña incorrectos.",
@@ -900,9 +926,19 @@ const ERR = {
   "permission-denied":"Sin permiso para leer o guardar (revisá las reglas de Firestore).",
   "unavailable":"Sin conexión con la base de datos. Probá de nuevo."
 };
-const errTxt = e => ERR[e && e.code] || ("Algo salió mal" + (e && e.code ? " (" + e.code + ")" : "") + ". Probá de nuevo.");
+const errTxt = e => (e && e.code==="permission-denied" && REGLAS_VIEJAS ? REGLAS_TXT() : ERR[e && e.code]) || ("Algo salió mal" + (e && e.code ? " (" + e.code + ")" : "") + ". Probá de nuevo.");
 const acs = () => ({ url: location.origin + location.pathname });
 
+/* v0.0.13: las reglas publicadas en Firebase son anteriores a las que necesita esta versión. */
+const REGLAS_TXT = () => ADMIN ? "Las reglas publicadas en Firebase son de una versión anterior: pegá el firestore.rules del repo en la consola (Firestore Database → Reglas) y tocá Publicar."
+  : "Sin permiso: las reglas de la base de datos están desactualizadas. Avisale a la administración de TOQUE.";
+const avisoReglas = () => MODO==="real" && REGLAS_VIEJAS ? `<div class="sec" style="margin-top:16px;border-color:var(--wn)"><h2>Reglas de Firebase desactualizadas</h2><p class="note" style="margin:0">${esc(REGLAS_TXT())} Hasta entonces, algunas cosas no se pueden guardar.</p>${ADMIN ? `<div class="acts" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="chkReglas">Ya las publiqué: revisar</button></div>` : ""}</div>` : "";
+async function chkReglas(t){
+  t.disabled = true;
+  try{ await FB.F.getDoc(FB.F.doc(FB.db, "reglasVer", REGLAS_VER)); REGLAS_VIEJAS = false; toast("Las reglas están al día"); }
+  catch(e){ REGLAS_VIEJAS = !!(e && e.code==="permission-denied"); toast(REGLAS_VIEJAS ? "Siguen siendo las viejas: puede tardar un minuto en aplicarse. Probá de nuevo." : errTxt(e)); }
+  render();
+}
 function mostrarLogin(on){ $("#login").classList.toggle("on", on); }
 function lMsg(t, ok){ const el = $("#lErr"); if(el){ el.textContent = t || ""; el.classList.toggle("ok", !!ok); } }
 function vLogin(est, extra){
@@ -957,7 +993,7 @@ async function iniciarReal(){
 
 async function alUsuario(u){
   FB.user = u;
-  if(!u){ S = null; V = {detalle:null,paso:null,fecha:null,local:null}; cerrarHoja(); vLogin("inicio"); return; }
+  if(!u){ S = null; V = {detalle:null,paso:null,fecha:null,local:null}; cerrarHoja(); REGLAS_VIEJAS = false; CONFIG = null; aplicarConfig(null); vLogin("inicio"); return; }
   if(!u.emailVerified){ vLogin("verificar"); return; }
   vLogin("cargando", "Abriendo tu banda…");
   try{ await cargarBanda(u); }
@@ -967,13 +1003,18 @@ async function alUsuario(u){
   cargarOtras(false);   // v0.0.7: en segundo plano, para el número de Matches
   cargarFechas(false);  // v0.0.8: en segundo plano, para el número de Fechas
   // v0.0.11: ¿es administrador? (para "Importar bandas" y el link de las bandas sin reclamar)
-  FB.F.getDoc(FB.F.doc(FB.db, "admins", u.uid)).then(x=>{ if(x.exists()){ ADMIN = true; cargarAdmin(false); if(V.detalle && !V.paso) render(); } }).catch(()=>{});
+  FB.F.getDoc(FB.F.doc(FB.db, "admins", u.uid)).then(x=>{ if(x.exists()){ ADMIN = true; cargarAdmin(false); if((V.detalle && !V.paso) || REGLAS_VIEJAS) render(); } }).catch(()=>{});
 }
 
 async function cargarBanda(u){
   if(!FB.F){ FB.F = await import(FB_URL("firestore")); FB.db = FB.F.getFirestore(FB.app); }
   const F = FB.F;
-  const [sb, se] = await Promise.all([F.getDoc(F.doc(FB.db, "bandas", u.uid)), F.getDoc(F.doc(FB.db, "equipos", u.uid))]);
+  // v0.0.13 (3.2): también Configuraciones (config/general) y la versión de las reglas publicadas (reglasVer/{REGLAS_VER}:
+  // las reglas al día permiten leerlo aunque no exista; unas viejas responden "sin permiso").
+  const [sb, se, sc, sv] = await Promise.all([F.getDoc(F.doc(FB.db, "bandas", u.uid)), F.getDoc(F.doc(FB.db, "equipos", u.uid)),
+    F.getDoc(F.doc(FB.db, "config", "general")).catch(e=>({err:e})), F.getDoc(F.doc(FB.db, "reglasVer", REGLAS_VER)).catch(e=>({err:e}))]);
+  REGLAS_VIEJAS = !!(sv.err && sv.err.code==="permission-denied");
+  CONFIG = sc.err || !sc.exists() ? null : sc.data(); aplicarConfig(CONFIG);
   const d = sb.exists() ? sb.data() : null, q = se.exists() ? se.data() : {};
   const b = {id:u.uid, nombre:"", generos:[], zona:ZONAS[0], wa:"", ig:"", mail:u.email||"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[]};
   if(d) CAMPOS.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
@@ -994,7 +1035,9 @@ async function cargarBanda(u){
   }
   if(d && inv){ fijarInv(null); if(inv.t==="r") setTimeout(()=>toast("Tu cuenta ya tiene una banda: el link era para sumar una nueva"), 800); }
   S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:!!d, migrar: !!d && !Array.isArray(d.zonas),
-       reclamo: rec, acepto: d ? String(d.acepto||"") : ""};
+       reclamo: rec, acepto: d ? String(d.acepto||"") : "",
+       // v0.0.13: campos viejos que las reglas ya no aceptan (se borran al guardar) y bandas sin "creada" (se completa).
+       limpiar: d ? Object.keys(d).filter(k=>!CAMPOS_OK.includes(k)) : [], sinCreada: !!d && !d.creada};
   OTRAS = {est:"", t:0}; FECH = {est:"", t:0}; LOC = {est:"", t:0}; ADMIN = false; IMP = {est:"", lista:[], filas:null, txt:""};
   ADM = {est:"", reps:[], admins:[], t:0}; REPS.clear();
   V = {detalle:null, paso: d ? null : "estado", fecha:null, local:null, alta: !d};
@@ -1026,11 +1069,16 @@ async function subir(crear){
     // v0.0.11 (2.4): reclamo de una banda precargada, en el mismo lote (las reglas comparan la clave del link).
     if(rec){ bt.set(F.doc(FB.db, "reclamos", rec.pid), {uid, tok: rec.tok, cuando: F.serverTimestamp()});
       bt.delete(F.doc(FB.db, "pre", rec.pid)); bt.delete(F.doc(FB.db, "preClave", rec.pid)); } }
-  else bt.set(F.doc(FB.db, "bandas", uid), pub, { merge: true });
+  else { // v0.0.13: borra campos viejos que las reglas rechazan, completa "creada" si faltaba y guarda la aceptación pendiente.
+    (S.limpiar||[]).forEach(k=>{ pub[k] = F.deleteField(); });
+    if(S.sinCreada) pub.creada = F.serverTimestamp();
+    if(S.aceptar) pub.acepto = PRIV_VER;
+    bt.set(F.doc(FB.db, "bandas", uid), pub, { merge: true }); }
   bt.set(F.doc(FB.db, "equipos", uid), { musicos: b.musicos, equipoZonas: b.equipoZonas, actualizada: F.serverTimestamp() });
   bt.set(F.doc(FB.db, "aportes", uid), { musicos: ap, equipoZonas: pub.equipoZonas, actualizada: F.serverTimestamp() });
   try{ await bt.commit(); OTRAS.t = 0; if(n===nSubida){ guardado = "ok"; marcaGuardado(); }
     if(crear){ fijarInv(null); S.reclamo = null; S.acepto = PRIV_VER; }
+    else { S.limpiar = []; S.sinCreada = false; }
     return true; }
   catch(e){ console.error(e); subir.err = e; if(n===nSubida){ guardado = "error"; marcaGuardado(); } if(!rec) toast(errTxt(e)); return false; }
 }
@@ -1180,7 +1228,7 @@ async function publicarFecha(t){
   if(l){ zona = l.zona; tl = l.tipo; nom = l.nombre; }
   const f = {id:"f"+Date.now(), tipo, org:b.id, fecha:fe, hora:($("#nH").value.trim()||"21:00").slice(0,10), zona, local:tl, loc:l?l.id:"", lugar:nom, lugarD:null,
     grilla:[{id:b.id}, ...otras.map(n=>({nombre:n}))], libres: tipo==="cerrada" ? 0 : entre($("#nN").value||1, 1, 6), generos:gs,
-    pub:entre($("#nP").value, 0, 100000), ticket:redT($("#nT").value), arr: tipo==="cerrada" ? 0 : entre($("#nA").value, 0, 100),
+    pub:entre($("#nP").value, 0, 100000), ticket:avisoT($("#nT").value, TICKET), arr: tipo==="cerrada" ? 0 : entre($("#nA").value, 0, 100),
     equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe), nota:$("#nNo").value.trim().slice(0,200),
     menores:{t:$("#nMe").value, h:entre($("#nMh").value||22, 0, 23)}, post:[]};
   if(MODO==="real"){
@@ -1459,10 +1507,16 @@ function hojaPriv(){
     </div><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`);
   if(enLogin){ $("#ov").style.zIndex = 85; $("#sheet").style.zIndex = 86; }   // por encima de la pantalla de ingreso
 }
+/* v0.0.13: guarda la banda completa con la aceptación (no solo "acepto"): así también se limpian los campos viejos
+   que las reglas rechazan. Si "Lo básico" está incompleto, las reglas rechazarían la banda: primero hay que completarlo. */
 async function aceptoPriv(t){
-  const F = FB.F; t.disabled = true;
-  try{ await F.setDoc(F.doc(FB.db, "bandas", S.me), {acepto: PRIV_VER, actualizada: F.serverTimestamp()}, {merge: true}); S.acepto = PRIV_VER; toast("Gracias: quedó aceptada"); render(); }
-  catch(e){ console.error(e); toast(errTxt(e)); t.disabled = false; }
+  const b = me();
+  if(!basicoOk(b)) return toast("Antes completá Lo básico de Mi banda (nombre, géneros y al menos un contacto) y después tocá Acepto.");
+  clearTimeout(tGuardar); tGuardar = 0;
+  t.disabled = true; S.aceptar = true;
+  const ok = await subir(false); S.aceptar = false;
+  if(ok){ S.acepto = PRIV_VER; toast("Gracias: quedó aceptada"); render(); }
+  else if(document.body.contains(t)) t.disabled = false;
 }
 
 /* ---------- Borrar mi cuenta ---------- */
@@ -1719,7 +1773,7 @@ async function cargarAdmin(forzar){
 }
 function vAdmin(){
   if(!ADMIN){ V.paso = null; return render(); }
-  $("#main").innerHTML = `<h1>Administración</h1><p class="lead">Solo la ven los administradores. <button class="lk2" style="color:var(--acc)" data-act="actualizarAdm">Actualizar</button></p><div id="admIn"></div>`;
+  $("#main").innerHTML = `<h1>Administración</h1><p class="lead">Solo la ven los administradores. <button class="lk2" style="color:var(--acc)" data-act="actualizarAdm">Actualizar</button></p>${avisoReglas()}<div id="admIn"></div>`;
   $("#actin").innerHTML = "";
   pintarAdmin(); cargarAdmin(false); cargarOtras(false);
 }
@@ -1742,6 +1796,12 @@ function pintarAdmin(){
   h += `<div class="sec"><h2>Locales ocultos</h2>${LOC.est!=="ok" ? `<p class="note" style="margin:0">${LOC.est==="error" ? esc(LOC.err||"No se pudieron traer los locales.") : "Buscando locales…"}</p>`
     : oc.length ? oc.map(l=>`<div class="mini"><div class="bd">${esc(l.nombre)}<div class="note">${esc(l.zona)} · ${l.res.length} exp.</div></div><button class="btn sm" data-loc="${l.id}">Ver</button><button class="btn sm" data-act="ocultarL" data-id="${l.id}">Volver a mostrar</button></div>`).join("")
     : `<p class="note" style="margin:0">Ninguno. Para ocultar un local, abrilo desde Mejores locales y tocá “Ocultar local”.</p>`}</div>`;
+  // v0.0.13 (3.2): Configuraciones (tickets y lista de Equipo).
+  const eqs = Object.values(EQUIPOS);
+  h += `<div class="sec"><h2>Configuraciones</h2>
+    <div class="mini"><div class="bd">Tickets<div class="note">De a $${TICKET.paso} · de ${esc(fmtT(TICKET.min))} a ${esc(fmt$(TICKET.max))}</div></div><button class="btn sm" data-act="hojaCfgT">Editar</button></div>
+    <div class="mini"><div class="bd">Lista de Equipo<div class="note">${eqs.length} ítem${eqs.length!==1?"s":""}: ${esc(eqs.join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgE">Editar</button></div>
+    <p class="note" style="margin:8px 0 0">${CONFIG ? "Valen para todas las bandas: cada una los toma al entrar a la app." : "Hoy rigen los valores de fábrica. Lo que guardes vale para todas las bandas (cada una lo toma al entrar a la app)."}</p></div>`;
   h += `<div class="sec"><h2>Administradores</h2>${ADM.est!=="ok" ? `<p class="note" style="margin:0">${ADM.est==="error" ? "No se pudo traer la lista." : "Buscando…"}</p>`
     : ADM.admins.map(a=>`<div class="mini"><div class="bd">${esc(a.id===S.me ? (me().nombre || "Tu cuenta") + " (vos)" : (band(a.id)||{}).nombre || a.nombre || "Cuenta sin banda")}</div>${a.id===S.me ? "" : `<button class="x" data-act="quitarAdm" data-id="${a.id}" title="Quitar" aria-label="Quitar">✕</button>`}</div>`).join("")}
     <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="hojaAdm">＋ Sumar administrador</button></div>
@@ -1845,6 +1905,77 @@ async function guardarPre(t){
   V.editPre = null; cerrarHoja(); toast("Datos de la banda guardados");
   if(V.paso==="importar" && !V.detalle) pintarPre(); else render();
 }
+/* ---------- Etapa 3.2 (v0.0.13): Administración → Configuraciones (config/general) ----------
+   Un solo documento con todo: {ticket:{paso,min,max,avMin,avMax}, equipos:[{k,t}], eqNota, por, cuando}.
+   Se guarda entero (las reglas lo validan completo). Las claves del Equipo no cambian al renombrar: lo cargado sigue valiendo. */
+const cfgActual = () => ({ticket: {paso:TICKET.paso, min:TICKET.min, max:TICKET.max, avMin:TICKET.avMin, avMax:TICKET.avMax},
+  equipos: Object.entries(EQUIPOS).map(([k,t])=>({k, t})), eqNota: EQ_NOTA});
+function hojaCfgT(fab){
+  const t = fab ? TICKET0 : TICKET;
+  abrirHoja(`<h3>Tickets</h3><p class="note" style="margin-top:-6px">Valen para Dónde tocan, Publicar fecha y el filtro de Buscar. 0 = Entrada libre.</p>
+    <div class="two"><div><label class="f">De a ($)</label><input type="number" id="cP" min="1" step="1" value="${t.paso}"></div><div><label class="f">Mínimo ($)</label><input type="number" id="cMi" min="0" step="1" value="${t.min}"></div></div>
+    <label class="f">Tope ($)</label><input type="number" id="cMa" min="1" step="1" value="${t.max}">
+    <label class="f">Aviso si cargan menos del mínimo</label><input type="text" id="cAMi" maxlength="140" value="${esc(t.avMin)}">
+    <label class="f">Aviso si cargan más del tope</label><input type="text" id="cAMa" maxlength="140" value="${esc(t.avMax)}">
+    <p class="note" style="margin:8px 0 0">En los avisos, {min}, {max} y {paso} se reemplazan por los valores. Los tickets ya cargados no cambian; se ajustan cuando la banda los vuelve a guardar.</p>
+    <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cfgFabT">Valores de fábrica</button><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgT">Guardar</button></div>`);
+}
+let CFGE = [];
+function hojaCfgE(fab){
+  CFGE = fab ? Object.entries(EQUIPOS0).map(([k,t])=>({k, t})) : Object.entries(EQUIPOS).map(([k,t])=>({k, t}));
+  abrirHoja(`<h3>Lista de Equipo</h3><p class="note" style="margin-top:-6px">Lo que las bandas cargan en Equipo, lo que hay en el lugar de una fecha y "Necesito que aporten" en Buscar. Hasta 20.</p>
+    <div id="cfgEL"></div>
+    <div class="acts" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" data-act="cfgAddE">＋ Agregar</button></div>
+    <label class="f">Aclaración (debajo de la lista)</label><textarea id="cEN" rows="2" maxlength="300">${esc(fab ? EQ_NOTA0 : EQ_NOTA)}</textarea>
+    <p class="note" style="margin:8px 0 0">Cambiar un nombre no afecta lo cargado. Si quitás uno, las bandas que lo tenían lo ven como "Ya no está en la lista" y las fechas dejan de mostrarlo.</p>
+    <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cfgFabE">Valores de fábrica</button><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgE">Guardar</button></div>`);
+  pintarCfgE();
+}
+function leerCfgE(){ document.querySelectorAll("#cfgEL [data-ce]").forEach(el=>{ const x = CFGE[+el.dataset.ce]; if(x) x.t = el.value; }); }
+function pintarCfgE(){
+  const el = $("#cfgEL"); if(!el) return;
+  el.innerHTML = CFGE.map((x,i)=>`<div class="mini"><div class="bd"><input type="text" data-ce="${i}" maxlength="60" value="${esc(x.t)}" placeholder="Nombre del equipo"></div><button class="x" data-act="cfgDelE" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div>`).join("")
+    || `<p class="note">La lista está vacía: agregá al menos uno.</p>`;
+}
+async function guardarCfg(t, c){
+  const F = FB.F; t.disabled = true; t.textContent = "Guardando…";
+  const doc = Object.assign(c, {por: S.me, cuando: F.serverTimestamp()});
+  try{ await F.setDoc(F.doc(FB.db, "config", "general"), doc); }
+  catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Guardar"; } return; }
+  CONFIG = {ticket: c.ticket, equipos: c.equipos, eqNota: c.eqNota}; aplicarConfig(CONFIG);
+  cerrarHoja(); toast("Configuración guardada"); render();
+}
+function guardarCfgT(t){
+  const n = id => { const v = $("#"+id).value.trim(); return /^\d+$/.test(v) ? +v : NaN; };
+  const paso = n("cP"), min = n("cMi"), max = n("cMa"), avMin = $("#cAMi").value.trim().slice(0,140), avMax = $("#cAMa").value.trim().slice(0,140);
+  if(!(paso >= 1 && paso <= 100000)) return toast("\"De a\" tiene que ser un número entero entre 1 y 100.000");
+  if(!(min >= 0 && max >= 1 && max <= 10000000)) return toast("Mínimo y tope tienen que ser números enteros (tope hasta $10.000.000)");
+  if(max <= min) return toast("El tope tiene que ser mayor que el mínimo");
+  if(!avMin || !avMax) return toast("Completá los dos avisos");
+  const c = cfgActual(); c.ticket = {paso, min, max, avMin, avMax};
+  guardarCfg(t, c);
+}
+function guardarCfgE(t){
+  leerCfgE();
+  const l = CFGE.map(x=>({k:x.k, t:x.t.replace(/\s+/g, " ").trim().slice(0,60)})).filter(x=>x.t);
+  if(!l.length) return toast("La lista tiene que tener al menos un equipo");
+  if(l.length > 20) return toast("Hasta 20 equipos");
+  if(new Set(l.map(x=>sinTilde(x.t))).size !== l.length) return toast("Hay dos equipos con el mismo nombre");
+  const c = cfgActual(); c.equipos = l; c.eqNota = $("#cEN").value.replace(/\s+/g, " ").trim().slice(0,300);
+  guardarCfg(t, c);
+}
+const ACTS32 = {
+  hojaCfgT: () => hojaCfgT(false),
+  hojaCfgE: () => hojaCfgE(false),
+  cfgFabT: () => hojaCfgT(true),
+  cfgFabE: () => hojaCfgE(true),
+  cfgAddE: () => { leerCfgE(); if(CFGE.length >= 20) return toast("Hasta 20 equipos");
+    CFGE.push({k: "e" + Date.now().toString(36), t: ""}); pintarCfgE(); const l = document.querySelectorAll("#cfgEL [data-ce]"); if(l.length) l[l.length-1].focus(); },
+  cfgDelE: t => { leerCfgE(); CFGE.splice(+t.dataset.i, 1); pintarCfgE(); },
+  guardarCfgT: t => guardarCfgT(t),
+  guardarCfgE: t => guardarCfgE(t),
+  chkReglas: t => chkReglas(t)
+};
 const ACTS31 = {
   irAdmin: () => { cerrarHoja(); V = {detalle:null, paso:"admin", fecha:null, local:null}; render(); scrollTo(0,0); },
   actualizarAdm: () => { cargarAdmin(true); cargarLocales(true); cargarOtras(true); },
@@ -1931,6 +2062,7 @@ document.addEventListener("click", e=>{
   if(!S) return;
   if(d.act && ACTS24[d.act] && MODO==="real"){ e.preventDefault(); return ACTS24[d.act](t); }
   if(d.act && ACTS31[d.act] && MODO==="real"){ e.preventDefault(); return ACTS31[d.act](t); }
+  if(d.act && ACTS32[d.act] && MODO==="real"){ e.preventDefault(); return ACTS32[d.act](t); }
   if(d.tab){ tab=d.tab; V={detalle:null,paso:null,fecha:null}; render(); scrollTo(0,0); }
   else if(d.fecha){ V.fecha=d.fecha; render(); scrollTo(0,0); }
   else if(d.loc){ V.local=d.loc; V.detalle=null; render(); scrollTo(0,0); }
@@ -1989,7 +2121,7 @@ document.addEventListener("click", e=>{
     else if(a==="cerrar") cerrarHoja();
     else if(a==="okFecha"){ Q.fecha=$("#fF").value; cerrarHoja(); render(); }
     else if(a==="sinFecha"){ Q.fecha=""; cerrarHoja(); render(); }
-    else if(a==="okMas"){ Q.local=$("#fL").value; Q.pubMin=$("#fP").value; Q.precioMax=$("#fT").value===""?"":String(redT($("#fT").value)); Q.soloDisp=$("#fD").checked; cerrarHoja(); render(); }
+    else if(a==="okMas"){ Q.local=$("#fL").value; Q.pubMin=$("#fP").value; Q.precioMax=$("#fT").value===""?"":String(avisoT($("#fT").value, TICKET)); Q.soloDisp=$("#fD").checked; cerrarHoja(); render(); }
     else if(a==="limpiar"){ Q={generos:[],zona:"",local:"",fecha:"",pubMin:"",precioMax:"",equipo:[],soloDisp:true}; cerrarHoja(); render(); }
     else if(a==="reset"){ e.preventDefault(); if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Seguro? Tocá de nuevo"; setTimeout(()=>{delete t.dataset.ok; t.textContent="Restablecer";},4000); return; } S=ejemplo(); S.logged=true; save(); toast("Datos de ejemplo restablecidos"); render(); }
     else if(a==="addPausa"){ const f=$("#pD").value,h=$("#pH").value; if(!f||!h||h<f) return toast("Revisá las fechas"); b.pausas.push({desde:f,hasta:h,mot:$("#pM").value}); save(); render(); toast("Programado"); }

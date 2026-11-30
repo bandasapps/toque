@@ -29,6 +29,10 @@ rules_version = '2';
 // ocultoPor y ocultoCuando, que solo cambia un administrador y que las ediciones comunes no tocan); edita bandas
 // precargadas (ya se podía). Reportes de reseñas en reportes/{local}_{banda}_{quien reporta}: los crea una banda (no sobre
 // su propia reseña), los leen y los borran la administración y quien reportó. Nadie más ve que una reseña fue reportada.
+// Etapa 3.2 (v0.0.13): Configuraciones en config/general (tickets y lista de Equipo): la lee cualquier cuenta ingresada y la
+// escribe solo un administrador (documento entero, validado). reglasVer/{v}: la app lee reglasVer/13 al entrar; si estas
+// reglas no están publicadas, la lectura da "sin permiso" y la app avisa que hay que publicarlas (subir el número con cada
+// cambio de reglas, junto con REGLAS_VER en index.html). Bandas viejas sin "creada": al guardarlas se completa.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -109,6 +113,20 @@ service cloud.firestore {
         && d.actualizada == request.time;
     }
 
+    function configValida(d) {
+      return d.keys().hasOnly(['ticket','equipos','eqNota','por','cuando'])
+        && d.keys().hasAll(['ticket','equipos','eqNota','por','cuando'])
+        && d.ticket is map
+        && d.ticket.keys().hasOnly(['paso','min','max','avMin','avMax'])
+        && d.ticket.keys().hasAll(['paso','min','max','avMin','avMax'])
+        && d.ticket.paso is int && d.ticket.paso >= 1 && d.ticket.paso <= 100000
+        && d.ticket.min is int && d.ticket.min >= 0
+        && d.ticket.max is int && d.ticket.max > d.ticket.min && d.ticket.max <= 10000000
+        && texto(d.ticket.avMin, 140) && texto(d.ticket.avMax, 140)
+        && d.equipos is list && d.equipos.size() >= 1 && d.equipos.size() <= 20
+        && texto(d.eqNota, 300)
+        && d.por == request.auth.uid && d.cuando == request.time;
+    }
     function esAdmin() {
       return ingresado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
@@ -153,7 +171,8 @@ service cloud.firestore {
                     && request.resource.data.creada == request.time
                     && request.resource.data.get('acepto', '').size() > 0;
       allow update: if esDueno(uid) && bandaValida(request.resource.data)
-                    && request.resource.data.creada == resource.data.creada;
+                    && ((!('creada' in resource.data) && request.resource.data.creada == request.time)
+                        || ('creada' in resource.data && request.resource.data.creada == resource.data.creada));
       allow delete: if esDueno(uid);
     }
 
@@ -281,6 +300,15 @@ service cloud.firestore {
 
     // Administradores: cada cuenta lee el suyo (para saber si es administrador); un administrador lee la lista.
     // v0.0.12: un administrador suma a otra cuenta que tenga banda y quita a otros (nunca a sí mismo, así siempre queda uno).
+    match /config/{cid} {
+      allow read: if ingresado();
+      allow create, update: if cid == 'general' && esAdmin() && configValida(request.resource.data);
+    }
+    // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
+    match /reglasVer/{v} {
+      allow get: if ingresado() && v == '13';
+    }
+
     match /admins/{uid} {
       allow read: if esDueno(uid) || esAdmin();
       allow create: if esAdmin()
