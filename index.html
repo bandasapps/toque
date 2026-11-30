@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.4">
+<meta name="app-version" content="v0.0.5">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -28,6 +28,8 @@
   .av{width:38px;height:38px;border-radius:50%;background:var(--accs);color:var(--acc);border:0;font-weight:600;cursor:pointer}
   .back{border:0;background:none;font-size:16px;color:var(--mut);cursor:pointer;padding:8px 0}
   main{padding-bottom:110px}
+  /* v0.0.5: .wrap (padding:0 18px) pisaba el padding-bottom de main y lo último quedaba bajo la barra */
+  main.wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
   h1{font-size:28px;font-weight:500;line-height:1.15;margin:8px 0 4px;letter-spacing:-.01em}
   .lead{color:var(--mut);margin:0 0 18px}
   .pills{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px;scrollbar-width:none}
@@ -249,7 +251,16 @@ const LOCALES = {bar:"Bar / pub (hasta 100)",club:"Club / sala (100–400)",teat
 const GENEROS = ["Rock","Pop","Indie","Punk","Metal","Stoner","Blues","Funk","Reggae","Ska","Cumbia","Jazz","Folk","Tango","Hip hop","Electrónica"];
 const ESTADOS = {disp:"Disponible",vac:"De vacaciones",grab:"Grabando disco",inac:"Inactiva",busca:"Buscando músico"};
 const INSTR = ["Voz","Guitarra","Bajo","Batería","Teclados","Vientos","Percusión","DJ / Máquinas"];
-const EQUIPOS = {"Batería":"🥁 Batería","Bajo":"🎸 Amp. de bajo","Guitarra":"🎸 Amp. de guitarra","Teclados":"🎹 Teclado","PA":"🔊 PA / sonido"};
+/* v0.0.5: lista de Equipo (a futuro, configurable desde Administración → Configuraciones).
+   Se guarda la clave; EQ_VIEJO traduce las claves de antes (instrumentos / PA). */
+const EQUIPOS = {ampGuitarra:"Amplificador de guitarra", ampBajo:"Amplificador de bajo", bateria:"Batería: cuerpos y fierros", platillos:"Batería: soportes de platillos", monitores:"Monitores", consola:"Consola"};
+const EQ_VIEJO = {"Guitarra":"ampGuitarra","Bajo":"ampBajo","Batería":"bateria","PA":"consola"};
+const EQ_NOTA = "Batería: cuerpos y fierros = tambores y sus soportes (sin los soportes de platillos, que van aparte).";
+const eqN = k => EQUIPOS[k] || k;
+const eqClave = k => EQUIPOS[k] ? k : (EQ_VIEJO[k] || k);
+/* Equipos viejos: traduce las claves; los que no tienen equivalente (Teclados, Vientos…) quedan como estaban, marcados "fuera de la lista". */
+const normEquipo = b => { b.musicos = (Array.isArray(b.musicos)?b.musicos:[]).map(x=>Object.assign({}, x, {rol: eqClave(x.rol)})); };
+const normEqFecha = f => { f.equipo = [...new Set((f.equipo||[]).map(eqClave).filter(k=>EQUIPOS[k]))]; };
 const KEY = "toque_proto_v1";
 const hoy = () => new Date().toISOString().slice(0,10);
 const addD = n => { const d=new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
@@ -261,37 +272,37 @@ function ejemplo(){
     bandas:[
       B("b1","Los Faroles",["Rock","Blues"],"CABA",{wa:"5491100000001",ig:"losfaroles",links:["youtube","spotify"],
         shows:[{zona:"CABA",local:"bar",pub:80,pmin:3000,pmax:5000,arr:70},{zona:"CABA",local:"club",pub:180,pmin:5000,pmax:8000,arr:60}],
-        musicos:[{rol:"Batería",eq:"Pearl Export 5 cuerpos",pot:"",ap:true},{rol:"Bajo",eq:"Ampeg BA-210",pot:"450 W",ap:true},{rol:"Guitarra",eq:"Fender Hot Rod Deluxe",pot:"40 W",ap:false}],
+        musicos:[{rol:"bateria",eq:"Pearl Export 5 cuerpos",pot:"",ap:true},{rol:"platillos",eq:"3 soportes Pearl",pot:"",ap:true},{rol:"ampBajo",eq:"Ampeg BA-210",pot:"450 W",ap:true},{rol:"ampGuitarra",eq:"Fender Hot Rod Deluxe",pot:"40 W",ap:false}],
         equipoZonas:["CABA"],likes:["b2","b4"]}),
       B("b2","Marea Baja",["Indie","Rock","Pop"],"CABA",{ig:"mareabajaok",wa:"5491100000002",links:["spotify","youtube","youtube"],
         shows:[{zona:"CABA",local:"club",pub:250,pmin:6000,pmax:9000,arr:65},{zona:"GBA Norte",local:"bar",pub:70,pmin:4000,pmax:6000,arr:70}],
-        musicos:[{rol:"Teclados",eq:"Nord Electro 6",pot:"",ap:true},{rol:"PA",eq:"2 cajas QSC K12.2",pot:"2000 W",ap:true}],
+        musicos:[{rol:"monitores",eq:"2 QSC K10.2",pot:"2000 W",ap:true},{rol:"consola",eq:"Behringer XR18",pot:"",ap:true}],
         equipoZonas:["CABA","GBA Norte"],likes:["b1"]}),
       B("b3","Cardo Negro",["Metal","Stoner"],"GBA Oeste",{ig:"cardonegro.band",links:["youtube"],
         shows:[{zona:"GBA Oeste",local:"bar",pub:120,pmin:4000,pmax:6000,arr:75},{zona:"CABA",local:"club",pub:200,pmin:6000,pmax:9000,arr:60}],
-        musicos:[{rol:"Guitarra",eq:"Marshall JCM800 + caja 4x12",pot:"100 W",ap:true},{rol:"Bajo",eq:"Orange Terror Bass",pot:"500 W",ap:false}],
+        musicos:[{rol:"ampGuitarra",eq:"Marshall JCM800 + caja 4x12",pot:"100 W",ap:true},{rol:"ampBajo",eq:"Orange Terror Bass",pot:"500 W",ap:false}],
         equipoZonas:["GBA Oeste"],estado:"grab",pausas:[{desde:addD(-10),hasta:addD(20),mot:"grab"}]}),
       B("b4","La Sudestada Funk",["Funk","Jazz","Pop"],"CABA",{wa:"5491100000004",ig:"sudestadafunk",links:["spotify"],
         shows:[{zona:"CABA",local:"bar",pub:90,pmin:4000,pmax:7000,arr:70},{zona:"La Plata",local:"club",pub:150,pmin:5000,pmax:7000,arr:65}],
-        musicos:[{rol:"Batería",eq:"Gretsch Catalina Jazz",pot:"",ap:true},{rol:"Vientos",eq:"Micrófonos propios",pot:"",ap:false}],
+        musicos:[{rol:"bateria",eq:"Gretsch Catalina Jazz",pot:"",ap:true},{rol:"platillos",eq:"2 soportes Gibraltar",pot:"",ap:false}],
         equipoZonas:["CABA","La Plata"],estado:"busca",buscaInstr:"Bajo",likes:["b1"]}),
       B("b5","Mala Junta",["Punk","Ska"],"GBA Sur",{ig:"malajunta.punk",links:["youtube","youtube"],
         shows:[{zona:"GBA Sur",local:"bar",pub:100,pmin:2500,pmax:4000,arr:80},{zona:"CABA",local:"bar",pub:60,pmin:3000,pmax:4500,arr:75}],
-        musicos:[{rol:"Batería",eq:"Mapex Tornado",pot:"",ap:true}],equipoZonas:["GBA Sur"]}),
+        musicos:[{rol:"bateria",eq:"Mapex Tornado",pot:"",ap:true},{rol:"platillos",eq:"3 soportes Mapex",pot:"",ap:true}],equipoZonas:["GBA Sur"]}),
       B("b6","Niebla del Delta",["Folk","Indie"],"GBA Norte",{mail:"niebladelta@ejemplo.com",links:["spotify","youtube"],
         shows:[{zona:"GBA Norte",local:"club",pub:150,pmin:5000,pmax:7000,arr:60},{zona:"CABA",local:"teatro",pub:450,pmin:9000,pmax:14000,arr:55}],
-        musicos:[{rol:"PA",eq:"Behringer X32 + 4 monitores",pot:"",ap:true}],equipoZonas:["GBA Norte","CABA"],
+        musicos:[{rol:"consola",eq:"Behringer X32",pot:"",ap:true},{rol:"monitores",eq:"4 Mackie Thump",pot:"",ap:true}],equipoZonas:["GBA Norte","CABA"],
         pausas:[{desde:addD(5),hasta:addD(25),mot:"vac"}],likes:["b2"]}),
       B("b7","Cumbia Sideral",["Cumbia","Reggae"],"La Plata",{wa:"5492210000007",ig:"cumbiasideral",links:["youtube"],
         shows:[{zona:"La Plata",local:"aire",pub:600,pmin:4000,pmax:6000,arr:60},{zona:"La Plata",local:"club",pub:300,pmin:5000,pmax:7000,arr:65}],
-        musicos:[{rol:"Percusión",eq:"Congas LP + timbales",pot:"",ap:true}],equipoZonas:["La Plata"]}),
+        musicos:[{rol:"monitores",eq:"2 Behringer B212",pot:"",ap:true}],equipoZonas:["La Plata"]}),
       B("b8","Hollín",["Rock","Stoner","Blues"],"CABA",{ig:"hollin.rock",links:["spotify","youtube"],
         shows:[{zona:"CABA",local:"bar",pub:70,pmin:3000,pmax:5000,arr:70}],
-        musicos:[{rol:"Bajo",eq:"Fender Rumble 500",pot:"500 W",ap:true},{rol:"Guitarra",eq:"Vox AC30",pot:"30 W",ap:true}],
+        musicos:[{rol:"ampBajo",eq:"Fender Rumble 500",pot:"500 W",ap:true},{rol:"ampGuitarra",eq:"Vox AC30",pot:"30 W",ap:true}],
         equipoZonas:["CABA"],estado:"inac"}),
       B("b9","Trueno Azul",["Rock","Pop"],"Interior",{ig:"truenoazul",links:["youtube"],
         shows:[{zona:"Interior",local:"club",pub:200,pmin:4000,pmax:6000,arr:65},{zona:"CABA",local:"bar",pub:60,pmin:3500,pmax:5000,arr:70}],
-        musicos:[{rol:"Batería",eq:"Tama Imperialstar",pot:"",ap:true}],equipoZonas:["Interior"],estado:"busca",buscaInstr:"Voz",likes:["b1"]})
+        musicos:[{rol:"bateria",eq:"Tama Imperialstar",pot:"",ap:true}],equipoZonas:["Interior"],estado:"busca",buscaInstr:"Voz",likes:["b1"]})
     ],
     musicos:[
       {id:"m1",nombre:"Vale R.",instr:"Bajo",generos:["Funk","Jazz","Pop"],zona:"CABA",contacto:"ig: valebajo",eq:"Markbass CMD 121P (500 W)"},
@@ -356,7 +367,7 @@ function puntuar(b){
   // Equipo pedido
   if(Q.equipo.length){ max += 10; const vis = equipoVisible(b, zona);
     const tiene = Q.equipo.filter(e=>b.musicos.some(x=>x.ap && x.rol===e));
-    if(vis && tiene.length===Q.equipo.length){ pts += 10; why.push(["v","aporta "+tiene.map(e=>EQUIPOS[e].slice(3)).join(", ")]); }
+    if(vis && tiene.length===Q.equipo.length){ pts += 10; why.push(["v","aporta "+tiene.map(e=>eqN(e)).join(", ")]); }
     else why.push(["no","no aporta ese equipo acá"]); }
   return {p: Math.round(pts/max*100), why, zona};
 }
@@ -411,11 +422,11 @@ let segF = "todas";
 function fechasEjemplo(){
   const F = (id,tipo,org,dd,hora,zona,local,lugar,grilla,libres,generos,o) => Object.assign({id,tipo,org,fecha:addD(dd),hora,zona,local,lugar,grilla,libres,generos,pub:0,ticket:0,arr:0,equipo:[],nota:"",post:[]},o);
   return [
-    F("f1","busca","b2",9,"21:00","CABA","bar","Bar La Rueda Loca",[{id:"b2"}],2,["Rock","Indie","Blues"],{pub:90,ticket:5000,arr:70,equipo:["PA","Batería"],nota:"Queremos armar una noche de 3 bandas. Hay batería y sonido; traer amplis."}),
-    F("f2","incompleta","b6",16,"20:30","GBA Norte","club","Club Los Aromos",[{id:"b6"},{nombre:"Las Pardas"}],1,["Folk","Indie","Pop"],{pub:180,ticket:7000,arr:60,equipo:["PA"],nota:"Fecha confirmada. Falta una banda que abra.",menores:{t:"hasta",h:23}}),
+    F("f1","busca","b2",9,"21:00","CABA","bar","Bar La Rueda Loca",[{id:"b2"}],2,["Rock","Indie","Blues"],{pub:90,ticket:5000,arr:70,equipo:["consola","monitores","bateria"],nota:"Queremos armar una noche de 3 bandas. Hay batería (sin soportes de platillos) y sonido; traer amplis."}),
+    F("f2","incompleta","b6",16,"20:30","GBA Norte","club","Club Los Aromos",[{id:"b6"},{nombre:"Las Pardas"}],1,["Folk","Indie","Pop"],{pub:180,ticket:7000,arr:60,equipo:["consola","monitores"],nota:"Fecha confirmada. Falta una banda que abra.",menores:{t:"hasta",h:23}}),
     F("f3","cerrada","b4",12,"22:00","CABA","club","Sala Cósmica",[{id:"b4"},{id:"b8"},{nombre:"Kumbia Kiwi"}],0,["Funk","Jazz"],{pub:250,ticket:8000,nota:"Noche de groove. Anticipadas por Instagram.",menores:{t:"no",h:22}}),
     F("f4","busca","b5",21,"21:30","GBA Sur","bar","",[{id:"b5"}],2,["Punk","Ska","Rock"],{pub:100,ticket:4000,arr:80,nota:"Buscamos lugar y bandas para una fecha punk en zona sur. Sumate y la armamos."}),
-    F("f5","incompleta","b1",26,"21:00","CABA","bar","El Galpón de Tito",[{id:"b1"},{id:"b2"}],1,["Rock","Blues","Stoner"],{pub:80,ticket:5000,arr:70,equipo:["Batería","Bajo"],nota:"Ponemos batería y ampli de bajo."}),
+    F("f5","incompleta","b1",26,"21:00","CABA","bar","El Galpón de Tito",[{id:"b1"},{id:"b2"}],1,["Rock","Blues","Stoner"],{pub:80,ticket:5000,arr:70,equipo:["bateria","platillos","ampBajo"],nota:"Ponemos batería completa y ampli de bajo."}),
     F("f6","cerrada","b7",6,"19:00","La Plata","aire","Plaza del Bosque (festival)",[{id:"b7"},{nombre:"Sonido Ruta 2"},{nombre:"Las del Barrio"}],0,["Cumbia","Reggae"],{pub:600,ticket:0,nota:"Entrada libre y gratuita.",menores:{t:"acomp",h:22}})
   ];
 }
@@ -461,7 +472,7 @@ function vFecha(f){
       ${f.ticket?`<div class="kv"><span>Ticket</span><b>${fmt$(f.ticket)}</b></div>`:""}
       ${f.arr?`<div class="kv"><span>Arreglo</span><b>${f.arr}% de la puerta</b></div>`:""}</div>`
     : `<div class="sec"><h2>Entrada</h2><div class="kv"><span>Ticket</span><b>${f.ticket?fmt$(f.ticket):"Gratis"}</b></div></div>`}
-    ${f.equipo.length?`<div class="sec"><h2>Equipo en el lugar</h2><div class="tags">${f.equipo.map(k=>`<span class="tag">${esc(EQUIPOS[k].slice(3))}</span>`).join("")}</div></div>`:""}
+    ${f.equipo.length?`<div class="sec"><h2>Equipo en el lugar</h2><div class="tags">${f.equipo.map(k=>`<span class="tag">${esc(eqN(k))}</span>`).join("")}</div></div>`:""}
     ${(()=>{ const l=loc(f.loc); if(!l) return `<div class="sec"><h2>El lugar</h2><p class="note" style="margin:0">A definir.</p></div>`; const p=prom(l);
       return `<div class="sec"><h2>El lugar</h2><button class="kv lk" data-loc="${l.id}"><span><span class="estr">${est(p)}</span> ${l.res.length?n1(p)+" · "+l.res.length+" exp.":"sin experiencias"}</span><b style="color:var(--acc)">Ver reputación ›</b></button>${filasLocal(l)}</div>`; })()}
     <div class="sec"><h2>Menores de edad</h2><p style="margin:0">${esc(menTxt(f.menores))}</p></div>
@@ -494,6 +505,8 @@ function asegurar(){
   if(!S.locales) S.locales = localesEjemplo();
   if(!S.fechas) S.fechas = fechasEjemplo();
   (S.bandas||[]).forEach(normLinks);
+  (S.bandas||[]).forEach(normEquipo);
+  S.fechas.forEach(normEqFecha);
   S.fechas.forEach(f=>{
     if(!f.menores) f.menores = {t: f.tipo==="cerrada"?"acomp":"ne", h:22};
     if(f.loc===undefined){
@@ -565,7 +578,7 @@ function formPublicar(){
     <label class="f">Géneros que buscan</label><div class="chips">${GENEROS.map(g=>`<button class="chip ${m.generos.includes(g)?"on":""}" data-fg="${esc(g)}">${esc(g)}</button>`).join("")}</div>
     <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="0" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000"></div></div>
     <div id="boxArr"><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70"></div>
-    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip" data-fe="${k}">${esc(t.slice(3))}</button>`).join("")}</div>
+    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip" data-fe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${EQ_NOTA}</p>
     <label class="f">Nota</label><input type="text" id="nNo" placeholder="Algo más que convenga saber">
     <div class="acts" style="margin-top:24px"><button class="btn" data-act="back">Cancelar</button><button class="btn pri" data-act="publicarF">Publicar</button></div>`;
 }
@@ -635,7 +648,7 @@ function hoja(cual){
   if(cual==="mas") h = `<h3>Más filtros</h3>
     <label class="f">Tipo de local</label><select id="fL">${[["","Cualquiera"],...Object.entries(LOCALES)].map(([v,t])=>`<option value="${v}" ${Q.local===v?"selected":""}>${esc(t)}</option>`).join("")}</select>
     <div class="two"><div><label class="f">Público mínimo</label><input type="number" id="fP" min="0" step="10" value="${Q.pubMin}" placeholder="100"></div><div><label class="f">Ticket hasta</label><input type="number" id="fT" min="0" max="${TICKET.max}" step="${TICKET.paso}" value="${Q.precioMax}" placeholder="Sin tope"></div></div><p class="note" style="margin:6px 0 0">Ticket de a $${TICKET.paso}; 0 = solo Entrada libre.</p>
-    <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t.slice(3))}</button>`).join("")}</div>
+    <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${EQ_NOTA}</p>
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fD" ${Q.soloDisp?"checked":""} style="width:20px;height:20px"> Solo bandas disponibles</label>
     <div class="acts"><button class="btn" data-act="limpiar">Limpiar</button><button class="btn pri" data-act="okMas">Aplicar</button></div>`;
   if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}<button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
@@ -661,7 +674,7 @@ function vDetalle(b){
     <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div></div>
     ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv lkv" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="lkt">${esc(l.titulo || "Tema "+(i+1))}</span><span class="plat ${lkT(l)}">${lkN(l)} ›</span></a>`).join("")}</div>`:""}
     ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${rangoT(s)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
-    ${aporta.length?`<div class="sec"><h2>Equipo que aportan</h2>${vis ? aporta.map(x=>`<div class="kv"><span>${esc(x.rol)}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
+    ${aporta.length?`<div class="sec"><h2>Equipo que aportan</h2>${vis ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
     <div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>
     <div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>`;
@@ -755,9 +768,10 @@ function vPaso(id){
     <p class="note">De a $${TICKET.paso}, de Entrada libre ($0) a ${fmt$(TICKET.max)}.</p>
     <div class="acts">${ed!=null?`<button class="btn" data-act="shCancel">Cancelar</button><button class="btn pri" data-act="shGuardar">Guardar cambios</button>`:`<button class="btn" data-act="addShow">Agregar</button>`}</div>`; }
   if(id==="equipo") h = `<h1>Equipo</h1><p class="lead">Lo ven solo las bandas que buscan en las zonas que marques y que también tocan ahí.</p>
-    <div class="sec">${b.musicos.map((x,i)=>`<div class="mini"><div class="bd">${esc(x.rol)}: ${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}<div class="note"><label><input type="checkbox" data-apo="${i}" ${x.ap?"checked":""}> Lo presta</label></div></div><button class="x" data-del="musicos" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
+    <div class="sec">${b.musicos.map((x,i)=>`<div class="mini"><div class="bd">${esc(eqN(x.rol))} — ${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}${EQUIPOS[x.rol]?"":`<div class="note" style="color:var(--wn)">Ya no está en la lista: quitalo y cargalo con uno de la lista.</div>`}<div class="note"><label><input type="checkbox" data-apo="${i}" ${x.ap?"checked":""}> Lo presta</label></div></div><button class="x" data-del="musicos" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
     <label class="f">Zonas donde lo llevan</label>${chipsH(ZONAS.map(z=>[z,z]), b.equipoZonas, "ez")}
-    <label class="f">Agregar: instrumento</label><select id="eR">${o([...INSTR,"PA"].map(x=>[x,x]),"Batería")}</select>
+    <label class="f">Agregar equipo</label><select id="eR">${o(Object.entries(EQUIPOS),"ampGuitarra")}</select>
+    <p class="note" style="margin:6px 0 0">${EQ_NOTA}</p>
     <div class="two"><div><label class="f">Marca / modelo</label><input type="text" id="eE"></div><div><label class="f">Potencia</label><input type="text" id="eP" placeholder="450 W"></div></div>
     <div class="acts"><button class="btn" data-act="addEq">Agregar</button></div>`;
   if(id==="musico") h = `<h1>Anotarme como músico</h1><p class="lead">Para que te encuentren las bandas que buscan.</p>
@@ -889,6 +903,7 @@ async function cargarBanda(u){
   normLinks(b);
   if(Array.isArray(q.musicos)) b.musicos = q.musicos;
   if(Array.isArray(q.equipoZonas)) b.equipoZonas = q.equipoZonas;
+  normEquipo(b);
   S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:!!d};
   V = {detalle:null, paso: d ? null : "estado", fecha:null, local:null, alta: !d};
   guardado = "ok";
