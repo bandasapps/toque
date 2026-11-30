@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.5">
+<meta name="app-version" content="v0.0.6">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -610,7 +610,8 @@ function render(){
   if(V.local) return vLocal(loc(V.local));
   if(V.fecha) return vFecha(S.fechas.find(f=>f.id===V.fecha));
   if(V.paso) return vPaso(V.paso);
-  if(MODO==="real" && tab!=="banda") return vPronto(tab);
+  if(MODO==="real" && !["banda","buscar","musicos"].includes(tab)) return vPronto(tab);
+  if(MODO==="real" && (tab==="buscar" || tab==="musicos")) cargarOtras(false);
   ({fechas:vFechas, buscar:vBuscar, matches:vMatches, musicos:vMusicos, banda:vBanda})[tab]();
 }
 
@@ -630,13 +631,15 @@ function vBuscar(){
       <button class="pill ${nGen()?"on":""}" data-sheet="genero">Género${nGen()?" ("+nGen()+")":""}</button>
       <button class="pill ${masN?"on":""}" data-sheet="mas">Más filtros${masN?" ("+masN+")":""}</button>
     </div>
-    <div class="count">${lista.length} banda${lista.length!==1?"s":""}</div>
+    ${MODO==="real" && OTRAS.est!=="ok" ? estadoOtras() : `<div class="count">${lista.length} banda${lista.length!==1?"s":""}</div>
     ${lista.map(({b,r})=>{ const e=estadoEn(b,Q.fecha); return `
       <button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}</div>
         <div class="s">${dotE(e)}${esc(b.generos.slice(0,2).join(" · "))} · ${esc(b.zona)}</div></div>
         <div class="pct">${r.p}%<small>afinidad</small></div><span class="chev">›</span></button>`; }).join("")
-      || `<div class="empty">No hay bandas con esos criterios.<br><button class="btn sm" style="margin-top:12px" data-act="limpiar">Limpiar filtros</button></div>`}
-    <p class="proto">Demo con datos de ejemplo · <a href="#" data-act="reset">Restablecer</a> · <a href="#" data-act="salirDemo">Salir de la demo</a></p>`;
+      || (MODO==="real" && S.bandas.length<2 ? `<div class="empty">Todavía no hay otras bandas en TOQUE.<br>Cuando se sumen, aparecen acá.</div>`
+        : `<div class="empty">No hay bandas con esos criterios.<br><button class="btn sm" style="margin-top:12px" data-act="limpiar">Limpiar filtros</button></div>`)}`}
+    ${MODO==="real" ? `<p class="proto">Bandas reales de TOQUE · <a href="#" data-act="actualizar">Actualizar</a></p>`
+      : `<p class="proto">Demo con datos de ejemplo · <a href="#" data-act="reset">Restablecer</a> · <a href="#" data-act="salirDemo">Salir de la demo</a></p>`}`;
 }
 
 /* ---------- Hoja de cada criterio ---------- */
@@ -674,11 +677,11 @@ function vDetalle(b){
     <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div></div>
     ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv lkv" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="lkt">${esc(l.titulo || "Tema "+(i+1))}</span><span class="plat ${lkT(l)}">${lkN(l)} ›</span></a>`).join("")}</div>`:""}
     ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${rangoT(s)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
-    ${aporta.length?`<div class="sec"><h2>Equipo que aportan</h2>${vis ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
+    ${aporta.length || (b.id!==S.me && b.equipoZonas.length) ?`<div class="sec"><h2>Equipo que aportan</h2>${vis && aporta.length ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
     <div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>
     <div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>`;
-  $("#actin").innerHTML = `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}">${yo?"✓ Te interesa":"Me interesa"}</button>${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
+  $("#actin").innerHTML = `${MODO==="real" ? "" : `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}">${yo?"✓ Te interesa":"Me interesa"}</button>`}${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
 }
 
 /* ---------- Matches ---------- */
@@ -698,7 +701,9 @@ function vMusicos(){
   const buscan = S.bandas.filter(b=>estadoEn(b)==="busca" && b.id!==S.me);
   $("#main").innerHTML = `<h1>Músicos</h1><p class="lead">Bandas que buscan integrante y músicos libres.</p>
     <div class="seg"><button data-seg="bandas" class="${segM==="bandas"?"on":""}">Bandas que buscan</button><button data-seg="sueltos" class="${segM==="sueltos"?"on":""}">Músicos libres</button></div>
-    ${segM==="bandas" ? (buscan.map(b=>filaSimple(b, "Buscan "+esc(b.buscaInstr||"músico")+" · "+esc(b.zona))).join("") || `<div class="empty">Ninguna banda está buscando ahora.</div>`)
+    ${MODO==="real" && segM==="bandas" && OTRAS.est!=="ok" ? estadoOtras()
+      : MODO==="real" && segM==="sueltos" ? `<div class="empty">Los músicos libres llegan más adelante.<br>Por ahora, las bandas que buscan integrante están en la otra pestaña.</div>`
+      : segM==="bandas" ? (buscan.map(b=>filaSimple(b, "Buscan "+esc(b.buscaInstr||"músico")+" · "+esc(b.zona))).join("") || `<div class="empty">Ninguna banda está buscando ahora.</div>`)
       : S.musicos.map(x=>`<details class="item" style="display:block;cursor:default"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px"><div class="bd"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.instr)} · ${esc(x.zona)}</div></div><span class="chev">›</span></summary>
           <div class="kv" style="margin-top:10px"><span>Géneros</span><b>${esc(x.generos.join(", ")||"—")}</b></div><div class="kv"><span>Equipo</span><b>${esc(x.eq)}</b></div><div class="kv"><span>Contacto</span><b>${esc(x.contacto)}</b></div></details>`).join("")
         + `<button class="btn" style="width:100%;margin-top:6px" data-paso="musico">＋ Anotarme como músico</button>`}`;
@@ -891,6 +896,7 @@ async function alUsuario(u){
   try{ await cargarBanda(u); }
   catch(e){ console.error(e); return vLogin("error", errTxt(e)); }
   MODO = "real"; tab = "banda"; mostrarLogin(false); render(); scrollTo(0,0);
+  if(S.migrar){ S.migrar = false; guardarNube(); }   // completa zonas y aportes de bandas creadas antes de la v0.0.6
 }
 
 async function cargarBanda(u){
@@ -904,7 +910,8 @@ async function cargarBanda(u){
   if(Array.isArray(q.musicos)) b.musicos = q.musicos;
   if(Array.isArray(q.equipoZonas)) b.equipoZonas = q.equipoZonas;
   normEquipo(b);
-  S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:!!d};
+  S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:!!d, migrar: !!d && !Array.isArray(d.zonas)};
+  OTRAS = {est:"", t:0};
   V = {detalle:null, paso: d ? null : "estado", fecha:null, local:null, alta: !d};
   guardado = "ok";
 }
@@ -924,8 +931,13 @@ async function subir(crear){
   pub.actualizada = F.serverTimestamp();
   if(crear){ pub.creada = F.serverTimestamp(); bt.set(F.doc(FB.db, "bandas", uid), pub); }
   else bt.set(F.doc(FB.db, "bandas", uid), pub, { merge: true });
+  // v0.0.6 (etapa 2.2a): zonas donde toca (para las reglas del equipo) y aportes públicos aparte
+  const ap = b.musicos.filter(x=>x.ap).map(x=>({rol:x.rol, eq:x.eq, pot:x.pot||"", ap:true}));
+  pub.zonas = zonasDe(b).filter(z=>ZONAS.includes(z));
+  pub.equipoZonas = ap.length ? b.equipoZonas.filter(z=>ZONAS.includes(z)) : [];
   bt.set(F.doc(FB.db, "equipos", uid), { musicos: b.musicos, equipoZonas: b.equipoZonas, actualizada: F.serverTimestamp() });
-  try{ await bt.commit(); if(n===nSubida){ guardado = "ok"; marcaGuardado(); } return true; }
+  bt.set(F.doc(FB.db, "aportes", uid), { musicos: ap, equipoZonas: pub.equipoZonas, actualizada: F.serverTimestamp() });
+  try{ await bt.commit(); OTRAS.t = 0; if(n===nSubida){ guardado = "ok"; marcaGuardado(); } return true; }
   catch(e){ console.error(e); if(n===nSubida){ guardado = "error"; marcaGuardado(); } toast(errTxt(e)); return false; }
 }
 function marcaGuardado(){
@@ -936,12 +948,52 @@ function marcaGuardado(){
 }
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden" && tGuardar){ clearTimeout(tGuardar); tGuardar = 0; subir(false); } });
 
-/* Pantallas del modo real que llegan en la etapa 2.2 / 2.3 */
+/* ---------- Etapa 2.2a: las otras bandas (lectura entre cuentas) ----------
+   bandas/{uid} lo lee cualquier cuenta con email confirmado. El equipo que aportan va en aportes/{uid}:
+   las reglas solo lo dejan leer si la banda que busca toca en alguna de las zonas donde lo comparten. */
+const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas"];
+let OTRAS = {est:"", t:0};   // est: "" · cargando · ok · error
+function bandaDe(id, d){
+  const b = {id, nombre:"", generos:[], zona:ZONAS[0], wa:"", ig:"", mail:"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[]};
+  PUB.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
+  ["generos","shows","pausas","equipoZonas"].forEach(k=>{ if(!Array.isArray(b[k])) b[k] = []; });
+  if(!ESTADOS[b.estado]) b.estado = "disp";
+  b.shows = b.shows.filter(s=>s && LOCALES[s.local]);
+  normLinks(b);
+  return b;
+}
+async function cargarOtras(forzar){
+  if(MODO!=="real" || !S || !S.alta || OTRAS.est==="cargando") return;
+  if(!forzar && OTRAS.est==="ok" && Date.now() - OTRAS.t < 120000) return;
+  OTRAS.est = "cargando";
+  const F = FB.F;
+  try{
+    const snap = await F.getDocs(F.query(F.collection(FB.db, "bandas"), F.limit(500)));
+    const mias = zonasDe(me()), otras = [];
+    snap.forEach(x=>{ if(x.id!==S.me) otras.push(bandaDe(x.id, x.data())); });
+    // Equipo: solo se pide donde las reglas lo dejan ver (comparten zona); si no, queda el candado.
+    await Promise.all(otras.filter(b=>b.equipoZonas.some(z=>mias.includes(z))).map(async b=>{
+      try{ const a = await F.getDoc(F.doc(FB.db, "aportes", b.id));
+        if(a.exists()){ const q = a.data(); b.musicos = Array.isArray(q.musicos) ? q.musicos : []; normEquipo(b); } }
+      catch(e){ /* sin permiso: no se muestra */ }
+    }));
+    const yo = me(); S.bandas = [yo, ...otras];
+    if(V.detalle && !band(V.detalle)) V.detalle = null;
+    OTRAS = {est:"ok", t:Date.now()};
+  }catch(e){ console.error(e); OTRAS = {est:"error", t:0, err:errTxt(e)}; }
+  if(MODO==="real" && !V.paso && (tab==="buscar" || tab==="musicos")) render();
+}
+function estadoOtras(){
+  return OTRAS.est==="error"
+    ? `<div class="empty">${esc(OTRAS.err || "No se pudieron traer las bandas.")}<br><button class="btn sm" style="margin-top:12px" data-act="actualizar">Reintentar</button></div>`
+    : `<div class="empty">Buscando bandas…</div>`;
+}
+
+/* Pantallas del modo real que llegan en la etapa 2.2b / 2.3 */
 const PRONTO = {
   fechas:["Fechas","Las fechas que publiquen las bandas llegan en la próxima versión."],
   buscar:["Buscar bandas","La búsqueda entre bandas reales llega en la próxima versión."],
-  matches:["Matches","Los matches entre bandas reales llegan en la próxima versión."],
-  musicos:["Músicos","Las bandas que buscan músico y los músicos libres llegan pronto."]
+  matches:["Matches","\u201cMe interesa\u201d y los matches entre bandas reales llegan en la próxima versión."]
 };
 function vPronto(t){
   const [ti, tx] = PRONTO[t] || ["",""];
@@ -1057,6 +1109,7 @@ document.addEventListener("click", e=>{
     else if(a==="exp"){ hojaExp(loc(V.local)); }
     else if(a==="pubExp"){ if(!expN) return toast("Elegí de 1 a 5 estrellas"); const l=loc(V.local); l.res=l.res.filter(r=>r.b!==S.me); l.res.push({b:S.me,n:expN,txt:$("#expT").value.trim(),f:hoy()}); save(); cerrarHoja(); toast("¡Gracias! Tu experiencia quedó publicada"); render(); }
     else if(a==="quien") hoja(MODO==="demo" ? "quien" : "cuenta");
+    else if(a==="actualizar"){ e.preventDefault(); cargarOtras(true); render(); }
     else if(a==="cerrar") cerrarHoja();
     else if(a==="okFecha"){ Q.fecha=$("#fF").value; cerrarHoja(); render(); }
     else if(a==="sinFecha"){ Q.fecha=""; cerrarHoja(); render(); }

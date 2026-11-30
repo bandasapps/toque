@@ -1,9 +1,10 @@
 rules_version = '2';
 // Reglas de Firestore de TOQUE (proyecto toque-e3b8d).
 // Se pegan en la consola: Firestore Database → Reglas → Publicar.
-// Etapa 2.1: cada cuenta lee y escribe solo su banda (bandas/{uid}) y su equipo (equipos/{uid}).
-// Etapa 2.2: las bandas pasan a leerse entre cuentas ingresadas; el equipo sigue aparte
-// porque Firestore protege por documento, no por campo.
+// Etapa 2.1: cada cuenta escribe solo su banda (bandas/{uid}) y su equipo (equipos/{uid}).
+// Etapa 2.2a (v0.0.6): las bandas se leen entre cuentas con email confirmado. El equipo completo
+// (equipos/{uid}) sigue siendo privado; el que aportan va en aportes/{uid} y solo lo lee una banda
+// que toca en alguna de las zonas donde lo comparten (Firestore protege por documento, no por campo).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -16,8 +17,17 @@ service cloud.firestore {
     function texto(v, max) {
       return v is string && v.size() <= max;
     }
+    function zonasValidas(l) {
+      return l is list && l.size() <= 6
+        && l.hasOnly(['CABA','GBA Norte','GBA Oeste','GBA Sur','La Plata','Interior']);
+    }
+    // Zonas donde toca la banda de quien lee (su zona y las de "Dónde tocan").
+    function misZonas() {
+      let p = /databases/$(database)/documents/bandas/$(request.auth.uid);
+      return exists(p) ? get(p).data.get('zonas', [get(p).data.zona]) : [];
+    }
     function bandaValida(d) {
-      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','creada','actualizada'])
+      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','creada','actualizada'])
         && d.keys().hasAll(['nombre','generos','zona','estado','creada','actualizada'])
         && texto(d.nombre, 60) && d.nombre.size() > 0
         && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
@@ -29,6 +39,8 @@ service cloud.firestore {
         && d.get('shows', []) is list && d.get('shows', []).size() <= 30
         && d.get('pausas', []) is list && d.get('pausas', []).size() <= 30
         && texto(d.get('buscaInstr', ''), 40)
+        && zonasValidas(d.get('zonas', [d.zona])) && d.get('zonas', [d.zona]).hasAll([d.zona])
+        && zonasValidas(d.get('equipoZonas', []))
         && d.actualizada == request.time;
     }
     function equipoValido(d) {
@@ -37,9 +49,15 @@ service cloud.firestore {
         && d.equipoZonas is list && d.equipoZonas.size() <= 6
         && d.actualizada == request.time;
     }
+    function aportesValido(d) {
+      return d.keys().hasOnly(['musicos','equipoZonas','actualizada'])
+        && d.musicos is list && d.musicos.size() <= 20
+        && zonasValidas(d.equipoZonas)
+        && d.actualizada == request.time;
+    }
 
     match /bandas/{uid} {
-      allow read: if esDueno(uid);
+      allow read: if ingresado();
       allow create: if esDueno(uid) && bandaValida(request.resource.data)
                     && request.resource.data.creada == request.time;
       allow update: if esDueno(uid) && bandaValida(request.resource.data)
@@ -50,6 +68,13 @@ service cloud.firestore {
     match /equipos/{uid} {
       allow read, delete: if esDueno(uid);
       allow create, update: if esDueno(uid) && equipoValido(request.resource.data);
+    }
+
+    match /aportes/{uid} {
+      allow read: if esDueno(uid)
+                  || (ingresado() && misZonas().hasAny(resource.data.equipoZonas));
+      allow delete: if esDueno(uid);
+      allow create, update: if esDueno(uid) && aportesValido(request.resource.data);
     }
 
     // Todo lo demás, cerrado.
