@@ -16,6 +16,9 @@ rules_version = '2';
 // ver = id de esa copia. Las copias no se cambian ni se borran; un administrador las usa para restaurar
 // (es una edición más). Administradores: documento admins/{uid}, creado a mano en la consola (sin campos obligatorios).
 // Reseñas en resenas/{local}_{banda}: una por banda y local; las escribe y las borra solo esa banda.
+// Etapa 2.3b2 (v0.0.10): la fecha puede apuntar a un local (campo loc = id del local, o vacío). Si no está vacío,
+// el local tiene que existir al terminar la escritura (así se puede crear el local y la fecha en el mismo lote).
+// lugarD queda permitido para las fechas viejas (respaldo); las nuevas ya no lo guardan.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -61,7 +64,7 @@ service cloud.firestore {
         && d.actualizada == request.time;
     }
     function fechaValida(d) {
-      return d.keys().hasOnly(['org','tipo','fecha','hora','zona','local','lugar','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada'])
+      return d.keys().hasOnly(['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada'])
         && d.keys().hasAll(['org','tipo','fecha','hora','zona','local','lugar','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada'])
         && d.org == request.auth.uid
         && d.tipo in ['busca','incompleta','cerrada']
@@ -79,6 +82,8 @@ service cloud.firestore {
         && d.equipo is list && d.equipo.size() <= 10
         && (!('lugarD' in d) || (d.lugarD is map && d.lugarD.keys().hasOnly(['ig','carta','comida','acceso','bano'])
             && texto(d.lugarD.get('ig', ''), 60) && texto(d.lugarD.get('carta', ''), 300)))
+        && (!('loc' in d) || d.loc == ''
+            || (texto(d.loc, 40) && existsAfter(/databases/$(database)/documents/locales/$(d.loc))))
         && d.actualizada == request.time;
     }
     // La fecha existe, la organiza "org" (que no es quien se postula) y todavía tiene lugares libres.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.9">
+<meta name="app-version" content="v0.0.10">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -445,7 +445,7 @@ function tarjetaF(f){
   return `<button class="item post" data-fecha="${f.id}">
     <div class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString("es-AR",{month:"short"}).replace(".","")}</span></div>
     <div class="bd"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span>
-      <div class="t">${esc(f.lugar||"Lugar a definir")} · ${esc(f.zona)}</div>
+      <div class="t">${esc(lugarN(f)||"Lugar a definir")} · ${esc(f.zona)}</div>
       <div class="s">${esc(sub)}</div>${encaja(f)?`<div class="s" style="color:var(--ok)">✓ Encaja con tu banda</div>`:""}</div><span class="chev">›</span></button>`;
 }
 function vFechas(){
@@ -469,7 +469,7 @@ function vFecha(f){
   const m = me(), o = band(f.org)||{nombre:"?"}, soy = f.org===m.id, estoy = f.grilla.some(g=>g.id===m.id), post = f.post.includes(m.id);
   const real = MODO==="real", ocup = real && POSTING.has(f.id) ? "disabled" : "";
   $("#main").innerHTML = `
-    <div class="hero"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span><h1>${esc(f.lugar||"Lugar a definir")}</h1>
+    <div class="hero"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span><h1>${esc(lugarN(f)||"Lugar a definir")}</h1>
       <div class="s">${fdia(f.fecha)} · ${esc(f.hora)} h · ${esc(f.zona)} · ${esc(LOCALES[f.local].split(" (")[0])}</div></div>
     ${encaja(f)?`<div class="match" style="padding:12px 18px"><div style="color:var(--ok)">✓ Encaja con tu banda: género, zona y disponibilidad.</div></div>`:""}
     <div class="sec"><h2>Grilla</h2>
@@ -481,9 +481,7 @@ function vFecha(f){
       ${f.arr?`<div class="kv"><span>Arreglo</span><b>${f.arr}% de la puerta</b></div>`:""}</div>`
     : `<div class="sec"><h2>Entrada</h2><div class="kv"><span>Ticket</span><b>${f.ticket?fmt$(f.ticket):"Gratis"}</b></div></div>`}
     ${f.equipo.length?`<div class="sec"><h2>Equipo en el lugar</h2><div class="tags">${f.equipo.map(k=>`<span class="tag">${esc(eqN(k))}</span>`).join("")}</div></div>`:""}
-    ${real ? `<div class="sec"><h2>El lugar</h2>${f.lugarD ? filasLocal(f.lugarD) : `<p class="note" style="margin:0">${f.lugar ? "Sin más datos del lugar." : "A definir."}</p>`}<p class="note" style="margin:10px 0 0">Elegir el local de la lista al publicar (y ver su reputación desde la fecha) llega en la próxima versión. Mientras tanto, está en Fechas → Mejores locales.</p></div>`
-    : (()=>{ const l=loc(f.loc); if(!l) return `<div class="sec"><h2>El lugar</h2><p class="note" style="margin:0">A definir.</p></div>`; const p=prom(l);
-      return `<div class="sec"><h2>El lugar</h2><button class="kv lk" data-loc="${l.id}"><span><span class="estr">${est(p)}</span> ${l.res.length?n1(p)+" · "+l.res.length+" exp.":"sin experiencias"}</span><b style="color:var(--acc)">Ver reputación ›</b></button>${filasLocal(l)}</div>`; })()}
+    ${secLugar(f)}
     <div class="sec"><h2>Menores de edad</h2><p style="margin:0">${esc(menTxt(f.menores))}</p></div>
     ${f.nota?`<div class="sec"><h2>Nota</h2><p style="margin:0">${esc(f.nota)}</p></div>`:""}
     ${soy&&f.post.length?`<div class="sec"><h2>Se postularon (${f.post.length})</h2>${f.post.map(id=>`<div class="mini"><div class="bd">${esc((band(id)||{nombre:"Banda"}).nombre)}</div>${band(id)?`<button class="btn sm" data-det="${id}">Ver</button>`:""}<button class="btn sm" data-descartar="${id}" ${ocup}>Descartar</button><button class="btn sm pri" data-sumar="${id}" ${f.libres&&!ocup?"":"disabled"}>Sumar</button></div>`).join("")}</div>`:""}
@@ -526,6 +524,18 @@ function asegurar(){
   });
 }
 const loc = id => (S.locales||[]).find(l=>l.id===id);
+/* v0.0.10 (2.3b2): la fecha apunta al local (loc). El nombre se muestra desde el local (por si lo corrigieron). */
+const lugarN = f => { const l = f.loc && loc(f.loc); return l ? l.nombre : f.lugar; };
+const mismoNom = (a, b) => String(a||"").trim().toLowerCase() === String(b||"").trim().toLowerCase();
+const buscarLocal = (nombre, zona) => (S.locales||[]).find(x=>x.zona===zona && mismoNom(x.nombre, nombre));
+function secLugar(f){
+  const l = f.loc && loc(f.loc), real = MODO==="real";
+  if(l){ const p = prom(l);
+    return `<div class="sec"><h2>El lugar</h2><button class="kv lk" data-loc="${l.id}"><span><span class="estr">${est(p)}</span> ${l.res.length?n1(p)+" · "+l.res.length+" exp.":"sin experiencias"}</span><b style="color:var(--acc)">Ver reputación ›</b></button>${filasLocal(l)}</div>`; }
+  if(real && f.loc && LOC.est!=="error") return `<div class="sec"><h2>El lugar</h2><p class="note" style="margin:0">Buscando los datos del lugar…</p></div>`;
+  if(real && f.lugarD) return `<div class="sec"><h2>El lugar</h2>${filasLocal(f.lugarD)}<p class="note" style="margin:10px 0 0">Este lugar todavía no está en Mejores locales: se suma solo cuando la banda que organiza vuelva a entrar.</p></div>`;
+  return `<div class="sec"><h2>El lugar</h2><p class="note" style="margin:0">${f.lugar ? "Sin más datos del lugar." : "A definir."}</p></div>`;
+}
 const prom = l => l.res.length ? l.res.reduce((a,r)=>a+r.n,0)/l.res.length : 0;
 const est = n => "★".repeat(Math.round(n)) + "☆".repeat(5-Math.round(n));
 const n1 = n => n.toLocaleString("es-AR",{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -568,13 +578,22 @@ function vLocales(){
     <div class="pct" style="color:var(--ink)">${x.res.length?`<span class="estr">★</span> ${n1(prom(x))}<small>${x.res.length} exp.</small>`:`<small>sin exp.</small>`}</div><span class="chev">›</span></button>`).join("");
 }
 
+/* Opciones del lugar al publicar: locales de la lista (los de tu zona primero), "A definir" o uno nuevo. */
+function opcionesLoc(sel){
+  const z = me().zona, l = (S.locales||[]).slice().sort((a,b)=>((b.zona===z)-(a.zona===z)) || a.nombre.localeCompare(b.nombre, "es"));
+  const cargando = MODO==="real" && LOC.est!=="ok";
+  return `<option value="">A definir</option>${l.map(x=>`<option value="${x.id}" ${x.id===sel?"selected":""}>${esc(x.nombre)} · ${esc(x.zona)}</option>`).join("")}`
+    + (cargando ? `<option disabled>${LOC.est==="error" ? "No se pudieron traer los locales" : "Buscando locales…"}</option>` : "")
+    + `<option value="nuevo" ${sel==="nuevo"?"selected":""}>＋ Local nuevo</option>`;
+}
+function refrescarSelLoc(){ const s = $("#nLoc"); if(s) s.innerHTML = opcionesLoc(s.value); }
 function formPublicar(){
   const m = me(), o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
   return `<h1>Publicar una fecha</h1><p class="lead">Elegí qué tipo de anuncio es.</p>
     ${Object.entries(TIPOS).map(([k,t],i)=>`<label class="opt tipo"><span><span class="badge b-${k}">${t}</span><span class="note" style="display:block">${TIPOS_D[k]}</span></span><input type="radio" name="tipo" value="${k}" ${i===0?"checked":""}></label>`).join("")}
     <div class="two"><div><label class="f">Día</label><input type="date" id="nF" value="${addD(14)}"></div><div><label class="f">Hora</label><input type="text" id="nH" value="21:00"></div></div>
     <div class="two" id="boxZona"><div><label class="f">Zona</label><select id="nZ">${o(ZONAS.map(z=>[z,z]),m.zona)}</select></div><div><label class="f">Tipo de local</label><select id="nL">${o(Object.entries(LOCALES).map(([k,t])=>[k,t.split(" (")[0]]),"bar")}</select></div></div>
-    <label class="f">Lugar</label><select id="nLoc"><option value="">A definir</option>${(MODO==="real"?[]:S.locales).map(l=>`<option value="${l.id}">${esc(l.nombre)} · ${esc(l.zona)}</option>`).join("")}<option value="nuevo">${MODO==="real"?"＋ Cargar datos del lugar":"＋ Local nuevo"}</option></select>
+    <label class="f">Lugar</label><select id="nLoc">${opcionesLoc("")}</select>
     <div id="boxNuevo" hidden><div class="sec" style="margin-top:12px">
       <label class="f" style="margin-top:0">Nombre del local</label><input type="text" id="lN" maxlength="80">
       <div class="two"><div><label class="f">Instagram del local</label><input type="text" id="lI" placeholder="sin @"></div><div><label class="f">Carta (link web o PDF)</label><input type="url" id="lC" placeholder="https://"></div></div>
@@ -621,7 +640,7 @@ function render(){
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on", b.dataset.tab===tab));
   badgeM(); badgeF();
   if(MODO==="real" && tab==="fechas"){ cargarFechas(false); cargarOtras(false); }
-  if(MODO==="real" && (V.local || (tab==="fechas" && segFL==="locales"))) cargarLocales(false);
+  if(MODO==="real" && (V.local || V.fecha || V.paso==="publicar" || (tab==="fechas" && segFL==="locales"))) cargarLocales(false);
   if(V.fecha && !S.fechas.find(f=>f.id===V.fecha)) V.fecha = null;
   if(V.detalle) return vDetalle(band(V.detalle));
   if(V.local){ const l = loc(V.local); if(l) return vLocal(l);
@@ -1045,7 +1064,7 @@ function estadoOtras(){
    la crea y la retira la banda; el organizador la ve, la suma a la grilla o la descarta. */
 let FECH = {est:"", t:0};   // est: "" · cargando · ok · error
 const POSTING = new Set();  // fechas con un cambio en camino (botones deshabilitados)
-const CAMPOS_F = ["org","tipo","fecha","hora","zona","local","lugar","lugarD","menores","grilla","libres","generos","pub","ticket","arr","equipo","nota"];
+const CAMPOS_F = ["org","tipo","fecha","hora","zona","local","lugar","loc","lugarD","menores","grilla","libres","generos","pub","ticket","arr","equipo","nota"];
 const urlOk = u => /^https?:\/\/\S+$/i.test(u||"");
 const entre = (v, a, b) => Math.min(b, Math.max(a, Math.round(+v||0)));
 function lugarDe(l){
@@ -1055,7 +1074,7 @@ function lugarDe(l){
 }
 function fechaDe(id, d){
   const f = {id, tipo: TIPOS[d.tipo] ? d.tipo : "busca", org: String(d.org||""), fecha: String(d.fecha||""), hora: String(d.hora||""),
-    zona: ZONAS.includes(d.zona) ? d.zona : ZONAS[0], local: LOCALES[d.local] ? d.local : "bar", lugar: String(d.lugar||""), loc: "",
+    zona: ZONAS.includes(d.zona) ? d.zona : ZONAS[0], local: LOCALES[d.local] ? d.local : "bar", lugar: String(d.lugar||""), loc: typeof d.loc==="string" ? d.loc.slice(0,40) : "",
     lugarD: lugarDe(d.lugarD), libres: entre(d.libres, 0, 6), pub: entre(d.pub, 0, 100000), ticket: redT(d.ticket), arr: entre(d.arr, 0, 100),
     grilla: (Array.isArray(d.grilla) ? d.grilla : []).filter(g=>g && (typeof g.id==="string" || typeof g.nombre==="string")).map(g=>g.id ? {id:g.id} : {nombre:g.nombre}),
     generos: (Array.isArray(d.generos) ? d.generos : []).filter(g=>typeof g==="string"),
@@ -1082,6 +1101,7 @@ async function cargarFechas(forzar){
     POSTING.forEach(id=>{ const v = S.fechas.find(x=>x.id===id), n = l.find(x=>x.id===id); if(v && n) Object.assign(n, {post:v.post, grilla:v.grilla, libres:v.libres, tipo:v.tipo}); });
     S.fechas = l;
     FECH = {est:"ok", t:Date.now()};
+    if(pendientesLugar().length){ if(LOC.est==="ok") migrarLugares(); else cargarLocales(false); }
   }catch(e){ console.error(e); FECH = {est:"error", t:0, err:errTxt(e)}; }
   if(MODO==="real" && !V.paso && (V.fecha || (tab==="fechas" && !V.detalle))) render(); else badgeF();
 }
@@ -1095,13 +1115,16 @@ async function publicarFecha(t){
   const tipo = document.querySelector('[name=tipo]:checked').value, otras = $("#nO").value.split(",").map(x=>x.trim().slice(0,60)).filter(Boolean);
   if(otras.length>6) return toast("Hasta 6 bandas confirmadas además de la tuya");
   const gs = [...document.querySelectorAll("[data-fg].on")].map(x=>x.dataset.fg); if(!gs.length) return toast("Marcá al menos un género");
-  const lv = $("#nLoc").value; let l = null, ld = null, nom = "", zona = $("#nZ").value, tl = $("#nL").value;
+  const lv = $("#nLoc").value; let l = null, ld = null, nom = "", zona = $("#nZ").value, tl = $("#nL").value, dup = false;
   if(lv==="nuevo"){ nom = $("#lN").value.trim().slice(0,80); if(!nom) return toast("Poné el nombre del local");
+    if(MODO==="real" && LOC.est!=="ok") return toast("Esperá un momento: estoy trayendo los locales");
     const carta = $("#lC").value.trim(); if(carta && !urlOk(carta)) return toast("El link de la carta tiene que empezar con https://");
     ld = lugarDe({ig:$("#lI").value.trim().replace(/^@/,""), carta, comida:$("#lCo").value, acceso:$("#lA").value, bano:$("#lB").value});
-    if(MODO!=="real"){ l = Object.assign({id:"l"+Date.now(), nombre:nom, zona, tipo:tl, res:[]}, ld); S.locales.push(l); ld = null; } }
-  else if(lv){ l = loc(lv); zona = l.zona; tl = l.tipo; nom = l.nombre; }
-  const f = {id:"f"+Date.now(), tipo, org:b.id, fecha:fe, hora:($("#nH").value.trim()||"21:00").slice(0,10), zona, local:tl, loc:l?l.id:"", lugar:nom, lugarD:ld,
+    l = buscarLocal(nom, zona); dup = !!l;
+    if(!l && MODO!=="real"){ l = Object.assign({id:"l"+Date.now(), nombre:nom, zona, tipo:tl, res:[]}, ld); S.locales.push(l); } }
+  else if(lv) l = loc(lv);
+  if(l){ zona = l.zona; tl = l.tipo; nom = l.nombre; }
+  const f = {id:"f"+Date.now(), tipo, org:b.id, fecha:fe, hora:($("#nH").value.trim()||"21:00").slice(0,10), zona, local:tl, loc:l?l.id:"", lugar:nom, lugarD:null,
     grilla:[{id:b.id}, ...otras.map(n=>({nombre:n}))], libres: tipo==="cerrada" ? 0 : entre($("#nN").value||1, 1, 6), generos:gs,
     pub:entre($("#nP").value, 0, 100000), ticket:redT($("#nT").value), arr: tipo==="cerrada" ? 0 : entre($("#nA").value, 0, 100),
     equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe), nota:$("#nNo").value.trim().slice(0,200),
@@ -1109,13 +1132,20 @@ async function publicarFecha(t){
   if(MODO==="real"){
     t.disabled = true; t.textContent = "Publicando…";
     try{
-      const F = FB.F, ref = F.doc(F.collection(FB.db, "fechas")), d = {};
-      CAMPOS_F.forEach(k=>d[k] = f[k]); if(!d.lugarD) delete d.lugarD;
+      const F = FB.F, bt = F.writeBatch(FB.db), ref = F.doc(F.collection(FB.db, "fechas")), d = {};
+      let nuevoL = null;
+      if(lv==="nuevo" && !l){   // local nuevo: se crea en el mismo lote que la fecha
+        const lref = F.doc(F.collection(FB.db, "locales")), dl = Object.assign({nombre:nom, zona, tipo:tl}, ld);
+        bt.set(lref, Object.assign({}, dl, {creador:b.id, por:b.id, ver:"", creado:F.serverTimestamp(), actualizada:F.serverTimestamp()}));
+        nuevoL = localDe(lref.id, Object.assign({creador:b.id, por:b.id}, dl)); f.loc = lref.id;
+      }
+      CAMPOS_F.forEach(k=>d[k] = f[k]); delete d.lugarD;
       d.creada = F.serverTimestamp(); d.actualizada = F.serverTimestamp();
-      await F.setDoc(ref, d); f.id = ref.id;
+      bt.set(ref, d); await bt.commit(); f.id = ref.id;
+      if(nuevoL) S.locales.push(nuevoL);
     }catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Publicar"; } return; }
   }
-  S.fechas.push(f); if(MODO!=="real") save(); else badgeF(); V={detalle:null,paso:null,fecha:f.id}; tab="fechas"; segFL="fechas"; toast("Fecha publicada"); render(); scrollTo(0,0);
+  S.fechas.push(f); if(MODO!=="real") save(); else badgeF(); V={detalle:null,paso:null,fecha:f.id}; tab="fechas"; segFL="fechas"; toast(dup ? "Fecha publicada en " + nom + " (ese local ya estaba cargado)" : "Fecha publicada"); render(); scrollTo(0,0);
 }
 async function postular(f){
   const m = me(); if(POSTING.has(f.id)) return;
@@ -1187,12 +1217,44 @@ async function cargarLocales(forzar){
     S.locales = l; ADMIN = !!(ad && ad.exists());
     LOC = {est:"ok", t:Date.now()};
   }catch(e){ console.error(e); LOC = {est:"error", t:0, err:errTxt(e)}; }
-  if(MODO==="real" && !V.paso && !V.detalle && !V.fecha && (V.local || (tab==="fechas" && segFL==="locales"))) render();
+  if(MODO!=="real") return;
+  if(V.paso==="publicar") refrescarSelLoc();
+  else if(!V.paso && !V.detalle && (V.local || V.fecha || (tab==="fechas" && segFL==="locales"))) render();
+  migrarLugares();
 }
 function estadoLocales(){
   return LOC.est==="error"
     ? `<div class="empty">${esc(LOC.err || "No se pudieron traer los locales.")}<br><button class="btn sm" style="margin-top:12px" data-act="actualizarL">Reintentar</button></div>`
     : `<div class="empty">Buscando locales…</div>`;
+}
+/* v0.0.10 (2.3b2): pasa a Mejores locales el lugar de las fechas publicadas antes (lugarD dentro de la fecha).
+   Lo hace la app de la banda que organiza (solo ella puede cambiar la fecha): si ya hay un local con el mismo nombre
+   en la zona, usa ese; si no, lo crea con los datos que tenía la fecha. Local nuevo + fecha en un mismo lote.
+   El lugarD queda en la fecha como respaldo (ya no se muestra). Solo las fechas de hoy en adelante (las que se cargan). */
+let MIGRANDO = false;
+const pendientesLugar = () => MODO==="real" && S && S.fechas ? S.fechas.filter(f=>f.org===S.me && !f.loc && f.lugar && !POSTING.has(f.id)) : [];
+async function migrarLugares(){
+  if(MODO!=="real" || MIGRANDO || FECH.est!=="ok" || LOC.est!=="ok") return;
+  const pend = pendientesLugar(); if(!pend.length) return;
+  MIGRANDO = true; const F = FB.F; let n = 0;
+  for(const f of pend){
+    try{
+      let l = buscarLocal(f.lugar, f.zona), nuevo = null;
+      const bt = F.writeBatch(FB.db);
+      if(!l){
+        const ref = F.doc(F.collection(FB.db, "locales")), d = Object.assign({nombre:f.lugar.slice(0,80), zona:f.zona, tipo:f.local}, lugarDe(f.lugarD || {}));
+        bt.set(ref, Object.assign({}, d, {creador:S.me, por:S.me, ver:"", creado:F.serverTimestamp(), actualizada:F.serverTimestamp()}));
+        nuevo = l = localDe(ref.id, Object.assign({creador:S.me, por:S.me}, d));
+      }
+      bt.update(F.doc(FB.db, "fechas", f.id), {loc:l.id, actualizada:F.serverTimestamp()});
+      await bt.commit();
+      if(nuevo) S.locales.push(nuevo);
+      f.loc = l.id; n++;
+    }catch(e){ console.error(e); }
+  }
+  MIGRANDO = false;
+  if(n){ toast(n===1 ? "El lugar de una de tus fechas pasó a Mejores locales" : "Los lugares de " + n + " fechas tuyas pasaron a Mejores locales");
+    if(!V.paso && !V.detalle && (V.fecha || V.local || tab==="fechas")) render(); }
 }
 /* Alta y edición del local (demo y real) */
 function hojaLocal(l){
