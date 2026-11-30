@@ -95,11 +95,11 @@ jobs:
           TIPO: ${{ steps.tipo.outputs.tipo }}
         run: |
           last=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+(\.[0-9]+)?$' | sort -V | tail -1)
-          primero=${APP_FILE%% *}
-          h=$(grep -oE '<meta name="app-version" content="v[0-9]+\.[0-9]+\.[0-9]+"' "$primero" | grep -oE 'v[0-9.]+' || true)
           if [ -z "$last" ]; then
             # Primera Release: si el HTML trae número (ej. v0.0.1), se usa ese; si no, v0.1.0.
-            next="${h:-v0.1.0}"
+            primero=${APP_FILE%% *}
+            h0=$(grep -oE '<meta name="app-version" content="v[0-9]+\.[0-9]+\.[0-9]+"' "$primero" | grep -oE 'v[0-9.]+' || true)
+            next="${h0:-v0.1.0}"
           else
             IFS=. read -r X Y Z <<< "${last#v}"
             case "$TIPO" in
@@ -121,15 +121,29 @@ jobs:
             echo "El HTML dice $h, más alto que $next: se usa $h."
             next="$h"
           fi
+          desfase=""
           for f in $APP_FILE; do
             enhtml=$(grep -oE '<meta name="app-version" content="v[0-9.]+"' "$f" | grep -oE 'v[0-9.]+' || true)
             if [ -z "$enhtml" ]; then
               echo "::warning title=Versión en el HTML::$f no tiene <meta name=\"app-version\">. El encabezado no va a mostrar el número sin conexión."
             elif [ "$enhtml" != "$next" ]; then
-              echo "::warning title=Versión en el HTML::$f dice $enhtml pero esta Release es $next. La app va a mostrar el aviso de versión nueva."
-              echo "> ⚠️ $f dice **$enhtml** y la Release es **$next**." >> "$GITHUB_STEP_SUMMARY"
+              desfase="$desfase $f($enhtml)"
             fi
           done
+          # Si el HTML no dice el número de esta Release, NO se crea: la app mostraría
+          # para siempre el aviso de versión nueva sin poder actualizarse.
+          if [ -n "$desfase" ]; then
+            echo "::error title=Release no creada::El HTML no dice $next:$desfase. Si el cambio no toca la app, subilo sin etiqueta (sin Release). Si la toca, escribí $next en <meta name=\"app-version\"> y volvé a subir."
+            {
+              echo "## ⛔ Release $next no creada"
+              echo
+              echo "El número escrito en el HTML no coincide con la Release:$desfase."
+              echo
+              echo "- Si el cambio **no toca la app** (documentación, mapa, etc.), subilo **sin etiqueta**: se publica igual, sin Release."
+              echo "- Si **toca la app**, escribí **$next** en \`<meta name=\"app-version\">\` y volvé a subir con la etiqueta."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           sha=$(git rev-parse HEAD)
           subject=$(git log -1 --pretty=%s)
           echo "Última: ${last:-ninguna} -> Nueva: $next ($TIPO)"
