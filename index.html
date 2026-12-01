@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.17">
+<meta name="app-version" content="v0.0.18">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -150,6 +150,7 @@
   .dt b{display:block;font-size:22px;font-weight:600}.dt span{font-size:12px;color:var(--mut);text-transform:capitalize}
   .badge{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;margin-bottom:4px}
   .b-busca{background:var(--accs);color:#b9472a}.b-incompleta{background:var(--wns);color:#94620a}.b-cerrada{background:var(--oks);color:#2b7656}
+  .b-cambio{background:transparent;border:1px solid currentColor;color:#b9472a;margin-left:6px}
   .hero .badge{margin-bottom:2px}
   .kv.lk{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;cursor:pointer;color:var(--ink);font-size:15px}
   .kv.libre span{color:var(--mut)}.kv.libre{border-top-style:dashed}
@@ -181,7 +182,7 @@
   .aviso{color:var(--acct)}
   .stpb{background:transparent;color:var(--ink)}
   .btn.done{background:var(--accs);border-color:#6b3a22;color:var(--acct)}
-  .b-busca{background:var(--accs);color:#ff9a6b}.b-incompleta{background:var(--wns);color:var(--wn)}.b-cerrada{background:var(--oks);color:var(--ok)}
+  .b-busca{background:var(--accs);color:#ff9a6b}.b-incompleta{background:var(--wns);color:var(--wn)}.b-cerrada{background:var(--oks);color:var(--ok)}.b-cambio{color:#ff9a6b}
   .dt{background:#2e2620}.dt b{color:var(--acc)}
   .av{background:var(--accs);color:var(--acct);box-shadow:0 0 0 1px #6b3a22}
   .estr,.stars button.on{color:var(--wn)}.stars button{color:#4a4037}
@@ -529,9 +530,10 @@ function encaja(f){
 function tarjetaF(f){
   const d = new Date(f.fecha+"T12:00"), o = band(f.org)||{nombre:"?"};
   const sub = f.tipo==="cerrada" ? f.grilla.map(nombreG).join(" + ") : `Organiza ${o.nombre} · ${f.libres===1?"falta 1 banda":"faltan "+f.libres+" bandas"}`;
+  const cb = marcaCambio(f) ? `<span class="badge b-cambio">Cambió</span>` : "";
   return `<button class="item post" data-fecha="${f.id}">
     <div class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString("es-AR",{month:"short"}).replace(".","")}</span></div>
-    <div class="bd"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span>
+    <div class="bd"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span>${cb}
       <div class="t">${esc(lugarN(f)||"Lugar a definir")} · ${esc(f.zona)}</div>
       <div class="s">${esc(sub)}</div>${encaja(f)?`<div class="s" style="color:var(--ok)">✓ Encaja con tu banda</div>`:""}</div><span class="chev">›</span></button>`;
 }
@@ -558,6 +560,7 @@ function vFecha(f){
   $("#main").innerHTML = `
     <div class="hero"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span><h1>${esc(lugarN(f)||"Lugar a definir")}</h1>
       <div class="s">${fdia(f.fecha)} · ${esc(f.hora)} h · ${esc(f.zona)} · ${esc(LOCALES[f.local].split(" (")[0])}</div></div>
+    ${f.cambio && !soy ? `<p class="aviso">La banda que organiza cambió ${esc(cambioTxt(f.cambio))} el ${esc(fdiaC(f.cambio.t))}</p>` : ""}
     ${encaja(f)?`<div class="match" style="padding:12px 18px"><div style="color:var(--ok)">✓ Encaja con tu banda: género, zona y disponibilidad.</div></div>`:""}
     <div class="sec"><h2>Grilla</h2>
       ${f.grilla.map(g=>g.id&&g.id!==m.id&&band(g.id)?`<button class="kv lk" data-det="${g.id}"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza ":""}›</b></button>`:`<div class="kv"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza":""}</b></div>`).join("")}
@@ -573,7 +576,8 @@ function vFecha(f){
     ${f.nota?`<div class="sec"><h2>Nota</h2><p style="margin:0">${esc(f.nota)}</p></div>`:""}
     ${soy&&f.post.length?`<div class="sec"><h2>Se postularon (${f.post.length})</h2>${f.post.map(id=>`<div class="mini"><div class="bd">${esc((band(id)||{nombre:"Banda"}).nombre)}</div>${band(id)?`<button class="btn sm" data-det="${id}">Ver</button>`:""}<button class="btn sm" data-descartar="${id}" ${ocup}>Descartar</button><button class="btn sm pri" data-sumar="${id}" ${f.libres&&!ocup?"":"disabled"}>Sumar</button></div>`).join("")}</div>`:""}
     <div class="sec"><h2>Organiza</h2><button class="kv lk" data-det="${o.id}" ${soy?"disabled":""}><span>${esc(o.nombre)}${soy?" (vos)":""}</span><b>${soy?"":"›"}</b></button></div>`;
-  $("#actin").innerHTML = soy ? `<button class="btn" data-act="borrarF">Quitar publicación</button>`
+  if(f.cambio && !soy) vistoCambio(f);
+  $("#actin").innerHTML = soy ? `<button class="btn" data-act="borrarF">Quitar publicación</button><button class="btn pri" data-act="editarF" ${ocup}>Editar</button>`
     : f.tipo==="cerrada" ? `<button class="btn pri" data-act="compartirF">Compartir</button>${o.wa?`<a class="btn" href="https://wa.me/${esc(o.wa)}" target="_blank" rel="noopener">Escribir</a>`:""}`
     : estoy ? `<button class="btn done" disabled>✓ Estás en la grilla</button>`
     : `<button class="btn ${post?"done":"pri"}" data-act="postular" ${ocup}>${post?"✓ Te postulaste":"Me postulo"}</button>${o.wa?`<a class="btn" href="https://wa.me/${esc(o.wa)}" target="_blank" rel="noopener">Escribir</a>`:o.ig?`<a class="btn" href="https://instagram.com/${esc(o.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
@@ -670,37 +674,60 @@ function vLocales(){
 
 /* Opciones del lugar al publicar: locales de la lista (los de tu zona primero), "A definir" o uno nuevo. */
 function opcionesLoc(sel){
-  const z = me().zona, l = visibles().sort((a,b)=>((b.zona===z)-(a.zona===z)) || a.nombre.localeCompare(b.nombre, "es"));
+  const z = me().zona, ol = sel && sel!=="nuevo" && loc(sel), l = visibles().concat(ol && ol.oculto ? [ol] : []).sort((a,b)=>((b.zona===z)-(a.zona===z)) || a.nombre.localeCompare(b.nombre, "es"));
   const cargando = MODO==="real" && LOC.est!=="ok";
   return `<option value="">A definir</option>${l.map(x=>`<option value="${x.id}" ${x.id===sel?"selected":""}>${esc(x.nombre)} · ${esc(x.zona)}</option>`).join("")}`
     + (cargando ? `<option disabled>${LOC.est==="error" ? "No se pudieron traer los locales" : "Buscando locales…"}</option>` : "")
     + `<option value="nuevo" ${sel==="nuevo"?"selected":""}>＋ Local nuevo</option>`;
 }
-function refrescarSelLoc(){ const s = $("#nLoc"); if(s) s.innerHTML = opcionesLoc(s.value); }
-function formPublicar(){
+function refrescarSelLoc(){ const s = $("#nLoc"); if(s) s.innerHTML = opcionesLoc(s.dataset.ini || s.value); }   // ini: el lugar de la fecha que se edita, hasta que lo cambien
+/* v0.0.18: el mismo formulario sirve para publicar (ed = null) y para editar una fecha propia (ed = la fecha). */
+function formPublicar(ed){
   const m = me(), o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
-  return `<h1>Publicar una fecha</h1><p class="lead">Elegí qué tipo de anuncio es.</p>
-    ${Object.entries(TIPOS).map(([k,t],i)=>`<label class="opt tipo"><span><span class="badge b-${k}">${t}</span><span class="note" style="display:block">${TIPOS_D[k]}</span></span><input type="radio" name="tipo" value="${k}" ${i===0?"checked":""}></label>`).join("")}
-    <div class="two"><div><label class="f">Día</label><input type="date" id="nF" value="${addD(14)}"></div><div><label class="f">Hora</label><input type="text" id="nH" value="21:00"></div></div>
-    <div class="two" id="boxZona"><div><label class="f">Zona</label><select id="nZ">${o(ZONAS.map(z=>[z,z]),m.zona)}</select></div><div><label class="f">Tipo de local</label><select id="nL">${o(Object.entries(LOCALES).map(([k,t])=>[k,t.split(" (")[0]]),"bar")}</select></div></div>
-    <label class="f">Lugar</label><select id="nLoc">${opcionesLoc("")}</select>
-    <div id="boxNuevo" hidden><div class="sec" style="margin-top:12px">
-      <label class="f" style="margin-top:0">Nombre del local</label><input type="text" id="lN" maxlength="80">
-      <div class="two"><div><label class="f">Instagram del local</label><input type="text" id="lI" placeholder="sin @"></div><div><label class="f">Carta (link web o PDF)</label><input type="url" id="lC" placeholder="https://"></div></div>
-      <label class="f">Comida</label><select id="lCo">${Object.entries(COMIDA).map(([k,t])=>`<option value="${k}" ${k==="nc"?"selected":""}>${t}</option>`).join("")}</select>
-      <div><div><label class="f">Acceso para movilidad reducida</label><select id="lA">${Object.entries(SINO).map(([k,t])=>`<option value="${k}" ${k==="nc"?"selected":""}>${t}</option>`).join("")}</select></div><div><label class="f">Baño apto en planta baja</label><select id="lB">${Object.entries(SINO).map(([k,t])=>`<option value="${k}" ${k==="nc"?"selected":""}>${t}</option>`).join("")}</select></div></div>
+  const sl = (obj, sel) => Object.entries(obj).map(([k,t])=>`<option value="${k}" ${k===sel?"selected":""}>${t}</option>`).join("");
+  // Fecha vieja sin local en la lista (no se pasó todavía): se ofrece como local nuevo con sus datos
+  const viejo = ed && !ed.loc && ed.lugar, lx = (viejo && ed.lugarD) || {ig:"", carta:"", comida:"nc", acceso:"nc", bano:"nc"};
+  const e = ed || {tipo:"busca", fecha:addD(14), hora:"21:00", zona:m.zona, local:"bar", loc:"", menores:{t:"ne", h:22}, libres:2, generos:m.generos, pub:0, ticket:0, arr:0, equipo:[], nota:"", grilla:[]};
+  const cerr = e.tipo==="cerrada", selLoc = viejo ? "nuevo" : e.loc, conLoc = !!selLoc && selLoc!=="nuevo";
+  const otras = e.grilla.slice(1).filter(g=>!g.id).map(g=>g.nombre).join(", "), sumadas = e.grilla.slice(1).filter(g=>g.id);
+  const num = v => ed && v ? v : "";
+  return `<h1>${ed ? "Editar la fecha" : "Publicar una fecha"}</h1><p class="lead">${ed ? "Si cambiás el día, la hora o el lugar, las bandas anotadas ven el aviso “Cambió”." : "Elegí qué tipo de anuncio es."}</p>
+    ${Object.entries(TIPOS).map(([k,t])=>`<label class="opt tipo"><span><span class="badge b-${k}">${t}</span><span class="note" style="display:block">${TIPOS_D[k]}</span></span><input type="radio" name="tipo" value="${k}" ${k===e.tipo?"checked":""}></label>`).join("")}
+    <div class="two"><div><label class="f">Día</label><input type="date" id="nF" value="${esc(e.fecha)}"></div><div><label class="f">Hora</label><input type="text" id="nH" value="${esc(e.hora)}"></div></div>
+    <div class="two" id="boxZona" ${conLoc?"hidden":""}><div><label class="f">Zona</label><select id="nZ">${o(ZONAS.map(z=>[z,z]),e.zona)}</select></div><div><label class="f">Tipo de local</label><select id="nL">${o(Object.entries(LOCALES).map(([k,t])=>[k,t.split(" (")[0]]),e.local)}</select></div></div>
+    <label class="f">Lugar</label><select id="nLoc" data-ini="${esc(selLoc)}">${opcionesLoc(selLoc)}</select>
+    <div id="boxNuevo" ${selLoc==="nuevo"?"":"hidden"}><div class="sec" style="margin-top:12px">
+      <label class="f" style="margin-top:0">Nombre del local</label><input type="text" id="lN" maxlength="80" value="${esc(viejo ? ed.lugar : "")}">
+      <div class="two"><div><label class="f">Instagram del local</label><input type="text" id="lI" placeholder="sin @" value="${esc(lx.ig)}"></div><div><label class="f">Carta (link web o PDF)</label><input type="url" id="lC" placeholder="https://" value="${esc(lx.carta)}"></div></div>
+      <label class="f">Comida</label><select id="lCo">${sl(COMIDA, lx.comida)}</select>
+      <div><div><label class="f">Acceso para movilidad reducida</label><select id="lA">${sl(SINO, lx.acceso)}</select></div><div><label class="f">Baño apto en planta baja</label><select id="lB">${sl(SINO, lx.bano)}</select></div></div>
     </div></div>
-    <label class="f">Menores de edad</label><select id="nMe">${Object.entries(MENORES).map(([k,t])=>`<option value="${k}" ${k==="ne"?"selected":""}>${t.replace("{h}","…")}</option>`).join("")}</select>
-    <div id="boxHora" hidden><label class="f">¿Hasta qué hora?</label><input type="number" id="nMh" min="0" max="23" value="22"></div>
-    <label class="f">Otras bandas ya confirmadas</label><input type="text" id="nO" placeholder="Separadas por coma (opcional)">
-    <div id="boxLib"><label class="f">¿Cuántas bandas faltan?</label><input type="number" id="nN" min="1" max="6" value="2"></div>
-    <label class="f">Géneros que buscan</label><div class="chips">${GENEROS.map(g=>`<button class="chip ${m.generos.includes(g)?"on":""}" data-fg="${esc(g)}">${esc(g)}</button>`).join("")}</div>
-    <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000"></div></div>
-    <div id="boxArr"><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70"></div>
-    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip" data-fe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
-    <label class="f">Nota</label><input type="text" id="nNo" maxlength="200" placeholder="Algo más que convenga saber">
-    <div class="acts" style="margin-top:24px"><button class="btn" data-act="back">Cancelar</button><button class="btn pri" data-act="publicarF">Publicar</button></div>`;
+    <label class="f">Menores de edad</label><select id="nMe">${Object.entries(MENORES).map(([k,t])=>`<option value="${k}" ${k===e.menores.t?"selected":""}>${t.replace("{h}","…")}</option>`).join("")}</select>
+    <div id="boxHora" ${e.menores.t==="hasta"?"":"hidden"}><label class="f">¿Hasta qué hora?</label><input type="number" id="nMh" min="0" max="23" value="${e.menores.h}"></div>
+    ${sumadas.length ? `<label class="f">Bandas sumadas desde TOQUE</label><p class="note" style="margin:0">${esc(sumadas.map(nombreG).join(", "))} (siguen en la grilla)</p>` : ""}
+    <label class="f">Otras bandas ya confirmadas</label><input type="text" id="nO" placeholder="Separadas por coma (opcional)" value="${esc(otras)}">
+    <div id="boxLib" ${cerr?"hidden":""}><label class="f">¿Cuántas bandas faltan?</label><input type="number" id="nN" min="1" max="6" value="${cerr ? 1 : e.libres}"></div>
+    <label class="f">Géneros que buscan</label><div class="chips">${GENEROS.map(g=>`<button class="chip ${e.generos.includes(g)?"on":""}" data-fg="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+    <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100" value="${num(e.pub)}"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000" value="${ed ? e.ticket : ""}"></div></div>
+    <div id="boxArr" ${cerr?"hidden":""}><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70" value="${num(e.arr)}"></div>
+    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${e.equipo.includes(k)?"on":""}" data-fe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
+    <label class="f">Nota</label><input type="text" id="nNo" maxlength="200" placeholder="Algo más que convenga saber" value="${esc(e.nota)}">
+    <div class="acts" style="margin-top:24px"><button class="btn" data-act="back">Cancelar</button><button class="btn pri" data-act="publicarF">${ed ? "Guardar cambios" : "Publicar"}</button></div>`;
 }
+/* v0.0.18: marca "Cambió" (día, hora o lugar). La ven las bandas anotadas (en la grilla o postuladas) en la lista hasta que
+   abren la fecha (visto por dispositivo, en localStorage); en la fecha la ve todo el que no organiza. */
+const CAMBIO_N = {dia:"el día", hora:"la hora", lugar:"el lugar"}, CVISTO_KEY = "toque_cvisto";
+const cambioTxt = c => { const l = ["dia","hora","lugar"].filter(k=>c.c.includes(k)).map(k=>CAMBIO_N[k]); return l.length>1 ? l.slice(0,-1).join(", ") + " y " + l[l.length-1] : l[0] || "datos"; };
+const fdiaC = t => new Date(+t||Date.now()).toLocaleDateString("es-AR", {day:"numeric", month:"numeric"});
+function leerCVisto(){ try{ return JSON.parse(localStorage.getItem(CVISTO_KEY)||"{}") || {}; }catch(e){ return {}; } }
+function marcaCambio(f){
+  if(!f.cambio || !S) return false; const m = S.me;
+  if(f.org===m || !(f.grilla.some(g=>g.id===m) || f.post.includes(m))) return false;
+  return leerCVisto()[f.id] !== f.cambio.t;
+}
+function vistoCambio(f){ const v = leerCVisto(); if(v[f.id]===f.cambio.t) return; v[f.id] = f.cambio.t;
+  const ks = Object.keys(v); if(ks.length>200) ks.slice(0, ks.length-200).forEach(k=>delete v[k]);
+  try{ localStorage.setItem(CVISTO_KEY, JSON.stringify(v)); }catch(e){} }
 
 const nGen = () => Q.generos.length;
 const fmt$ = n => "$" + (+n).toLocaleString("es-AR");
@@ -733,7 +760,7 @@ function render(){
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on", b.dataset.tab===tab));
   badgeM(); badgeF();
   if(MODO==="real" && tab==="fechas"){ cargarFechas(false); cargarOtras(false); }
-  if(MODO==="real" && (V.local || V.fecha || V.paso==="publicar" || V.paso==="admin" || (tab==="fechas" && segFL==="locales"))) cargarLocales(false);
+  if(MODO==="real" && (V.local || V.fecha || V.paso==="publicar" || V.paso==="editarF" || V.paso==="admin" || (tab==="fechas" && segFL==="locales"))) cargarLocales(false);
   if(V.fecha && !S.fechas.find(f=>f.id===V.fecha && orgVis(f))) V.fecha = null;
   if(V.detalle){ const bd = band(V.detalle); if(bd) return vDetalle(bd); V.detalle = null; }
   if(V.local){ const l = loc(V.local); if(l && (!l.oculto || ADMIN)) return vLocal(l);
@@ -938,9 +965,12 @@ function vPaso(id){
     <label class="f">Contacto</label><input type="text" id="mC" placeholder="ig, wa o email">
     <label class="f">Equipo propio</label><input type="text" id="mE" placeholder="opcional">
     <div class="acts"><button class="btn pri" data-act="addMus">Anotarme</button></div>`;
-  if(id==="publicar"){ $("#main").innerHTML = formPublicar();
+  if(id==="publicar" || id==="editarF"){
+    const ed = id==="editarF" ? S.fechas.find(x=>x.id===V.editF && x.org===S.me) : null;
+    if(id==="editarF" && !ed){ V = {detalle:null,paso:null,fecha:null,local:null}; return render(); }
+    $("#main").innerHTML = formPublicar(ed); $("#actin").innerHTML = "";
     document.querySelectorAll('[name=tipo]').forEach(r=>r.onchange=()=>{ const c=document.querySelector('[name=tipo]:checked').value==="cerrada"; $("#boxLib").hidden=c; $("#boxArr").hidden=c; });
-    $("#nLoc").onchange=()=>{ const v=$("#nLoc").value; $("#boxNuevo").hidden=v!=="nuevo"; $("#boxZona").hidden=!!v&&v!=="nuevo"; };
+    $("#nLoc").onchange=()=>{ const v=$("#nLoc").value; delete $("#nLoc").dataset.ini; $("#boxNuevo").hidden=v!=="nuevo"; $("#boxZona").hidden=!!v&&v!=="nuevo"; };
     $("#nMe").onchange=()=>{ $("#boxHora").hidden=$("#nMe").value!=="hasta"; };
     return; }
   const pie = V.alta ? (id==="estado" ? `<button class="btn pri" data-act="altaSig">Siguiente</button>` : `<button class="btn" data-act="altaAtras">‹ Atrás</button><button class="btn pri" data-act="altaCrear">Crear mi banda</button>`)
@@ -978,7 +1008,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad"]);   // localidad: v0.0.16
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "16";
+const REGLAS_VER = "18";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1266,10 +1296,16 @@ function fechaDe(id, d){
     lugarD: lugarDe(d.lugarD), libres: entre(d.libres, 0, 6), pub: entre(d.pub, 0, 100000), ticket: redT(d.ticket), arr: entre(d.arr, 0, 100),
     grilla: (Array.isArray(d.grilla) ? d.grilla : []).filter(g=>g && (typeof g.id==="string" || typeof g.nombre==="string")).map(g=>g.id ? {id:g.id} : {nombre:g.nombre}),
     generos: (Array.isArray(d.generos) ? d.generos : []).filter(g=>typeof g==="string"),
-    equipo: Array.isArray(d.equipo) ? d.equipo : [], nota: String(d.nota||""), post: [],
+    equipo: Array.isArray(d.equipo) ? d.equipo : [], nota: String(d.nota||""), post: [], cambio: cambioDe(d.cambio),
     menores: d.menores && MENORES[d.menores.t] ? {t:d.menores.t, h:entre(d.menores.h, 0, 23)} : {t:"ne", h:22}};
   normEqFecha(f);
   return f;
+}
+function cambioDe(c){   // v0.0.18
+  if(!c || !Array.isArray(c.c)) return null;
+  const l = c.c.filter(k=>CAMBIO_N[k]); if(!l.length) return null;
+  const t = c.t && c.t.toMillis ? c.t.toMillis() : (+c.t || 0);
+  return {c:l, t};
 }
 async function cargarFechas(forzar){
   if(MODO!=="real" || !S || !S.alta || FECH.est==="cargando") return;
@@ -1299,9 +1335,16 @@ function estadoFechas(){
     : `<div class="empty">Buscando fechas…</div>`;
 }
 async function publicarFecha(t){
+  // v0.0.18: también guarda los cambios de una fecha propia (V.paso = "editarF", V.editF = id)
+  const ed = V.paso==="editarF" ? S.fechas.find(x=>x.id===V.editF && x.org===S.me) : null;
+  if(V.paso==="editarF" && !ed){ V = {detalle:null,paso:null,fecha:null,local:null}; return render(); }
+  if(ed && POSTING.has(ed.id)) return toast("Esperá un momento: hay un cambio en camino");
+  if(ed && MODO==="real" && LOC.est!=="ok") return toast("Esperá un momento: estoy trayendo los locales");
   const b = me(), fe = $("#nF").value; if(!fe || fe<hoy()) return toast("Elegí un día desde hoy");
   const tipo = document.querySelector('[name=tipo]:checked').value, otras = $("#nO").value.split(",").map(x=>x.trim().slice(0,60)).filter(Boolean);
+  const sumadas = ed ? ed.grilla.slice(1).filter(g=>g.id) : [];
   if(otras.length>6) return toast("Hasta 6 bandas confirmadas además de la tuya");
+  if(1 + sumadas.length + otras.length > 14) return toast("La grilla puede tener hasta 14 bandas");
   const gs = [...document.querySelectorAll("[data-fg].on")].map(x=>x.dataset.fg); if(!gs.length) return toast("Marcá al menos un género");
   const lv = $("#nLoc").value; let l = null, ld = null, nom = "", zona = $("#nZ").value, tl = $("#nL").value, dup = false;
   if(lv==="nuevo"){ nom = $("#lN").value.trim().slice(0,80); if(!nom) return toast("Poné el nombre del local");
@@ -1312,15 +1355,22 @@ async function publicarFecha(t){
     if(!l && MODO!=="real"){ l = Object.assign({id:"l"+Date.now(), nombre:nom, zona, tipo:tl, res:[]}, ld); S.locales.push(l); } }
   else if(lv) l = loc(lv);
   if(l){ zona = l.zona; tl = l.tipo; nom = l.nombre; }
-  const f = {id:"f"+Date.now(), tipo, org:b.id, fecha:fe, hora:($("#nH").value.trim()||"21:00").slice(0,10), zona, local:tl, loc:l?l.id:"", lugar:nom, lugarD:null,
-    grilla:[{id:b.id}, ...otras.map(n=>({nombre:n}))], libres: tipo==="cerrada" ? 0 : entre($("#nN").value||1, 1, 6), generos:gs,
+  const f = {id: ed ? ed.id : "f"+Date.now(), tipo, org:b.id, fecha:fe, hora:($("#nH").value.trim()||"21:00").slice(0,10), zona, local:tl, loc:l?l.id:"", lugar:nom, lugarD:null,
+    grilla:[{id:b.id}, ...sumadas, ...otras.map(n=>({nombre:n}))], libres: tipo==="cerrada" ? 0 : entre($("#nN").value||1, 1, 6), generos:gs,
     pub:entre($("#nP").value, 0, 100000), ticket:avisoT($("#nT").value, TICKET), arr: tipo==="cerrada" ? 0 : entre($("#nA").value, 0, 100),
     equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe), nota:$("#nNo").value.trim().slice(0,200),
-    menores:{t:$("#nMe").value, h:entre($("#nMh").value||22, 0, 23)}, post:[]};
+    menores:{t:$("#nMe").value, h:entre($("#nMh").value||22, 0, 23)}, post: ed ? ed.post : [], cambio: ed ? ed.cambio : null};
+  // Qué cambió para las bandas anotadas (día, hora, lugar). Un local nuevo siempre es otro lugar.
+  const lugarCambio = () => (lv==="nuevo" && !dup && !l) ? !viejoMismo(ed, nom, zona) : (f.loc || ed.loc) ? f.loc!==ed.loc : !mismoNom(f.lugar, ed.lugar);
+  const cambios = !ed ? [] : ["dia","hora","lugar"].filter(k=> k==="dia" ? f.fecha!==ed.fecha : k==="hora" ? f.hora!==ed.hora : lugarCambio());
+  if(ed && !cambios.length && lv!=="nuevo" && JSON.stringify(CAMPOS_F.map(k=>k==="lugarD" ? null : f[k]))===JSON.stringify(CAMPOS_F.map(k=>k==="lugarD" ? null : ed[k]))){
+    V = {detalle:null,paso:null,fecha:ed.id,local:null}; toast("No hubo cambios"); render(); scrollTo(0,0); return; }
+  if(cambios.length) f.cambio = {c:[...new Set([...(ed.cambio ? ed.cambio.c : []), ...cambios])].sort((a,b)=>["dia","hora","lugar"].indexOf(a)-["dia","hora","lugar"].indexOf(b)), t:Date.now()};
   if(MODO==="real"){
-    t.disabled = true; t.textContent = "Publicando…";
+    t.disabled = true; t.textContent = ed ? "Guardando…" : "Publicando…";
+    if(ed) POSTING.add(ed.id);
     try{
-      const F = FB.F, bt = F.writeBatch(FB.db), ref = F.doc(F.collection(FB.db, "fechas")), d = {};
+      const F = FB.F, bt = F.writeBatch(FB.db), ref = ed ? F.doc(FB.db, "fechas", ed.id) : F.doc(F.collection(FB.db, "fechas")), d = {};
       let nuevoL = null;
       if(lv==="nuevo" && !l){   // local nuevo: se crea en el mismo lote que la fecha
         const lref = F.doc(F.collection(FB.db, "locales")), dl = Object.assign({nombre:nom, zona, tipo:tl}, ld);
@@ -1328,13 +1378,23 @@ async function publicarFecha(t){
         nuevoL = localDe(lref.id, Object.assign({creador:b.id, por:b.id}, dl)); f.loc = lref.id;
       }
       CAMPOS_F.forEach(k=>d[k] = f[k]); delete d.lugarD;
-      d.creada = F.serverTimestamp(); d.actualizada = F.serverTimestamp();
-      bt.set(ref, d); await bt.commit(); f.id = ref.id;
+      d.actualizada = F.serverTimestamp();
+      if(ed){   // editar: creada queda como estaba; el lugar viejo (lugarD) se quita; la marca de cambio con la hora del servidor
+        delete d.org; if(ed.lugarD) d.lugarD = F.deleteField();
+        if(cambios.length) d.cambio = {c:f.cambio.c, t:F.serverTimestamp()};
+        bt.update(ref, d);
+      } else { d.creada = F.serverTimestamp(); bt.set(ref, d); }
+      await bt.commit(); f.id = ref.id;
       if(nuevoL) S.locales.push(nuevoL);
-    }catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Publicar"; } return; }
+    }catch(e){ console.error(e); toast(errTxt(e)); if(ed) POSTING.delete(ed.id); if(document.body.contains(t)){ t.disabled = false; t.textContent = ed ? "Guardar cambios" : "Publicar"; } return; }
+    if(ed) POSTING.delete(ed.id);
   }
+  if(ed){ Object.assign(ed, f); if(MODO!=="real") save(); else badgeF(); V={detalle:null,paso:null,fecha:ed.id,local:null}; tab="fechas"; segFL="fechas";
+    toast(cambios.length ? "Cambios guardados: las bandas anotadas ven que cambió " + cambioTxt({c:cambios}) : "Cambios guardados"); render(); scrollTo(0,0); return; }
   S.fechas.push(f); if(MODO!=="real") save(); else badgeF(); V={detalle:null,paso:null,fecha:f.id}; tab="fechas"; segFL="fechas"; toast(dup ? "Fecha publicada en " + nom + " (ese local ya estaba cargado)" : "Fecha publicada"); render(); scrollTo(0,0);
 }
+/* v0.0.18: fecha vieja sin local que se pasa a uno nuevo con el mismo nombre y zona: no es un cambio de lugar. */
+const viejoMismo = (ed, nom, zona) => !ed.loc && !!ed.lugar && mismoNom(ed.lugar, nom) && ed.zona===zona;
 async function postular(f){
   const m = me(); if(POSTING.has(f.id)) return;
   const quitar = f.post.includes(m.id), F = FB.F, ref = F.doc(FB.db, "postulaciones", f.id + "_" + m.id), o = band(f.org) || {nombre:"la banda que organiza"};
@@ -1407,7 +1467,7 @@ async function cargarLocales(forzar){
     misReportes();   // v0.0.12: para mostrar "Ya la reportaste"
   }catch(e){ console.error(e); LOC = {est:"error", t:0, err:errTxt(e)}; }
   if(MODO!=="real") return;
-  if(V.paso==="publicar") refrescarSelLoc();
+  if(V.paso==="publicar" || V.paso==="editarF") refrescarSelLoc();
   else if(V.paso==="admin"){ pintarAdmin(); if(V.local && !V.detalle) render(); }
   else if(!V.paso && !V.detalle && (V.local || V.fecha || (tab==="fechas" && segFL==="locales"))) render();
   migrarLugares();
@@ -1858,6 +1918,18 @@ async function cargarAdmin(forzar){
   }catch(e){ console.error(e); ADM = {est:"error", reps:[], admins:[], t:0, err:errTxt(e)}; }
   pintarAdmin();
 }
+/* v0.0.18: lista de locales de Administración (búsqueda sin tildes; los ocultos primero; hasta 40 a la vista). */
+let ADM_LQ = "";
+function listaLocA(){
+  const q = sinTilde(ADM_LQ), todos = (S.locales||[]);
+  const l = todos.filter(x=>!q || sinTilde(x.nombre + " " + x.zona + " " + LOCALES[x.tipo]).includes(q))
+    .sort((a,b)=>(b.oculto-a.oculto) || a.nombre.localeCompare(b.nombre, "es")), MAX = 40;
+  if(!todos.length) return `<p class="note" style="margin:0">Todavía no hay locales cargados.</p>`;
+  if(!l.length) return `<p class="note" style="margin:0">Ningún local coincide con “${esc(ADM_LQ.trim())}”.</p>`;
+  return l.slice(0, MAX).map(x=>`<div class="rev"><div><b>${esc(x.nombre)}</b>${x.oculto ? ' <span class="sinrec">oculto</span>' : ""}</div><div class="note">${esc(x.zona)} · ${esc(LOCALES[x.tipo].split(" (")[0])} · ${x.res.length} exp.</div>
+    <div class="acts" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-loc="${x.id}">Ver</button><button class="btn sm" data-act="editLocalA" data-id="${x.id}">Editar</button><button class="btn sm" data-act="ocultarL" data-id="${x.id}">${x.oculto ? "Volver a mostrar" : "Ocultar"}</button></div></div>`).join("")
+    + `<p class="note" style="margin:8px 0 0">${l.length > MAX ? "Se ven " + MAX + " de " + l.length + ": buscá para encontrar el resto." : l.length + " local" + (l.length!==1 ? "es" : "") + (q ? " encontrado" + (l.length!==1 ? "s" : "") : " en total") + "."}</p>`;
+}
 function vAdmin(){
   if(!ADMIN){ V.paso = null; return render(); }
   $("#main").innerHTML = `<h1>Administración</h1><p class="lead">Solo la ven los administradores. <button class="lk2" style="color:var(--acc)" data-act="actualizarAdm">Actualizar</button></p>${avisoReglas()}<div id="admIn"></div>`;
@@ -1879,10 +1951,11 @@ function pintarAdmin(){
         <div class="acts" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap">${r ? `<button class="btn sm" data-act="borrarResA" data-r="${rid}">Borrar reseña</button>` : ""}<button class="btn sm" data-act="descartarRep" data-r="${rid}">${r ? "Descartar reportes" : "Quitar de la lista"}</button>${l ? `<button class="btn sm" data-loc="${l.id}">Ver local</button>` : ""}</div></div>`; }).join("")
       || `<p class="note" style="margin:0">No hay reseñas reportadas.</p>`; }
   h += `</div>`;
-  const oc = (S.locales||[]).filter(l=>l.oculto);
-  h += `<div class="sec"><h2>Locales ocultos</h2>${LOC.est!=="ok" ? `<p class="note" style="margin:0">${LOC.est==="error" ? esc(LOC.err||"No se pudieron traer los locales.") : "Buscando locales…"}</p>`
-    : oc.length ? oc.map(l=>`<div class="mini"><div class="bd">${esc(l.nombre)}<div class="note">${esc(l.zona)} · ${l.res.length} exp.</div></div><button class="btn sm" data-loc="${l.id}">Ver</button><button class="btn sm" data-act="ocultarL" data-id="${l.id}">Volver a mostrar</button></div>`).join("")
-    : `<p class="note" style="margin:0">Ninguno. Para ocultar un local, abrilo desde Mejores locales y tocá “Ocultar local”.</p>`}</div>`;
+  // v0.0.18: Locales (todos, también los ocultos): agregar, editar, ocultar o mostrar; Ver abre el local (reputación e historial).
+  h += `<div class="sec"><h2>Locales</h2>${LOC.est!=="ok" ? `<p class="note" style="margin:0">${LOC.est==="error" ? esc(LOC.err||"No se pudieron traer los locales.") : "Buscando locales…"}</p>`
+    : `<input type="text" inputmode="search" id="admLq" placeholder="Buscar por nombre, zona o tipo" value="${esc(ADM_LQ)}" autocomplete="off"><div id="admLl" style="margin-top:10px">${listaLocA()}</div>`}
+    <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="nuevoLocal">＋ Agregar local</button></div>
+    <p class="note" style="margin:8px 0 0">Las bandas también pueden sumar y corregir locales. Cada edición guarda una copia de cómo estaba: abrí el local (Ver) → Historial de cambios para restaurarla.</p></div>`;
   // v0.0.15 (4.1b): bandas ocultas (y ocultarse uno mismo).
   const ob = S.bandas.filter(b=>b.oculta && b.id!==S.me).sort((a,b)=>a.nombre.localeCompare(b.nombre, "es")), yoOc = !!me().oculta;
   h += `<div class="sec"><h2>Bandas ocultas</h2>
@@ -1902,9 +1975,10 @@ function pintarAdmin(){
   h += `<div class="sec"><h2>Administradores</h2>${ADM.est!=="ok" ? `<p class="note" style="margin:0">${ADM.est==="error" ? "No se pudo traer la lista." : "Buscando…"}</p>`
     : ADM.admins.map(a=>`<div class="mini"><div class="bd">${esc(a.id===S.me ? (me().nombre || "Tu cuenta") + " (vos)" : (band(a.id)||{}).nombre || a.nombre || "Cuenta sin banda")}</div>${a.id===S.me ? "" : `<button class="x" data-act="quitarAdm" data-id="${a.id}" title="Quitar" aria-label="Quitar">✕</button>`}</div>`).join("")}
     <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="hojaAdm">＋ Sumar administrador</button></div>
-    <p class="note" style="margin:8px 0 0">Un administrador borra reseñas, oculta locales y bandas, importa y edita bandas precargadas y suma o quita administradores. Nadie puede quitarse a sí mismo.</p></div>`;
+    <p class="note" style="margin:8px 0 0">Un administrador borra reseñas, suma, edita y oculta locales, oculta bandas, importa y edita bandas precargadas y suma o quita administradores. Nadie puede quitarse a sí mismo.</p></div>`;
   h += `<div class="sec"><h2>Bandas precargadas</h2><button class="opt" data-act="irImportar" style="margin:0">Importar, editar y copiar links<span class="chev">›</span></button></div>`;
   el.innerHTML = h;
+  const q = $("#admLq"); if(q) q.oninput = ()=>{ ADM_LQ = q.value; const ll = $("#admLl"); if(ll) ll.innerHTML = listaLocA(); };
 }
 async function reportesDe(rid){
   const F = FB.F, s = await F.getDocs(F.query(F.collection(FB.db, "reportes"), F.where("res", "==", rid))), l = [];
@@ -2357,7 +2431,7 @@ document.addEventListener("click", e=>{
   else if(d.del){ b[d.del].splice(+d.i,1); V.lkEdit=V.shEdit=null; save(); render(); }
   else if(d.act){
     const a = d.act;
-    if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else if(V.paso==="admin" && (V.local||V.detalle)){ V.local=null; V.detalle=null; } else if(V.paso==="importar" && !V.detalle && ADMIN) V.paso="admin"; else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
+    if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else if(V.paso==="admin" && (V.local||V.detalle)){ V.local=null; V.detalle=null; } else if(V.paso==="importar" && !V.detalle && ADMIN) V.paso="admin"; else if(V.paso==="editarF"){ tab="fechas"; V={detalle:null,paso:null,fecha:V.editF,local:null}; } else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
     else if(a==="postular" && MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) postular(f); }
     else if(a==="postular"){ const f=S.fechas.find(x=>x.id===V.fecha); tog(f.post,b.id); save(); toast(f.post.includes(b.id)?"Te postulaste: le avisamos a "+band(f.org).nombre:"Postulación retirada"); render(); }
     else if(a==="compartirF"){ const f=S.fechas.find(x=>x.id===V.fecha); const txt=`Próximo toque: ${f.grilla.map(nombreG).join(" + ")} · ${fdia(f.fecha)} ${f.hora} h · ${f.lugar} (${f.zona})`; try{ navigator.clipboard.writeText(txt).then(()=>toast("Texto copiado para compartir"),()=>toast(txt)); }catch(x){ toast(txt); } }
@@ -2365,6 +2439,8 @@ document.addEventListener("click", e=>{
       if(MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) borrarReal(f, t); return; }
       S.fechas=S.fechas.filter(x=>x.id!==V.fecha); save(); V={detalle:null,paso:null,fecha:null}; tab="fechas"; toast("Publicación quitada"); render(); }
     else if(a==="publicarF") publicarFecha(t);
+    else if(a==="editarF"){ const f=S.fechas.find(x=>x.id===V.fecha); if(!f || f.org!==S.me || POSTING.has(f.id)) return; V={detalle:null,paso:"editarF",fecha:null,local:null,editF:f.id}; render(); scrollTo(0,0); }
+    else if(a==="editLocalA"){ const l=loc(t.dataset.id); if(l) hojaLocal(l); }
     else if(a==="actualizarF"){ e.preventDefault(); cargarFechas(true); render(); }
     else if(a==="carta"){ hojaCarta(t.dataset.url); }
     else if(a==="exp"){ hojaExp(loc(V.local)); }
@@ -2456,8 +2532,8 @@ function atras(){
   if(V.alta) return salirApp();
   const v = q("#hd [data-act=back]");
   if(v){
-    if(ATRAS.sucioM && (V.paso==="publicar" || V.paso==="importar"))
-      return preguntar(V.paso==="publicar" ? "¿Descartar la fecha que estabas cargando?" : "¿Descartar lo que estabas importando?", "Seguir", "Descartar", ()=>v.click());
+    if(ATRAS.sucioM && (V.paso==="publicar" || V.paso==="editarF" || V.paso==="importar"))
+      return preguntar(V.paso==="publicar" ? "¿Descartar la fecha que estabas cargando?" : V.paso==="editarF" ? "¿Descartar los cambios de la fecha?" : "¿Descartar lo que estabas importando?", "Seguir", "Descartar", ()=>v.click());
     return v.click();
   }
   while(ATRAS.pila.length){ const t = ATRAS.pila.pop(); if(t!==tab){ tab = t; V = {detalle:null,paso:null,fecha:null,local:null}; render(); scrollTo(0,0); return; } }

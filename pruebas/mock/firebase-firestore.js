@@ -1,7 +1,7 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
-// Desde v0.0.13: deleteField, campos de bandas (bandaValida), config (solo admin) y reglasVer; window.__REGLAS_VIEJAS simula
+// v0.0.18: fechas con cambio; serverTimestamp también dentro de mapas; update quita los deleteField. Desde v0.0.13: deleteField, campos de bandas (bandaValida), config (solo admin) y reglasVer; window.__REGLAS_VIEJAS simula
 // Desde v0.0.14: usuarios/{uid} (solo la propia cuenta; con __REGLAS_VIEJAS, sin permiso).
 // Desde v0.0.16: reglasVer/16, localidad en bandas (no con __REGLAS_VIEJAS) y ocAviso en config.
 // Desde v0.0.15: reglasVer/15; ocultas/{id} (solo admin, banda existente; con __REGLAS_VIEJAS, sin permiso) y eqNota hasta 600.
@@ -23,7 +23,7 @@ const ts = v => v && v.__ts ? {toDate:()=>new Date(v.__ts), toMillis:()=>v.__ts}
 const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) return ts(o); if(Array.isArray(o)) return o.map(wrap); const r = {}; for(const k in o) r[k] = wrap(o[k]); return r; };
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ const db = load();
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/16")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/18")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ if(qr.path==="ocultas" && window.__REGLAS_VIEJAS) throw perm("ocultas"); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -31,7 +31,7 @@ export async function getDocs(qr){ if(qr.path==="ocultas" && window.__REGLAS_VIE
     if(c.k==="o") l.sort((a,b)=>{ const x=a[1][c.f], y=b[1][c.f], vx = x&&x.__ts||x, vy = y&&y.__ts||y; return (vx>vy?1:vx<vy?-1:0) * (c.d==="desc"?-1:1); });
     if(c.k==="l") l = l.slice(0, c.n); }
   const docs = l.map(([k,d])=>snap(k, d)); return {docs, size:docs.length, empty:!docs.length, forEach:f=>docs.forEach(f)}; }
-const fill = (d, now) => { const r = {}; for(const k in d) r[k] = d[k]===TS ? {__ts: now} : d[k]; return r; };
+const fill = (d, now) => { const r = {}; for(const k in d) r[k] = d[k]===TS ? {__ts: now} : (d[k] && typeof d[k]==="object" && !Array.isArray(d[k]) && !d[k].__ts ? fill(d[k], now) : d[k]); return r; };
 const sinDel = o => { for(const k in o) if(o[k]===DEL) delete o[k]; return o; };
 function perm(m){ const e = new Error("permission " + m); e.code = "permission-denied"; return e; }
 function check(before, after, ops){
@@ -40,7 +40,7 @@ function check(before, after, ops){
     const nv = after[o.path], old = before[o.path];
     if(col==="fechas" && o.op!=="delete"){
       if(nv.org!==uid) throw perm("fecha org");
-      const allowed = ['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada'];
+      const allowed = ['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio'];
       for(const k in nv) if(!allowed.includes(k)) throw perm("fecha campo " + k);
       if(nv.loc && !after["locales/" + nv.loc]) throw perm("fecha loc inexistente");
       if(old && old.org!==uid) throw perm("fecha ajena");
@@ -88,7 +88,7 @@ function check(before, after, ops){
 }
 function apply(ops){ const before = load(), after = JSON.parse(JSON.stringify(before)), now = Date.now();
   for(const o of ops){ if(o.op==="set") after[o.path] = sinDel(o.merge ? Object.assign({}, after[o.path]||{}, fill(o.d, now)) : fill(o.d, now));
-    else if(o.op==="update"){ if(!after[o.path]) { const e = new Error("not-found"); e.code = "not-found"; throw e; } after[o.path] = Object.assign({}, after[o.path], fill(o.d, now)); }
+    else if(o.op==="update"){ if(!after[o.path]) { const e = new Error("not-found"); e.code = "not-found"; throw e; } after[o.path] = sinDel(Object.assign({}, after[o.path], fill(o.d, now))); }
     else if(o.op==="delete") delete after[o.path]; }
   if(window.__FAIL) { const e = window.__FAIL; window.__FAIL = null; throw e; }
   check(before, after, ops); store(after); window.__WRITES.push(...ops.map(o=>o.op + " " + o.path)); }
