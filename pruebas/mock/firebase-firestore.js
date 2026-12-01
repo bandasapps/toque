@@ -1,6 +1,7 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.0.19: reglasVer/19 y genBusco en bandas (no con __REGLAS_VIEJAS).
 // v0.0.18: fechas con cambio; serverTimestamp también dentro de mapas; update quita los deleteField. Desde v0.0.13: deleteField, campos de bandas (bandaValida), config (solo admin) y reglasVer; window.__REGLAS_VIEJAS simula
 // Desde v0.0.14: usuarios/{uid} (solo la propia cuenta; con __REGLAS_VIEJAS, sin permiso).
 // Desde v0.0.16: reglasVer/16, localidad en bandas (no con __REGLAS_VIEJAS) y ocAviso en config.
@@ -23,7 +24,7 @@ const ts = v => v && v.__ts ? {toDate:()=>new Date(v.__ts), toMillis:()=>v.__ts}
 const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) return ts(o); if(Array.isArray(o)) return o.map(wrap); const r = {}; for(const k in o) r[k] = wrap(o[k]); return r; };
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ const db = load();
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/18")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/19")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ if(qr.path==="ocultas" && window.__REGLAS_VIEJAS) throw perm("ocultas"); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -68,8 +69,8 @@ function check(before, after, ops){
     if(col==="admins" && o.op!=="delete" && (!admin || old || !before["bandas/" + id] || nv.por!==uid)) throw perm("sumar admin");
     if(col==="admins" && o.op==="delete" && (!admin || id===uid)) throw perm("quitar admin");
     if(col==="bandas" && o.op!=="delete" && !old && !nv.acepto) throw perm("banda sin acepto");
-    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad'];
-      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad")));
+    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco'];
+      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad" || k==="genBusco")));
       if(bad.length) throw perm("banda campos " + bad.join(","));
       if(!nv.creada) throw perm("banda sin creada"); }
     if(col==="config" && o.op!=="delete"){ const t = nv.ticket || {};

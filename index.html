@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.18">
+<meta name="app-version" content="v0.0.19">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -280,6 +280,9 @@ const ZALIAS = Object.assign({}, ZALIAS0);
 const zk = z => String(z||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const nz = z => { z = String(z||"").trim(); return ZONAS.includes(z) ? z : (ZALIAS[zk(z)] || z); };
 /* Localidad de la banda (v0.0.16), solo si está en el alcance de su zona. */
+/* v0.0.19: géneros que la banda busca en sus fechas (Mi banda → Lo básico). Sin marcar, las fechas nuevas usan los de la banda. */
+const genBuscoB = b => ((b && b.genBusco) || []).filter(g=>GENEROS.includes(g)).slice(0,16);
+const genFechas = b => genBuscoB(b).length ? genBuscoB(b) : b.generos.slice();
 const locB = b => b && b.localidad && (ZONA_AL[b.zona]||[]).includes(b.localidad) ? b.localidad : "";
 const zonaB = b => b.zona + (locB(b) ? " · " + locB(b) : "");
 const zonaTxt = z => z + (ZONA_D[z] ? " (" + ZONA_D[z] + ")" : "");
@@ -535,7 +538,7 @@ function tarjetaF(f){
     <div class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString("es-AR",{month:"short"}).replace(".","")}</span></div>
     <div class="bd"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span>${cb}
       <div class="t">${esc(lugarN(f)||"Lugar a definir")} · ${esc(f.zona)}</div>
-      <div class="s">${esc(sub)}</div>${encaja(f)?`<div class="s" style="color:var(--ok)">✓ Encaja con tu banda</div>`:""}</div><span class="chev">›</span></button>`;
+      <div class="s">${esc(sub)}</div>${f.tipo!=="cerrada" && f.generos.length ? `<div class="s">Busca: ${esc(f.generos.slice(0,4).join(" · "))}${f.generos.length>4?" …":""}</div>` : ""}${encaja(f)?`<div class="s" style="color:var(--ok)">✓ Encaja con tu banda</div>`:""}</div><span class="chev">›</span></button>`;
 }
 function vFechas(){
   const m = me();
@@ -687,7 +690,7 @@ function formPublicar(ed){
   const sl = (obj, sel) => Object.entries(obj).map(([k,t])=>`<option value="${k}" ${k===sel?"selected":""}>${t}</option>`).join("");
   // Fecha vieja sin local en la lista (no se pasó todavía): se ofrece como local nuevo con sus datos
   const viejo = ed && !ed.loc && ed.lugar, lx = (viejo && ed.lugarD) || {ig:"", carta:"", comida:"nc", acceso:"nc", bano:"nc"};
-  const e = ed || {tipo:"busca", fecha:addD(14), hora:"21:00", zona:m.zona, local:"bar", loc:"", menores:{t:"ne", h:22}, libres:2, generos:m.generos, pub:0, ticket:0, arr:0, equipo:[], nota:"", grilla:[]};
+  const e = ed || {tipo:"busca", fecha:addD(14), hora:"21:00", zona:m.zona, local:"bar", loc:"", menores:{t:"ne", h:22}, libres:2, generos:genFechas(m), pub:0, ticket:0, arr:0, equipo:[], nota:"", grilla:[]};
   const cerr = e.tipo==="cerrada", selLoc = viejo ? "nuevo" : e.loc, conLoc = !!selLoc && selLoc!=="nuevo";
   const otras = e.grilla.slice(1).filter(g=>!g.id).map(g=>g.nombre).join(", "), sumadas = e.grilla.slice(1).filter(g=>g.id);
   const num = v => ed && v ? v : "";
@@ -708,6 +711,7 @@ function formPublicar(ed){
     <label class="f">Otras bandas ya confirmadas</label><input type="text" id="nO" placeholder="Separadas por coma (opcional)" value="${esc(otras)}">
     <div id="boxLib" ${cerr?"hidden":""}><label class="f">¿Cuántas bandas faltan?</label><input type="number" id="nN" min="1" max="6" value="${cerr ? 1 : e.libres}"></div>
     <label class="f">Géneros que buscan</label><div class="chips">${GENEROS.map(g=>`<button class="chip ${e.generos.includes(g)?"on":""}" data-fg="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+    <p class="note" style="margin:8px 0 0">${ed ? "Tocá para quitar o agregar." : genBuscoB(m).length ? "Vienen de Mi banda → Lo básico → Géneros que buscás en tus fechas. Tocá para quitar o agregar." : "Vienen los de tu banda. Tocá para quitar o agregar; para que vengan otros, cargalos en Mi banda → Lo básico."}</p>
     <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100" value="${num(e.pub)}"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000" value="${ed ? e.ticket : ""}"></div></div>
     <div id="boxArr" ${cerr?"hidden":""}><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70" value="${num(e.arr)}"></div>
     <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${e.equipo.includes(k)?"on":""}" data-fe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
@@ -924,6 +928,8 @@ function vPaso(id){
   if(id==="basico") h += `<h1>Lo básico</h1><p class="lead">Lo mínimo para aparecer en las búsquedas.</p>
     <label class="f">Nombre de la banda</label><input type="text" id="bN" maxlength="60" value="${esc(b.nombre)}">
     <label class="f">Géneros</label>${chipsH(GENEROS.map(g=>[g,g]), b.generos, "bg")}
+    <label class="f">Géneros que buscás en tus fechas <span style="font-weight:400;color:var(--mut)">opcional</span></label>${chipsH(GENEROS.map(g=>[g,g]), genBuscoB(b), "bgb")}
+    <p class="note">Pueden ser otros que los de tu banda. Vienen marcados al publicar una fecha y en cada fecha los podés quitar o agregar. Sin marcar, se usan los de tu banda.</p>
     <label class="f">Zona</label><select id="bZ">${o((ZONAS.includes(b.zona) ? [] : [["", b.zona ? "Elegí tu zona (antes: " + b.zona + ")" : "Elegí tu zona"]]).concat(ZONAS.map(z=>[z,zonaTxt(z)])), ZONAS.includes(b.zona) ? b.zona : "")}</select>
     <div id="boxLoc">${locH(b)}</div>
     <label class="f">WhatsApp</label><input type="text" id="bW" maxlength="30" value="${esc(b.wa)}" placeholder="549…">
@@ -1006,9 +1012,9 @@ let guardado = "ok", tGuardar = 0, nSubida = 0;
    Firestore protege por documento, no por campo. */
 const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr"];
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
-const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad"]);   // localidad: v0.0.16
+const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco"]);   // localidad: v0.0.16 · genBusco: v0.0.19
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "18";
+const REGLAS_VER = "19";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1124,6 +1130,7 @@ async function cargarBanda(u){
   const b = {id:u.uid, nombre:"", generos:[], zona:ZONAS[0], wa:"", ig:"", mail:u.email||"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[]};
   if(d) CAMPOS.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
   b.localidad = d && typeof d.localidad==="string" ? d.localidad : "";   // v0.0.16 (4.1c)
+  b.genBusco = d && Array.isArray(d.genBusco) ? d.genBusco.filter(g=>typeof g==="string") : [];   // v0.0.19
   normLinks(b);
   if(Array.isArray(q.musicos)) b.musicos = q.musicos;
   if(Array.isArray(q.equipoZonas)) b.equipoZonas = q.equipoZonas;
@@ -1171,6 +1178,8 @@ async function subir(crear){
   pub.equipoZonas = ap.length ? b.equipoZonas.filter(z=>ZONAS.includes(z)) : [];
   // v0.0.16 (4.1c): localidad del alcance (si no eligió, el campo no va: así las bandas sin localidad no dependen de las reglas nuevas)
   if(locB(b)) pub.localidad = locB(b); else if(!crear) pub.localidad = F.deleteField();
+  // v0.0.19: géneros que busca en sus fechas (vacío = los de la banda; igual que localidad, si no hay, el campo no va)
+  const gb = genBuscoB(b); if(gb.length) pub.genBusco = gb; else if(!crear) pub.genBusco = F.deleteField();
   const rec = crear ? S.reclamo : null;
   if(crear){ pub.creada = F.serverTimestamp(); pub.acepto = PRIV_VER;
     const inv = leerInv(); if(inv && inv.t==="g" && inv.de!==uid) pub.invito = String(inv.de).slice(0,40);
@@ -2426,6 +2435,7 @@ document.addEventListener("click", e=>{
   else if(d.like && MODO==="real"){ interes(d.like); }
   else if(d.like){ tog(b.likes,d.like); save(); if(b.likes.includes(d.like)&&band(d.like).likes.includes(b.id)) toast("🤝 ¡Match con "+band(d.like).nombre+"!"); render(); }
   else if(d.bg){ tog(b.generos,d.bg); t.classList.toggle("on"); save(); }
+  else if(d.bgb){ b.genBusco = genBuscoB(b); tog(b.genBusco,d.bgb); t.classList.toggle("on"); save(); }   // v0.0.19
   else if(d.ez){ tog(b.equipoZonas,d.ez); t.classList.toggle("on"); save(); }
   else if(d.est){ b.estado=d.est; save(); render(); }
   else if(d.del){ b[d.del].splice(+d.i,1); V.lkEdit=V.shEdit=null; save(); render(); }

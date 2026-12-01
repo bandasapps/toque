@@ -44,6 +44,7 @@ rules_version = '2';
 // reglasVer pasa a 16.
 // v0.0.18: la banda que organiza edita su fecha (ya podía actualizarla). Campo opcional cambio = {c: lista de 1 a 3 de
 // 'dia' / 'hora' / 'lugar', t: momento del cambio}: la marca "Cambió" que ven las demás bandas. reglasVer pasa a 18.
+// v0.0.19: la banda puede guardar genBusco (géneros que busca en sus fechas; lista de hasta 16, opcional). reglasVer pasa a 19.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -69,7 +70,7 @@ service cloud.firestore {
       return exists(p) ? get(p).data.get('zonas', [get(p).data.zona]) : [];
     }
     function bandaValida(d) {
-      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad'])
+      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco'])
         && d.keys().hasAll(['nombre','generos','zona','estado','creada','actualizada'])
         && texto(d.nombre, 60) && d.nombre.size() > 0
         && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
@@ -85,6 +86,7 @@ service cloud.firestore {
         && zonasValidas(d.get('equipoZonas', []))
         && texto(d.get('acepto', ''), 10) && texto(d.get('invito', ''), 40)
         && texto(d.get('localidad', ''), 40)
+        && d.get('genBusco', []) is list && d.get('genBusco', []).size() <= 16
         && d.actualizada == request.time;
     }
     function equipoValido(d) {
@@ -325,7 +327,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '18';
+      allow get: if ingresado() && v == '19';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {
