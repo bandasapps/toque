@@ -3,11 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.1.4">
+<meta name="app-version" content="v0.1.5">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
 <link rel="apple-touch-icon" href="marca/toque-icono-180.png">
+<!-- v0.1.5: PWA instalable (manifest + sw.js; bloque "PWA" al final) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TOQUE">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -318,6 +324,7 @@
 <ellipse cx="198.3" cy="96" rx="8" ry="1.8" transform="rotate(-12 198.3 96)" fill="#f2ac3e"/><line x1="208.3" y1="91" x2="212.3" y2="88" stroke="#f2ac3e" stroke-width="1" stroke-opacity="0.7" stroke-linecap="round"/><line x1="209.3" y1="95" x2="214.3" y2="94" stroke="#f2ac3e" stroke-width="1" stroke-opacity="0.7" stroke-linecap="round"/><line x1="204.3" y1="89" x2="206.3" y2="85" stroke="#f2ac3e" stroke-width="1" stroke-opacity="0.7" stroke-linecap="round"/><text x="172.21" y="130" text-anchor="end" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">to</text><text x="201.67" y="130" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">ue</text><circle cx="187.3" cy="118.5" r="10" fill="#2a2420" stroke="#f07a42" stroke-width="4.6"/><circle cx="187.3" cy="118.5" r="2.4" fill="#f4ece1" fill-opacity="0.85"/><line x1="197.3" y1="106" x2="197.3" y2="142" stroke="#f07a42" stroke-width="4.6"/></svg></div>
   <p class="lead" style="margin-top:10px">Encontrá bandas para compartir fecha, sonido y público.</p>
   <div id="loginIn"></div>
+  <p id="pwaLogin" hidden style="margin:14px 0 0"><button class="btn sm" data-pwa="instalar" type="button">📲 Instalar la app</button></p>
   <p style="margin-top:22px"><button id="verLogin" class="vs-ver" data-vs-open type="button">v—</button></p>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -447,6 +454,10 @@ const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">
 const me = () => S.bandas.find(b=>b.id===S.me) || S.bandas[0];
 const band = id => S.bandas.find(b=>b.id===id);
 let tab = "buscar", segM = "bandas";
+/* v0.1.5: atajos de la app instalada (?tab=fechas / ?tab=buscar): pestaña al abrir; se usa una vez y se saca de la URL */
+let TAB_INI = ""; try{ const u = new URL(location.href), t = u.searchParams.get("tab");
+  if(["fechas","buscar","matches","musicos","banda"].includes(t)) TAB_INI = t;
+  if(t!==null){ u.searchParams.delete("tab"); history.replaceState(history.state, "", u); } }catch(e){}
 /* v0.0.17: estado del botón Atrás (ver bloque "Botón Atrás" más abajo) */
 const ATRAS = {pila: [], saliendo: false, sucioH: false, hFiltro: false, sucioM: false, preg: null};
 let Q = {generos:[], zona:"", local:"", fecha:"", pubMin:"", precioMax:"", equipo:[], soloDisp:true};
@@ -991,11 +1002,12 @@ function hoja(cual){
     <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fD" ${Q.soloDisp?"checked":""} style="width:20px;height:20px"> Solo bandas disponibles</label>
     <div class="acts"><button class="btn" data-act="limpiar">Limpiar</button><button class="btn pri" data-act="okMas">Aplicar</button></div>`;
-  if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}<button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
+  if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}${window.TOQUE_PWA && TOQUE_PWA.puede() ? `<button class="opt" data-pwa="instalar">Instalar la app<span class="chev">›</span></button>` : ""}<button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
   if(cual==="cuenta"){ const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
     h = `<h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p>
     <button class="opt" data-act="invitar">Invitar bandas a TOQUE<span class="chev">›</span></button>
     ${ADMIN ? `<button class="opt" data-act="irAdmin">Administración${ADM.est==="ok" && nReps() ? ` <span class="badge b-busca" style="margin-left:6px">${nReps()} reportada${nReps()!==1?"s":""}</span>` : ""}<span class="chev">›</span></button>` : ""}
+    ${window.TOQUE_PWA && TOQUE_PWA.puede() ? `<button class="opt" data-pwa="instalar">Instalar la app<span class="chev">›</span></button>` : ""}
     <button class="opt" data-act="privacidad">Política de privacidad<span class="chev">›</span></button>
     <button class="opt" data-act="irDemo">Probar demo<span class="chev">›</span></button>
     <button class="opt" data-act="salir">Cerrar sesión<span class="chev">›</span></button>
@@ -1285,7 +1297,7 @@ async function alUsuario(u){
   vLogin("cargando", "Abriendo tu banda…");
   try{ await cargarBanda(u); }
   catch(e){ console.error(e); return vLogin("error", errTxt(e)); }
-  MODO = "real"; tab = "banda"; mostrarLogin(false); render(); scrollTo(0,0);
+  MODO = "real"; tab = "banda"; if(TAB_INI && S && me() && me().nombre) tab = TAB_INI; TAB_INI = ""; mostrarLogin(false); render(); scrollTo(0,0);
   if(S.migrar){ S.migrar = false; guardarNube(); }   // completa zonas y aportes de bandas creadas antes de la v0.0.6
   cargarOtras(false);   // v0.0.7: en segundo plano, para el número de Matches
   cargarFechas(false);  // v0.0.8: en segundo plano, para el número de Fechas
@@ -3440,12 +3452,119 @@ function atras(){
 }
 addEventListener("popstate", ()=>{ if(ATRAS.saliendo) return; atras(); armarAtras(); });
 $("#ov").onclick = cerrarHoja;
+// v0.1.5: ganchos para el bloque PWA (está fuera de este bloque)
+window.TOQUE_HOJA = h => { abrirHoja(h); if($("#login").classList.contains("on")){ $("#ov").style.zIndex = 88; $("#sheet").style.zIndex = 89; } };
+window.TOQUE_TOAST = t => toast(t);
 { const vl = $("#verLogin"), mv = document.querySelector('meta[name="app-version"]'); if(vl && mv) vl.textContent = mv.content; }
 tomarInv();   // v0.0.11: ?reclamar= / ?invita=
 let modoGuardado = ""; try{ modoGuardado = localStorage.getItem(MODO_KEY) || ""; }catch(e){}
-if(modoGuardado==="demo"){ MODO = "demo"; S = cargarDemo(); BUSCO = zonasOk(leerBusco("demo")); render(); }
+if(modoGuardado==="demo"){ MODO = "demo"; S = cargarDemo(); BUSCO = zonasOk(leerBusco("demo")); if(TAB_INI){ tab = TAB_INI; TAB_INI = ""; } render(); }
 else iniciarReal();
 }
+</script>
+<!-- ===== PWA (v0.1.5): app instalable — bloque autónomo =====
+     manifest.webmanifest + sw.js (la versión va en la URL de registro: no hay que tocar sw.js en cada Release).
+     Instalar: Android/Chrome/Edge con el aviso del navegador (beforeinstallprompt); iPhone/iPad y el resto, con instrucciones.
+     Se ofrece en: aviso abajo (una vez, se puede cerrar), Tu cuenta / Probar como… y la pantalla de ingreso.
+     Usa los ganchos window.TOQUE_HOJA y window.TOQUE_TOAST del bloque principal. -->
+<style>
+  .pwa-av{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;visibility:hidden;z-index:50;
+    width:min(560px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;
+    background:var(--card);box-shadow:0 0 0 1px var(--line),0 10px 24px -10px #000;transition:.25s}
+  .pwa-av.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  .pwa-av img{width:40px;height:40px;border-radius:10px;flex:none}
+  .pwa-av .tx{flex:1;font-size:14px;line-height:1.35}.pwa-av .tx b{display:block;font-size:15px;font-weight:600}
+  .pwa-av .btn{flex:none;padding:8px 14px;font-size:14px}
+  .pwa-av .x{flex:none;border:0;background:none;color:var(--mut);font-size:20px;line-height:1;cursor:pointer;padding:4px}
+  .pwa-sr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 66px);transform:translateX(-50%);z-index:95;display:none;
+    padding:5px 12px;border-radius:999px;background:var(--accs);color:var(--wn);box-shadow:0 0 0 1px var(--line);font-size:13px;pointer-events:none;white-space:nowrap}
+  .pwa-sr.on{display:block}
+  .pwa-pasos{margin:4px 0 0;padding-left:22px}.pwa-pasos li{margin:6px 0}
+  @media (prefers-reduced-motion:reduce){.pwa-av{transition:none}}
+  @media print{.pwa-av,.pwa-sr{display:none!important}}
+</style>
+<div class="pwa-av" id="pwaAv" role="dialog" aria-label="Instalar TOQUE">
+  <img src="icons/icon-192.png" alt="">
+  <div class="tx"><b>Instalá TOQUE</b>Abrila desde tu pantalla de inicio, como una app.</div>
+  <button class="btn pri" type="button" data-pwa="instalar">Instalar</button>
+  <button class="x" type="button" data-pwa="ahoraNo" aria-label="Ahora no">×</button>
+</div>
+<div class="pwa-sr" id="pwaSr" role="status">Sin conexión · lo que ves puede no estar al día</div>
+<script>
+(function(){
+  const KEY_NO = "toque_pwa_no";                     // "Ahora no" del aviso (fecha): no se vuelve a mostrar por 30 días
+  const $ = id => document.getElementById(id);
+  const ua = navigator.userAgent || "";
+  const IOS = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const instalada = () => matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches
+                          || matchMedia("(display-mode: minimal-ui)").matches || navigator.standalone === true;
+  let aviso = null;                                   // evento beforeinstallprompt guardado
+  let yaNo = false; try{ const t = +localStorage.getItem(KEY_NO) || 0; yaNo = t && (Date.now() - t) < 30*864e5; }catch(e){}
+
+  // 1) Service worker: la versión de la app va en la URL (cada Release instala el nuevo y borra las copias viejas)
+  if("serviceWorker" in navigator && location.protocol !== "file:"){
+    const v = (document.querySelector('meta[name="app-version"]')||{}).content || "dev";
+    addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js?v=" + encodeURIComponent(v), { scope: "./", updateViaCache: "none" })
+        .catch(e => console.warn("TOQUE: no se pudo registrar el service worker", e));
+    });
+  }
+
+  // 2) Instalar
+  const loginVisible = () => { const l = $("login"); return !!(l && l.classList.contains("on")); };
+  function pintar(){
+    const puedo = !instalada() && (aviso || IOS);
+    const pl = $("pwaLogin"); if(pl) pl.hidden = !(puedo && loginVisible());
+    $("pwaAv").classList.toggle("on", !!(puedo && !yaNo && !loginVisible() && pintar.listo));
+  }
+  pintar.listo = false;
+  setTimeout(() => { pintar.listo = true; pintar(); }, 4000);   // el aviso aparece unos segundos después de entrar, no de golpe
+  const lg = $("login"); if(lg) new MutationObserver(pintar).observe(lg, { attributes: true, attributeFilter: ["class"] });
+
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); aviso = e; pintar(); });
+  addEventListener("appinstalled", () => {
+    aviso = null; pintar();
+    window.TOQUE_TOAST && TOQUE_TOAST("Listo: TOQUE quedó instalada en tu dispositivo.");
+  });
+
+  function hoja(h){ if(window.TOQUE_HOJA) TOQUE_HOJA(h); }
+  function instrucciones(){
+    if(IOS) return hoja(`<h3>Instalar TOQUE</h3>
+      <p class="note" style="margin-top:-6px">En iPhone o iPad se instala desde Safari:</p>
+      <ol class="pwa-pasos"><li>Abrí esta página en <b>Safari</b>.</li>
+      <li>Tocá <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li>
+      <li>Elegí <b>Agregar a inicio</b> y tocá <b>Agregar</b>.</li></ol>
+      <div class="acts"><button class="btn pri" data-act="cerrar">Entendido</button></div>`);
+    hoja(`<h3>Instalar TOQUE</h3>
+      <p class="note" style="margin-top:-6px">Este navegador no ofreció instalarla directamente. Probá así:</p>
+      <ol class="pwa-pasos"><li><b>Android (Chrome):</b> menú ⋮ → <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</li>
+      <li><b>Computadora (Chrome o Edge):</b> el ícono de instalar a la derecha de la barra de direcciones, o menú → <b>Instalar TOQUE</b>.</li>
+      <li><b>Otros navegadores</b> (Firefox, Samsung Internet, etc.): buscá "Instalar" o "Agregar a inicio" en su menú.</li></ol>
+      <p class="note">Si no aparece, puede que ya esté instalada: buscala entre tus apps.</p>
+      <div class="acts"><button class="btn pri" data-act="cerrar">Entendido</button></div>`);
+  }
+  async function instalar(){
+    $("pwaAv").classList.remove("on");
+    if(!aviso) return instrucciones();
+    const e = aviso; aviso = null;
+    try{ e.prompt(); const r = await e.userChoice; if(r && r.outcome === "dismissed"){ yaNo = true; try{ localStorage.setItem(KEY_NO, String(Date.now())); }catch(x){} } }
+    catch(x){ instrucciones(); }
+    pintar();
+  }
+  document.addEventListener("click", ev => {
+    const t = ev.target.closest("[data-pwa]"); if(!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if(t.dataset.pwa === "instalar"){ if(window.TOQUE_HOJA && $("sheet") && $("sheet").classList.contains("on") && $("ov")) $("ov").click(); instalar(); }
+    if(t.dataset.pwa === "ahoraNo"){ yaNo = true; try{ localStorage.setItem(KEY_NO, String(Date.now())); }catch(x){} pintar(); }
+  }, true);
+
+  // 3) Sin conexión: aviso chico arriba (los datos se piden a la red; la página puede abrir desde la copia guardada)
+  const red = () => $("pwaSr").classList.toggle("on", navigator.onLine === false);
+  addEventListener("online", red); addEventListener("offline", red); red();
+
+  // Para el bloque principal (opciones de los menús)
+  window.TOQUE_PWA = { puede: () => !instalada(), instalar, instalada };
+})();
 </script>
 <!-- ===== Versión (estándar caja de apps) ===== -->
 <!-- ===== Versión (estándar caja de apps) — bloque autónomo =====
