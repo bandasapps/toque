@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.1.1">
+<meta name="app-version" content="v0.1.2">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -268,6 +268,19 @@
   .imp.err b{color:var(--acc)}.imp.dup b{color:var(--mut)}
   textarea.csv{width:100%;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:13px ui-monospace,monospace}
   @media (prefers-reduced-motion:reduce){.sheet,.toast{transition:none}}
+  /* v0.1.2 (5.1b): Crear publicación */
+  .pubv{background:#0d0b09;border:1px solid var(--line);border-radius:var(--r);padding:10px;display:flex;justify-content:center;margin-bottom:4px}
+  .pubv canvas{display:block;max-width:100%;max-height:62vh;width:auto;height:auto;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+  .pubh{font-size:15px;font-weight:600;color:var(--mut);margin:18px 0 8px}
+  .pills.pubp{flex-wrap:wrap;overflow:visible;padding-bottom:4px}
+  .pill small{opacity:.7;font-size:12px;margin-left:3px}
+  .pubf{display:grid;grid-template-columns:52px 1fr;gap:6px 12px;align-items:center;background:var(--card);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+  .pubf .bd{min-width:0;overflow-wrap:anywhere}.pubf .s{font-size:13px;color:var(--mut)}
+  .pubt{width:52px;height:52px;border-radius:10px;overflow:hidden;background:var(--accs);display:grid;place-items:center;color:var(--acc);font-weight:600;font-size:20px}
+  .pubt img{width:100%;height:100%;object-fit:cover;display:block}
+  .pubf .pb{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}
+  .pubf .pb .btn{flex:none;padding:6px 12px;font-size:14px;border-radius:10px}
+  .pubcal{display:block;width:100%;margin:-4px 0 12px}
 </style>
 </head>
 <body>
@@ -624,6 +637,7 @@ function vFecha(f){
       <div class="s">${fdia(f.fecha)} · ${esc(f.hora)} h · ${esc(f.zona)} · ${esc(LOCALES[f.local].split(" (")[0])}</div></div>
     ${f.cancelada ? `<p class="aviso">${soy ? "Cancelaste esta fecha" : "La banda que organiza canceló esta fecha"} el ${esc(fdiaC(f.cancelada))}</p>` : !vigente(f) ? `<p class="aviso">Esta fecha ya pasó</p>` : ""}
     ${f.cambio && !soy ? `<p class="aviso">La banda que organiza cambió ${esc(cambioTxt(f.cambio))} el ${esc(fdiaC(f.cambio.t))}</p>` : ""}
+    ${puedePub(f) ? `<div class="sec"><h2>Publicación para Instagram</h2><p class="s" style="margin:0 0 10px">Armá la imagen de esta fecha con la marca TOQUE, en todos los formatos de Instagram.</p><button class="btn pri" style="width:100%" data-pubf="${f.id}" data-pde="fecha">Crear publicación</button></div>` : ""}
     ${encaja(f)?`<div class="match" style="padding:12px 18px"><div style="color:var(--ok)">✓ Encaja con tu banda: género, zona y disponibilidad.</div></div>`:""}
     <div class="sec"><h2>Grilla</h2>
       ${f.grilla.map(g=>g.id&&g.id!==m.id&&band(g.id)?`<button class="kv lk" data-det="${g.id}"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza ":""}›</b></button>`:`<div class="kv"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza":""}</b></div>`).join("")}
@@ -696,7 +710,7 @@ function vCalendario(segH){
     <div class="cal-h"><button data-cmes="-1" aria-label="Mes anterior">‹</button><b>${esc(mes)}</b>${base!==hL.slice(0,7) ? `<button class="hoyb" data-cmes="0">Hoy</button>` : ""}<button data-cmes="1" aria-label="Mes siguiente">›</button></div>
     <div class="cal">${cel}</div>
     <div class="ley">${ley("e-puede","Podés postularte")}${ley("e-no","Cerrada o no encaja")}${ley("e-postulada","Te postulaste")}${ley("e-construccion","En construcción (estás)")}${ley("e-confirmada","Confirmada (grilla completa)")}${ley("e-construccion off","Pasada o cancelada")}</div>
-    ${real && FECH.est!=="ok" ? estadoFechas() : sel ? `<h2 class="cal-d">${esc(may(new Date(CAL.dia+"T12:00").toLocaleDateString("es-AR", {weekday:"long", day:"numeric", month:"long"})))}</h2>` + (sel.map(tarjetaF).join("") || `<div class="empty">No hay fechas ese día${enTus()}.</div>`) : `<p class="proto">Tocá un día para ver sus fechas.</p>`}
+    ${real && FECH.est!=="ok" ? estadoFechas() : sel ? `<h2 class="cal-d">${esc(may(new Date(CAL.dia+"T12:00").toLocaleDateString("es-AR", {weekday:"long", day:"numeric", month:"long"})))}</h2>` + (sel.map(f=>tarjetaF(f) + (puedePub(f) ? `<button class="btn sm pubcal" data-pubf="${f.id}" data-pde="cal">Crear publicación para Instagram</button>` : "")).join("") || `<div class="empty">No hay fechas ese día${enTus()}.</div>`) : `<p class="proto">Tocá un día para ver sus fechas.</p>`}
     ${real ? `<p class="proto">Las fechas pasadas se ven hasta 2 meses atrás · <a href="#" data-act="actualizarF">Actualizar</a></p>` : ""}`;
 }
 function calClick(d){
@@ -1059,6 +1073,7 @@ function vPaso(id){
   const chipsH = (list, sel, attr) => `<div class="chips">${list.map(([v,t])=>`<button class="chip ${sel.includes(v)?"on":""}" data-${attr}="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
   const o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
   if(id==="importar") return vImportar();
+  if(id==="pub") return vPub();   // v0.1.2 (5.1b)
   if(id==="admin") return vAdmin();
   if(id==="fotos") return vFotos();   // v0.1.1 (5.1a)
   if(V.alta) h = `<p class="paso-n">Alta de tu banda · paso ${id==="estado"?1:2} de 2</p>`
@@ -2695,6 +2710,333 @@ const ACTS51A = {
   fotosRe: () => { cargarFotos(me().id, true); pintarFotos(); }
 };
 
+/* ---------- v0.1.2 (5.1b): Crear publicación para Instagram ----------
+   La imagen se arma en el navegador con canvas (sin servidor): 5 formatos × 3 diseños, con la marca TOQUE.
+   Solo fechas vigentes de Próximo toque o Grilla incompleta, para las bandas de la grilla (organiza o sumada).
+   Fotos: la Principal para publicaciones de cada banda (fotoUna) o una del dispositivo (solo para esta publicación, no se sube).
+   Compartir con el menú del celular (navigator.share con archivo) o Descargar (JPG); Copiar texto del posteo. */
+const PUB_FMT = {
+  h9:  {t:"Historia / Reel", r:"9:16",   n:"historia",   w:1080, h:1920},
+  f45: {t:"Feed",            r:"4:5",    n:"feed",       w:1080, h:1350},
+  p34: {t:"Perfil",          r:"3:4",    n:"perfil",     w:1080, h:1440},
+  c11: {t:"Cuadrado",        r:"1:1",    n:"cuadrado",   w:1080, h:1080},
+  hz:  {t:"Horizontal",      r:"1.91:1", n:"horizontal", w:1080, h:566}
+};
+const PUB_DIS = {afiche:"Afiche", fotos:"Fotos", minimal:"Minimal"};
+const PUB_URL = "luchorcompartidos.github.io/toque";
+const PC = {bg:"#16130f", card:"#2a2420", ink:"#f4ece1", mut:"#a69a8b", acc:"#f07a42", am:"#f2ac3e", line:"#4a3e33", crema:"#f4ece1", tinta:"#2a2420", mutC:"#7a6d60"};
+let PUBL = {f:"", fmt:"h9", dis:"afiche", url:true, fotos:{}, txt:null, blob:null, gen:0, pick:""};
+try{ const g = JSON.parse(localStorage.getItem("toque_pub") || "{}"); if(PUB_FMT[g.fmt]) PUBL.fmt = g.fmt; if(PUB_DIS[g.dis]) PUBL.dis = g.dis; if(g.url===false) PUBL.url = false; }catch(e){}   // formato, diseño y dirección: se recuerdan en el dispositivo
+const guardarPubPref = () => { try{ localStorage.setItem("toque_pub", JSON.stringify({fmt:PUBL.fmt, dis:PUBL.dis, url:PUBL.url})); }catch(e){} };
+const IMGC = {};   // data URL → promesa de la imagen cargada
+const puedePub = f => !!f && !!S && vigente(f) && (f.tipo==="cerrada" || f.tipo==="incompleta") && estoyF(f, me()) && orgVis(f);
+const MEN_C = {acomp:"Menores acompañados", hasta:"Menores hasta las {h} h", no:"Solo mayores de 18", ne:""};
+const menC = m => m && MEN_C[m.t] ? MEN_C[m.t].replace("{h}", m.h) : "";
+const may1 = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+const pubGrilla = f => f.grilla.map((g, i)=>{ const b = g.id ? band(g.id) : null; return {k: g.id || "n" + i, n: nombreG(g) || "?", b, ig: b && b.ig ? String(b.ig).replace(/^@/, "") : ""}; });
+const pubP = it => it.b && !it.b.pre ? fotoP(it.b) : "";
+function pubFotoD(it){
+  const s = PUBL.fotos[it.k]; if(!s) return "";
+  if(s.modo==="m") return s.d || "";
+  if(s.modo==="p"){ const P = pubP(it); return P ? fotoUna(it.b.id, P) : ""; }
+  return "";
+}
+function pubCargando(it){ const s = PUBL.fotos[it.k], P = pubP(it), c = P && FOTO1[it.b.id + "/" + P]; return !!(s && s.modo==="p" && c && c.est==="cargando"); }
+function pubFalta(f){ return f.tipo==="incompleta" && f.libres>0 ? (f.libres===1 ? "+ 1 banda a confirmar" : "+ " + f.libres + " bandas a confirmar") : ""; }
+function pubDatos(f){
+  const d = new Date(f.fecha + "T12:00");
+  return {tipo:"PRÓXIMO TOQUE", sem: may1(d.toLocaleDateString("es-AR", {weekday:"long"})), dia: String(d.getDate()), mes: may1(d.toLocaleDateString("es-AR", {month:"long"})),
+    hora: f.hora ? f.hora + " h" : "", lugar: lugarN(f) || "Lugar a confirmar", zona: f.zona || "", ticket: fmtT(f.ticket), men: menC(f.menores),
+    gen: (f.generos || []).slice(0, 4).join(" · "), bandas: pubGrilla(f), falta: pubFalta(f), nFalta: f.tipo==="incompleta" ? +f.libres || 0 : 0};
+}
+const hashtag = t => "#" + String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+function pubTexto(f){
+  const D = pubDatos(f), l = f.loc && loc(f.loc), lig = l && l.ig ? " (@" + String(l.ig).replace(/^@/, "") + ")" : "";
+  const tags = [...(f.generos || []).slice(0, 4).map(hashtag), D.zona ? hashtag(D.zona) : "", "#musicaenvivo", "#toque"].filter(x=>x && x!=="#");
+  return [
+    f.tipo==="cerrada" ? "🎸 Próximo toque" : "🎸 Próximo toque · grilla en armado",
+    "📅 " + D.sem + " " + D.dia + " de " + D.mes.toLowerCase() + (D.hora ? " · " + D.hora : ""),
+    "📍 " + D.lugar + lig + (D.zona ? " · " + D.zona : ""),
+    "🎟️ " + D.ticket,
+    D.men ? "👥 " + D.men : null,
+    "",
+    "Grilla:",
+    ...D.bandas.map(it=>"• " + it.n + (it.ig ? " @" + it.ig : "")),
+    D.falta ? "• " + D.falta : null,
+    "",
+    [...new Set(tags)].join(" "),
+    "Armada en TOQUE · https://" + PUB_URL + "/"
+  ].filter(x=>x!==null).join("\n");
+}
+
+function abrirPub(id, de){
+  const f = S.fechas.find(x=>x.id===id);
+  if(!puedePub(f)) return toast("La publicación se arma para fechas vigentes de Próximo toque o Grilla incompleta, desde una banda de la grilla");
+  if(PUBL.f!==id) PUBL = Object.assign({}, PUBL, {f:id, fotos:{}, txt:null, blob:null, pick:""});
+  V = {detalle:null, paso:"pub", fecha:null, local:null, pubF:id, pubDe:de==="cal" ? "cal" : "fecha"};
+  render(); scrollTo(0,0);
+}
+function vPub(){
+  const f = S.fechas.find(x=>x.id===V.pubF);
+  if(!puedePub(f)){ tab = "fechas"; V = {detalle:null, paso:null, fecha:null, local:null}; toast("Esa fecha ya no se puede publicar"); return render(); }
+  pubGrilla(f).forEach(it=>{ if(!PUBL.fotos[it.k]) PUBL.fotos[it.k] = {modo: pubP(it) ? "p" : "no", d:""}; });
+  if(PUBL.txt===null) PUBL.txt = pubTexto(f);
+  const pill = (attr, k, t, on) => `<button class="pill ${on?"on":""}" data-${attr}="${k}">${t}</button>`;
+  $("#main").innerHTML = `<h1>Crear publicación</h1><p class="lead">Para Instagram: ${esc(TIPOS[f.tipo])} del ${esc(fdia(f.fecha))} en ${esc(lugarN(f) || "lugar a confirmar")}.</p>
+    <div class="pubv"><canvas id="pubC" width="1080" height="1920" role="img" aria-label="Vista previa de la publicación"></canvas></div>
+    <h2 class="pubh">Formato</h2><div class="pills pubp">${Object.entries(PUB_FMT).map(([k,x])=>pill("pfmt", k, `${esc(x.t)} <small>${x.r}</small>`, PUBL.fmt===k)).join("")}</div>
+    <h2 class="pubh">Diseño</h2><div class="pills pubp">${Object.entries(PUB_DIS).map(([k,t])=>pill("pdis", k, t, PUBL.dis===k)).join("")}</div>
+    <h2 class="pubh">Fotos de las bandas</h2><p class="note" style="margin:-4px 0 10px">Se usa la <b>Principal para publicaciones</b> de cada banda (si la tiene). También podés elegir una del dispositivo: queda solo en esta publicación, no se sube. Se ven en el diseño <b>Fotos</b>.</p>
+    <div id="pubFotos"></div>
+    <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="pubUrl" ${PUBL.url?"checked":""} style="width:20px;height:20px"> Mostrar la dirección de TOQUE en la imagen</label>
+    <h2 class="pubh">Texto del posteo</h2><textarea id="pubTxt" rows="9">${esc(PUBL.txt)}</textarea>
+    <p class="note" style="margin:6px 0 0">Podés cambiarlo antes de copiar · <a href="#" data-act="pubTxtRe">Volver al texto armado</a></p>
+    <div class="acts"><button class="btn pri" data-act="pubShare">Compartir</button><button class="btn" data-act="pubBajar">Descargar</button></div>
+    <button class="btn" style="width:100%;margin-top:10px" data-act="pubCopiar">Copiar texto</button>
+    <p class="note" style="margin-top:14px">Con <b>Compartir</b> se abre el menú del celular: elegí Instagram (Historia, Feed o Reel). El texto se copia solo, para pegarlo como descripción. En la PC, usá <b>Descargar</b>. TOQUE no publica directo en Instagram.</p>
+    <input type="file" id="pubIn" accept="image/*" hidden>`;
+  $("#actin").innerHTML = "";
+  $("#pubUrl").onchange = e => { PUBL.url = e.target.checked; guardarPubPref(); dibujarPub(); };
+  $("#pubTxt").oninput = e => { PUBL.txt = e.target.value; };
+  const fi = $("#pubIn"); fi.onchange = () => { const fl = fi.files[0], k = PUBL.pick; fi.value = ""; if(fl && k) fotoPubManual(k, fl); };
+  pintarPubFotos(); dibujarPub();
+}
+function pintarPubFotos(){
+  const el = $("#pubFotos"), f = S.fechas.find(x=>x.id===V.pubF); if(!el || !f) return;
+  el.innerHTML = pubGrilla(f).map(it=>{
+    const s = PUBL.fotos[it.k] || {modo:"no"}, P = pubP(it), d = pubFotoD(it);
+    const est = s.modo==="m" ? "Del dispositivo" : s.modo==="p" ? (d ? "Principal de la banda" : pubCargando(it) ? "Buscando la Principal…" : "No se pudo traer la Principal") : P ? "Sin foto (tiene Principal)" : it.b && !it.b.pre ? "Sin foto Principal" : "Sin foto";
+    return `<div class="pubf" data-pubk="${esc(it.k)}"><div class="pubt">${d ? `<img src="${esc(d)}" alt="">` : `<span>${esc(it.n.trim().charAt(0).toUpperCase() || "?")}</span>`}</div>
+      <div class="bd"><div>${esc(it.n)}</div><div class="s">${est}</div></div>
+      <div class="pb">${s.modo!=="p" && P ? `<button class="btn" data-act="pubFotoP" data-k="${esc(it.k)}">★ Principal</button>` : ""}<button class="btn" data-act="pubFotoM" data-k="${esc(it.k)}">${s.modo==="m" ? "Cambiar foto" : "Del dispositivo"}</button>${s.modo!=="no" ? `<button class="btn" data-act="pubFotoNo" data-k="${esc(it.k)}">Sin foto</button>` : ""}</div></div>`;
+  }).join("");
+}
+async function fotoPubManual(k, file){
+  try{ const r = await comprimirFoto(file); PUBL.fotos[k] = {modo:"m", d:r.d}; }
+  catch(e){ return toast("No se pudo leer la imagen (probá con JPG o PNG)"); }
+  if(V.paso==="pub"){ pintarPubFotos(); dibujarPub(); }
+}
+function cargarImg(d){ if(!IMGC[d]) IMGC[d] = new Promise((ok, mal)=>{ const im = new Image(); im.onload = () => ok(im); im.onerror = mal; im.src = d; }); return IMGC[d]; }
+async function dibujarPub(){
+  const c = $("#pubC"), f = S.fechas.find(x=>x.id===V.pubF); if(!c || !f) return;
+  const gen = ++PUBL.gen, F = PUB_FMT[PUBL.fmt] || PUB_FMT.h9, D = pubDatos(f);
+  PUBL.blob = null;
+  D.bandas.forEach(it=>{ it.d = pubFotoD(it); });
+  const pend = D.bandas.some(pubCargando);   // alguna Principal todavía viene de Firestore: se vuelve a dibujar cuando llegue
+  await Promise.all(D.bandas.map(it=>it.d ? cargarImg(it.d).then(im=>{ it.img = im; }, ()=>{}) : null));
+  try{ await Promise.race([Promise.all([document.fonts.ready, ...["300","500","600"].map(w=>document.fonts.load(w + " 40px Figtree"))]), new Promise(ok=>setTimeout(ok, 2500))]); }catch(e){}
+  if(gen!==PUBL.gen || !c.isConnected) return;
+  c.width = F.w; c.height = F.h;
+  const x = c.getContext("2d"); x.clearRect(0, 0, F.w, F.h);
+  ({afiche:dAfiche, fotos:dFotos, minimal:dMinimal}[PUBL.dis] || dAfiche)(x, F.w, F.h, D);
+  c.dataset.listo = PUBL.fmt + "/" + PUBL.dis;
+  c.toBlob(b=>{ if(gen===PUBL.gen) PUBL.blob = b; }, "image/jpeg", 0.92);
+  if(pend || D.bandas.some(pubCargando)) setTimeout(()=>{ if(gen===PUBL.gen && V.paso==="pub"){ pintarPubFotos(); dibujarPub(); } }, 600);
+}
+
+/* --- herramientas de dibujo --- */
+const pubFont = (x, px, w) => { x.font = `${w || 600} ${Math.max(1, Math.round(px))}px Figtree, system-ui, sans-serif`; };
+const esp = (x, v) => { if("letterSpacing" in x) x.letterSpacing = (v || 0).toFixed(1) + "px"; };
+function partir(x, t, W){
+  const ws = String(t).split(/ +/).filter(Boolean), l = []; let c = "";   // corta solo en espacios comunes: los nombres de banda van con espacios duros (no se parten)
+  ws.forEach(w=>{ const p = c ? c + " " + w : w; if(!c || x.measureText(p).width <= W) c = p; else { l.push(c); c = w; } });
+  if(c) l.push(c); return l;
+}
+function lineas(x, t, W, px, o){
+  let p = px; const max = o.max || 2;
+  for(let i=0; i<50; i++){
+    pubFont(x, p, o.w); esp(x, o.ls ? o.ls * p : 0); const l = partir(x, t, W);
+    if(l.length <= max && l.every(z=>x.measureText(z).width <= W)) return {p, l};
+    p *= 0.94;
+  }
+  return {p, l: partir(x, t, W).slice(0, max)};
+}
+function rr(x, X, Y, W, H, r){ x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
+function cubrir(x, im, X, Y, W, H){
+  const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+  x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip(); x.drawImage(im, X + (W - w) / 2, Y + (H - h) / 2, w, h); x.restore();
+}
+/* Marca TOQUE (palabra con la "q" como bombo), copiada del SVG de marca/: caja de 133,7 × 50 unidades. */
+function marca(x, X, Y, h, claro){
+  const k = h / 50, ox = X - 123.15 * k, oy = Y - 95.5 * k, P = (a, b) => [ox + a * k, oy + b * k];
+  const tinta = claro ? PC.tinta : PC.crema, fondo = claro ? PC.crema : PC.card;
+  pubFont(x, 46 * k, 600); esp(x, 0); x.fillStyle = tinta; x.textBaseline = "alphabetic";
+  x.textAlign = "right"; x.fillText("to", ...P(172.21, 130)); x.textAlign = "left"; x.fillText("ue", ...P(201.67, 130));
+  x.lineWidth = 4.6 * k; x.strokeStyle = PC.acc;
+  x.beginPath(); x.arc(...P(187.31, 118.5), 10 * k, 0, Math.PI * 2); x.fillStyle = fondo; x.fill(); x.stroke();
+  x.beginPath(); x.arc(...P(187.31, 118.5), 2.4 * k, 0, Math.PI * 2); x.fillStyle = tinta; x.globalAlpha = 0.85; x.fill(); x.globalAlpha = 1;
+  x.beginPath(); x.moveTo(...P(197.31, 106)); x.lineTo(...P(197.31, 142)); x.stroke();
+  return 133.7 * k;
+}
+/* Bloques que se apilan en una columna; la columna busca la escala (s) para que entren y reparte el espacio sobrante en los "flex". */
+const flex = (k) => ({flex: k || 1});
+function txtB(t, px, o){
+  o = o || {}; const T = o.up ? String(t).toUpperCase() : String(t), lh = o.lh || 1.12;
+  return {h:(x, s, W)=>{ const m = lineas(x, T, W, px * s, o); return m.l.length * m.p * lh; },
+    d:(x, X, y, W, s)=>{ const m = lineas(x, T, W, px * s, o), L = m.p * lh; pubFont(x, m.p, o.w); esp(x, o.ls ? o.ls * m.p : 0);
+      x.fillStyle = o.c || PC.ink; x.textBaseline = "middle"; x.textAlign = o.al || "left";
+      const ax = o.al==="center" ? X + W / 2 : o.al==="right" ? X + W : X;
+      m.l.forEach((z, i)=>x.fillText(z, ax, y + L * (i + 0.53))); esp(x, 0); }};
+}
+function badgeB(t, px, o){
+  o = o || {};
+  return {h:(x, s)=>px * s * 1.9, d:(x, X, y, W, s)=>{ const p = px * s; pubFont(x, p, 600); esp(x, 0.12 * p);
+    const tw = x.measureText(t).width, bw = Math.min(W, tw + p * 1.5), bh = p * 1.9, bx = o.al==="center" ? X + (W - bw) / 2 : X;
+    rr(x, bx, y, bw, bh, bh / 2); x.fillStyle = o.bg || PC.acc; x.fill();
+    x.fillStyle = o.c || PC.bg; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText(t, bx + p * 0.81, y + bh / 2 + p * 0.04); esp(x, 0); }};
+}
+const lineaB = (c, fr) => ({h:(x, s)=>4 * s, d:(x, X, y, W, s)=>{ x.fillStyle = c || PC.line; x.fillRect(X, y, W * (fr || 1), Math.max(2, 3 * s)); }});
+function marcaB(hp, o){
+  o = o || {};
+  return {h:(x, s)=>hp * s, d:(x, X, y, W, s)=>{
+    const h = hp * s, mw = 133.7 * h / 50, mx = o.al==="center" ? X + (W - mw) / 2 : X; marca(x, mx, y, h, o.claro);
+    if(o.url && PUBL.url && o.al!=="center"){ const disp = W - mw - h * 0.6; let p = h * 0.3; pubFont(x, p, 500);
+      while(x.measureText(PUB_URL).width > disp && p > 8){ p *= 0.94; pubFont(x, p, 500); }
+      if(p >= 15){ x.fillStyle = o.claro ? PC.mutC : PC.mut; x.textAlign = "right"; x.textBaseline = "middle"; x.fillText(PUB_URL, X + W, y + h * 0.5); } } }};
+}
+function fechaB(D, px, o){
+  o = o || {};
+  return {h:(x, s)=>px * s * 0.86, d:(x, X, y, W, s)=>{
+    let p = px * s; pubFont(x, p, o.w || 600); esp(x, -0.02 * p);
+    while(x.measureText(D.dia).width > W * 0.5 && p > 30){ p *= 0.95; pubFont(x, p, o.w || 600); esp(x, -0.02 * p); }
+    x.textBaseline = "alphabetic"; x.textAlign = "left"; x.fillStyle = o.c || PC.acc;
+    const dw = x.measureText(D.dia).width; x.fillText(D.dia, X - p * 0.03, y + p * 0.8); esp(x, 0);
+    const rx = X + dw + p * 0.1, rw = W - (rx - X);
+    const m1 = lineas(x, D.mes, rw, p * 0.3, {w:600, max:1}); pubFont(x, m1.p, 600); x.fillStyle = o.c2 || PC.ink; x.fillText(D.mes, rx, y + p * 0.44);
+    if(D.hora){ const m2 = lineas(x, D.hora, rw, p * 0.24, {w:400, max:1}); pubFont(x, m2.p, 400); x.fillStyle = o.c3 || PC.mut; x.fillText(D.hora, rx, y + p * 0.79); } }};
+}
+function numB(t, px, o){   // número del día, grande (Minimal)
+  o = o || {};
+  const med = (x, s, W) => { let p = px * s; pubFont(x, p, o.w || 300); esp(x, -0.03 * p); while(x.measureText(t).width > W && p > 30){ p *= 0.95; pubFont(x, p, o.w || 300); esp(x, -0.03 * p); } return p; };
+  return {h:(x, s, W)=>med(x, s, W) * 0.76, d:(x, X, y, W, s)=>{ const p = med(x, s, W); x.fillStyle = o.c || PC.acc; x.textBaseline = "alphabetic";
+    x.textAlign = o.al || "left"; x.fillText(t, o.al==="center" ? X + W / 2 : X - p * 0.04, y + p * 0.73); esp(x, 0); }};
+}
+function columna(x, col){
+  const b = col.b.filter(Boolean), gap = col.gap || 24, nb = b.filter(k=>!k.flex);
+  const fijo = s => nb.reduce((a, k)=>a + k.h(x, s, col.W), 0) + gap * s * Math.max(0, nb.length - 1);
+  let s = col.smax || 1.3; while(s > 0.3 && fijo(s) > col.H) s *= 0.96;
+  const nf = b.reduce((a, k)=>a + (k.flex || 0), 0), extra = Math.max(0, col.H - fijo(s));
+  let y = col.Y + (nf ? 0 : extra / 2), prev = false;
+  b.forEach(k=>{ if(k.flex){ y += extra * k.flex / nf; return; } if(prev) y += gap * s; k.d(x, col.X, y, col.W, s); y += k.h(x, s, col.W); prev = true; });
+}
+function fondoOscuro(x, W, H){
+  x.fillStyle = PC.bg; x.fillRect(0, 0, W, H);
+  const R = Math.max(W, H);
+  let g = x.createRadialGradient(W * 0.92, -H * 0.04, 0, W * 0.92, -H * 0.04, R * 0.75); g.addColorStop(0, "rgba(240,122,66,.32)"); g.addColorStop(1, "rgba(240,122,66,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  g = x.createRadialGradient(0, H, 0, 0, H, R * 0.6); g.addColorStop(0, "rgba(242,172,62,.13)"); g.addColorStop(1, "rgba(242,172,62,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+}
+
+/* Diseño 1 — Afiche: fecha grande, grilla en lista y datos abajo. */
+function dAfiche(x, W, H, D){
+  fondoOscuro(x, W, H);
+  x.strokeStyle = "rgba(240,122,66,.35)"; x.lineWidth = 3; rr(x, 28, 28, W - 56, H - 56, 26); x.stroke();
+  const cab = [badgeB(D.tipo, 28), txtB(D.sem, 44, {w:500, c:PC.mut, up:true, ls:0.14, max:1}), fechaB(D, 300)];
+  const cuerpo = [lineaB(PC.acc, 0.18), ...D.bandas.map(it=>txtB(it.n, 96, {w:600, max:2, lh:1.04})), D.falta && txtB(D.falta, 40, {w:500, c:PC.am, max:1}), lineaB(PC.line),
+    txtB(D.lugar, 54, {w:600, max:2}), txtB([D.zona, D.ticket].filter(Boolean).join(" · "), 42, {w:400, max:2}), D.men && txtB(D.men, 36, {c:PC.mut, max:1}), D.gen && txtB(D.gen, 34, {c:PC.acc, max:1})];
+  if(W / H > 1.5){
+    columna(x, {X:76, Y:70, W:W * 0.42 - 76, H:H - 140, b:[...cab, flex(), marcaB(54)], smax:1, gap:18});
+    columna(x, {X:W * 0.47, Y:70, W:W * 0.53 - 76, H:H - 140, b:cuerpo, smax:1, gap:14});
+    return;
+  }
+  columna(x, {X:90, Y:96, W:W - 180, H:H - 192, b:[...cab, flex(1), ...cuerpo, flex(1.4), marcaB(80, {url:true})], smax:1.35, gap:26});
+}
+/* Diseño 2 — Fotos: mosaico con la foto de cada banda y los datos en una franja. */
+function rectsMosaico(A, n, g){
+  if(n<=1) return [A];
+  const filas = n===2 ? (A.W >= A.H * 0.9 ? [2] : [1, 1]) : n===4 ? [2, 2] : n===5 ? [2, 3] : [3, 3];
+  if(n===3){ const w = (A.W - g) / 2, h = (A.H - g) / 2;
+    return [{X:A.X, Y:A.Y, W:w, H:A.H}, {X:A.X + w + g, Y:A.Y, W:w, H:h}, {X:A.X + w + g, Y:A.Y + h + g, W:w, H:h}]; }
+  const R = [], fh = (A.H - g * (filas.length - 1)) / filas.length;
+  filas.forEach((c, i)=>{ const w = (A.W - g * (c - 1)) / c; for(let j=0; j<c; j++) R.push({X:A.X + j * (w + g), Y:A.Y + i * (fh + g), W:w, H:fh}); });
+  return R;
+}
+function mosaico(x, A, D){
+  const t = D.bandas.slice(0, 6), extra = D.nFalta && t.length < 6, R = rectsMosaico(A, t.length + (extra ? 1 : 0), 6);
+  esp(x, 0); x.fillStyle = PC.bg; x.fillRect(A.X, A.Y, A.W, A.H);
+  R.forEach((r, i)=>{
+    const it = t[i], m = Math.min(r.W, r.H);
+    if(!it){   // lugar libre de la grilla incompleta
+      x.fillStyle = PC.card; x.fillRect(r.X, r.Y, r.W, r.H);
+      x.setLineDash([14, 10]); x.strokeStyle = PC.am; x.lineWidth = 3; x.strokeRect(r.X + m * 0.08, r.Y + m * 0.08, r.W - m * 0.16, r.H - m * 0.16); x.setLineDash([]);
+      pubFont(x, m * 0.3, 600); x.fillStyle = PC.am; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("+" + D.nFalta, r.X + r.W / 2, r.Y + r.H / 2 - m * 0.06);
+      pubFont(x, m * 0.075, 500); x.fillText(D.nFalta===1 ? "banda a confirmar" : "bandas a confirmar", r.X + r.W / 2, r.Y + r.H / 2 + m * 0.17);
+      return;
+    }
+    if(it.img) cubrir(x, it.img, r.X, r.Y, r.W, r.H);
+    else { x.fillStyle = PC.card; x.fillRect(r.X, r.Y, r.W, r.H);
+      const g = x.createRadialGradient(r.X + r.W * 0.7, r.Y, 0, r.X + r.W * 0.7, r.Y, m * 1.1); g.addColorStop(0, "rgba(240,122,66,.28)"); g.addColorStop(1, "rgba(240,122,66,0)"); x.fillStyle = g; x.fillRect(r.X, r.Y, r.W, r.H);
+      pubFont(x, m * 0.46, 600); x.fillStyle = "rgba(240,122,66,.85)"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(it.n.trim().charAt(0).toUpperCase() || "?", r.X + r.W / 2, r.Y + r.H * 0.44); }
+    const gr = x.createLinearGradient(0, r.Y + r.H * 0.45, 0, r.Y + r.H); gr.addColorStop(0, "rgba(22,19,15,0)"); gr.addColorStop(1, "rgba(22,19,15,.88)"); x.fillStyle = gr; x.fillRect(r.X, r.Y + r.H * 0.45, r.W, r.H * 0.55);
+    const pad = Math.max(16, m * 0.07), mm = lineas(x, it.n, r.W - pad * 2, Math.min(64, Math.max(24, m * 0.13)), {w:600, max:2}), L = mm.p * 1.06;
+    pubFont(x, mm.p, 600); x.fillStyle = PC.ink; x.textAlign = "left"; x.textBaseline = "alphabetic";
+    mm.l.forEach((z, j)=>x.fillText(z, r.X + pad, r.Y + r.H - pad - (mm.l.length - 1 - j) * L));
+  });
+}
+function dFotos(x, W, H, D){
+  x.fillStyle = PC.bg; x.fillRect(0, 0, W, H);
+  const hz = W / H > 1.5, ratio = {h9:0.56, f45:0.5, p34:0.52, c11:0.47}[PUBL.fmt] || 0.5;
+  const A = hz ? {X:0, Y:0, W:Math.round(W * 0.5), H} : {X:0, Y:0, W, H:Math.round(H * ratio)};
+  mosaico(x, A, D);
+  x.fillStyle = PC.acc; if(hz) x.fillRect(A.W, 0, 6, H); else x.fillRect(0, A.H, W, 6);
+  const fecha = D.sem + " " + D.dia + " de " + D.mes.toLowerCase();
+  const b = [badgeB(D.tipo, 26), txtB(fecha, 72, {w:600, max:2, lh:1.04}), txtB([D.hora, D.lugar].filter(Boolean).join(" · "), 46, {w:500, c:PC.acc, max:2}),
+    txtB([D.zona, D.ticket, D.men].filter(Boolean).join(" · "), 34, {c:PC.mut, max:2}), D.falta && !hz && txtB(D.falta, 32, {c:PC.am, w:500, max:1}), D.gen && txtB(D.gen, 30, {c:PC.mut, max:1}), flex(), marcaB(hz ? 48 : 70, {url:true})];
+  if(hz) columna(x, {X:A.W + 6 + 48, Y:44, W:W - A.W - 6 - 96, H:H - 88, b, smax:1, gap:12});
+  else { const M = 72, top = A.H + 6 + 56; columna(x, {X:M, Y:top, W:W - 2 * M, H:H - top - 64, b, smax:1.25, gap:20}); }
+}
+/* Diseño 3 — Minimal: fondo claro liso y la fecha como protagonista. */
+function dMinimal(x, W, H, D){
+  x.fillStyle = PC.crema; x.fillRect(0, 0, W, H);
+  const T = PC.tinta, hz = W / H > 1.5;
+  const tipoB = txtB(D.tipo, 26, {w:600, c:PC.acc, ls:0.16, max:1});
+  const num = numB(D.dia, hz ? 300 : 400), mes = txtB(D.mes, 96, {w:600, c:T, up:true, ls:0.03, max:1}), sem = txtB([D.sem, D.hora].filter(Boolean).join(" · "), 44, {c:PC.mutC, max:1});
+  const resto = [txtB(D.bandas.map(it=>it.n.trim().replace(/\s+/g, "\u00a0")).join(" · "), 62, {w:500, c:T, max:4, lh:1.18}), D.falta && txtB(D.falta, 34, {c:PC.acc, w:500, max:1}), lineaB("rgba(42,36,32,.22)"),
+    txtB([D.lugar, D.zona].filter(Boolean).join(" · "), 40, {w:600, c:T, max:2}), txtB([D.ticket, D.men].filter(Boolean).join(" · "), 34, {c:PC.mutC, max:2}), D.gen && txtB(D.gen, 30, {c:PC.acc, max:1})];
+  const url = PUBL.url && txtB(PUB_URL, 26, {c:PC.mutC, max:1, w:500});
+  if(hz){
+    columna(x, {X:64, Y:56, W:W * 0.4 - 64, H:H - 112, b:[marcaB(44, {claro:true}), flex(), num, mes, sem], smax:1, gap:10});
+    x.fillStyle = "rgba(42,36,32,.15)"; x.fillRect(W * 0.43, 56, 3, H - 112);
+    columna(x, {X:W * 0.47, Y:56, W:W * 0.53 - 64, H:H - 112, b:[tipoB, ...resto, flex(), url], smax:1, gap:12});
+    return;
+  }
+  const cab = {h:(x, s)=>52 * s, d:(x, X, y, W, s)=>{ marca(x, X, y, 52 * s, true); pubFont(x, 26 * s, 600); esp(x, 0.16 * 26 * s); x.fillStyle = PC.acc; x.textAlign = "right"; x.textBaseline = "middle"; x.fillText(D.tipo, X + W, y + 26 * s); esp(x, 0); }};
+  columna(x, {X:96, Y:96, W:W - 192, H:H - 192, b:[cab, flex(1), num, mes, sem, flex(0.7), ...resto, flex(0.5), url], smax:1.3, gap:22});
+}
+
+async function blobPub(){ return PUBL.blob || await new Promise(ok=>{ const c = $("#pubC"); if(!c) return ok(null); c.toBlob(ok, "image/jpeg", 0.92); }); }
+function nombrePub(){ const f = S.fechas.find(x=>x.id===V.pubF), F = PUB_FMT[PUBL.fmt] || PUB_FMT.h9; return "toque-" + (f ? f.fecha : "fecha") + "-" + F.n + "-" + PUBL.dis + ".jpg"; }
+function bajarPub(b){ const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = nombrePub(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 5000); }
+function copiarPub(junto){
+  const t = PUBL.txt || "", si = () => toast(junto ? "Texto del posteo copiado: pegalo como descripción en Instagram" : "Texto copiado");
+  const no = () => { if(junto) return; const ta = $("#pubTxt"); if(ta){ ta.focus(); ta.select(); } toast("No se pudo copiar solo: el texto quedó marcado para copiarlo"); };
+  try{ navigator.clipboard.writeText(t).then(si, no); }catch(e){ no(); }
+}
+async function compartirPub(t){
+  const b = await blobPub(); if(!b) return toast("No se pudo armar la imagen");
+  const file = new File([b], nombrePub(), {type:"image/jpeg"});
+  let puede = false; try{ puede = !!(navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
+  if(!puede){ bajarPub(b); copiarPub(true); return toast("Este navegador no comparte imágenes: se descargó para que la subas a Instagram"); }
+  copiarPub(true);
+  try{ await navigator.share({files:[file]}); }
+  catch(e){ if(e && e.name!=="AbortError"){ console.warn(e); bajarPub(b); toast("No se pudo compartir: se descargó la imagen"); } }
+}
+function pubClick(d){
+  if(d.pubf) return abrirPub(d.pubf, d.pde);
+  if(V.paso!=="pub") return;
+  if(d.pfmt && PUB_FMT[d.pfmt]){ PUBL.fmt = d.pfmt; document.querySelectorAll("[data-pfmt]").forEach(b=>b.classList.toggle("on", b.dataset.pfmt===PUBL.fmt)); }
+  if(d.pdis && PUB_DIS[d.pdis]){ PUBL.dis = d.pdis; document.querySelectorAll("[data-pdis]").forEach(b=>b.classList.toggle("on", b.dataset.pdis===PUBL.dis)); }
+  guardarPubPref(); dibujarPub();
+}
+const ACTS51B = {
+  pubShare: t => compartirPub(t),
+  pubBajar: async () => { const b = await blobPub(); if(!b) return toast("No se pudo armar la imagen"); bajarPub(b); toast("Imagen descargada"); },
+  pubCopiar: () => copiarPub(false),
+  pubTxtRe: () => { const f = S.fechas.find(x=>x.id===V.pubF); if(!f) return; PUBL.txt = pubTexto(f); const ta = $("#pubTxt"); if(ta) ta.value = PUBL.txt; toast("Texto armado de nuevo"); },
+  pubFotoP: t => { PUBL.fotos[t.dataset.k] = {modo:"p", d:""}; pintarPubFotos(); dibujarPub(); },
+  pubFotoNo: t => { PUBL.fotos[t.dataset.k] = {modo:"no", d:""}; pintarPubFotos(); dibujarPub(); },
+  pubFotoM: t => { PUBL.pick = t.dataset.k; const fi = $("#pubIn"); if(fi) fi.click(); }
+};
+
 /* ---------- Eventos ---------- */
 const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
 document.addEventListener("click", e=>{
@@ -2708,6 +3050,8 @@ document.addEventListener("click", e=>{
   if(d.act && ACTS32[d.act] && MODO==="real"){ e.preventDefault(); return ACTS32[d.act](t); }
   if(d.act && ACTS41[d.act]){ e.preventDefault(); return ACTS41[d.act](t); }
   if(d.act && ACTS51A[d.act]){ e.preventDefault(); return ACTS51A[d.act](t); }   // v0.1.1 (5.1a)
+  if(d.act && ACTS51B[d.act]){ e.preventDefault(); return ACTS51B[d.act](t); }   // v0.1.2 (5.1b)
+  if(d.pubf || d.pfmt || d.pdis) return pubClick(d);   // v0.1.2 (5.1b)
   if(d.zsel && V.zonas){ tog(V.zSel, d.zsel); return vZonas(); }
   if(d.cmes || d.cdia) return calClick(d);   // v0.1.0
   if(d.act==="cancelarF"){ e.preventDefault(); return cancelarF(t); }
@@ -2741,7 +3085,7 @@ document.addEventListener("click", e=>{
   else if(d.del){ b[d.del].splice(+d.i,1); V.lkEdit=V.shEdit=null; save(); render(); }
   else if(d.act){
     const a = d.act;
-    if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else if(V.paso==="admin" && (V.local||V.detalle)){ V.local=null; V.detalle=null; } else if(V.paso==="importar" && !V.detalle && ADMIN) V.paso="admin"; else if(V.paso==="editarF"){ tab="fechas"; V={detalle:null,paso:null,fecha:V.editF,local:null}; } else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
+    if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else if(V.paso==="admin" && (V.local||V.detalle)){ V.local=null; V.detalle=null; } else if(V.paso==="importar" && !V.detalle && ADMIN) V.paso="admin"; else if(V.paso==="editarF"){ tab="fechas"; V={detalle:null,paso:null,fecha:V.editF,local:null}; } else if(V.paso==="pub"){ tab="fechas"; V={detalle:null,paso:null,fecha:V.pubDe==="fecha"?V.pubF:null,local:null}; } else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
     else if(a==="postular" && MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) postular(f); }
     else if(a==="postular"){ const f=S.fechas.find(x=>x.id===V.fecha); tog(f.post,b.id); save(); toast(f.post.includes(b.id)?"Te postulaste: le avisamos a "+band(f.org).nombre:"Postulación retirada"); render(); }
     else if(a==="compartirF"){ const f=S.fechas.find(x=>x.id===V.fecha); const txt=`Próximo toque: ${f.grilla.map(nombreG).join(" + ")} · ${fdia(f.fecha)} ${f.hora} h · ${f.lugar} (${f.zona})`; try{ navigator.clipboard.writeText(txt).then(()=>toast("Texto copiado para compartir"),()=>toast(txt)); }catch(x){ toast(txt); } }
