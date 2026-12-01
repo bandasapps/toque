@@ -47,6 +47,9 @@ rules_version = '2';
 // v0.0.19: la banda puede guardar genBusco (géneros que busca en sus fechas; lista de hasta 16, opcional). reglasVer pasa a 19.
 // v0.1.0: la banda que organiza puede cancelar una fecha (cancelada = hora del servidor): queda publicada, ya no se puede
 // postular y no se puede descancelar (al editar tiene que quedar igual). reglasVer pasa a 20.
+// v0.1.1 (5.1a): fotos de la banda en bandas/{uid}/fotos/{f1..f4} (ids fijos = tope de 4; {d: imagen JPEG achicada como data
+// URL, hasta 950000 caracteres, w y h hasta 1080, subida = hora del servidor}). Las lee cualquier cuenta ingresada; las sube y
+// las cambia solo la banda; las borra la banda o un administrador. La banda guarda fotoP (su foto Principal). reglasVer pasa a 21.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -72,7 +75,7 @@ service cloud.firestore {
       return exists(p) ? get(p).data.get('zonas', [get(p).data.zona]) : [];
     }
     function bandaValida(d) {
-      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco'])
+      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP'])
         && d.keys().hasAll(['nombre','generos','zona','estado','creada','actualizada'])
         && texto(d.nombre, 60) && d.nombre.size() > 0
         && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
@@ -89,6 +92,7 @@ service cloud.firestore {
         && texto(d.get('acepto', ''), 10) && texto(d.get('invito', ''), 40)
         && texto(d.get('localidad', ''), 40)
         && d.get('genBusco', []) is list && d.get('genBusco', []).size() <= 16
+        && d.get('fotoP', 'f1') in ['f1','f2','f3','f4']
         && d.actualizada == request.time;
     }
     function equipoValido(d) {
@@ -198,6 +202,18 @@ service cloud.firestore {
                     && ((!('creada' in resource.data) && request.resource.data.creada == request.time)
                         || ('creada' in resource.data && request.resource.data.creada == resource.data.creada));
       allow delete: if esDueno(uid);
+    }
+
+    // v0.1.1 (5.1a): fotos de la banda (ver arriba).
+    match /bandas/{uid}/fotos/{fid} {
+      allow read: if ingresado();
+      allow create, update: if esDueno(uid) && fid in ['f1','f2','f3','f4']
+        && request.resource.data.keys().hasOnly(['d','w','h','subida'])
+        && request.resource.data.d is string && request.resource.data.d.size() > 0 && request.resource.data.d.size() <= 950000
+        && request.resource.data.w is int && request.resource.data.w >= 1 && request.resource.data.w <= 1080
+        && request.resource.data.h is int && request.resource.data.h >= 1 && request.resource.data.h <= 1080
+        && request.resource.data.subida == request.time;
+      allow delete: if esDueno(uid) || esAdmin();
     }
 
     match /equipos/{uid} {
@@ -332,7 +348,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '20';
+      allow get: if ingresado() && v == '21';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {

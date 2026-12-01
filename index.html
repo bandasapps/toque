@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.1.0">
+<meta name="app-version" content="v0.1.1">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -59,6 +59,16 @@
   .why ul{list-style:none;padding:0;margin:8px 0 0;font-size:15px}
   .why li{padding:3px 0}.why .y{color:var(--ok)}.why .n{color:var(--mut)}
   .sec{background:var(--card);border-radius:var(--r);padding:16px 18px;margin-bottom:12px}
+  /* v0.1.1 (5.1a): fotos de la banda */
+  .fotos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .foto{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;position:relative}
+  .foto.pri{border:2px solid var(--acc)}
+  .foto img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:var(--bg)}
+  .foto .fpri{position:absolute;top:8px;left:8px;background:var(--acc);color:#fff;font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px}
+  .foto .facts{display:flex;flex-wrap:wrap;gap:6px;padding:8px}
+  .foto .facts .btn{flex:1;padding:7px 8px;font-size:13px}
+  .fotoH{border-radius:var(--r);overflow:hidden;background:var(--card);aspect-ratio:4/3;margin:-6px 0 12px}
+  .fotoH img{display:block;width:100%;height:100%;object-fit:cover}
   .sec h2{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--mut)}
   .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
   .kv:first-of-type{border-top:0}
@@ -970,6 +980,7 @@ function vDetalle(b){
   const pausas = (b.pausas||[]).filter(p=>p.hasta>=hoy());
   $("#main").innerHTML = `
     <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta && (ADMIN || OC_AVISO || b.id!==S.me) ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(zonaB(b))}</div></div>
+    ${fotoH(b)}
     ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
       ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="editPre" data-id="${b.id}">Editar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
     ${MODO==="real" && ADMIN && !b.pre ? `<div class="sec"><h2>Administración</h2>${b.oculta ? '<p class="note" style="margin:0 0 8px">Banda oculta: solo la ven los administradores.</p>' : ""}<div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="ocultarB" data-id="${b.id}">${b.oculta ? "Volver a mostrar" : "Ocultar banda"}</button></div></div>` : ""}
@@ -1039,6 +1050,7 @@ function vBanda(){
     ${MODO==="real" && S.acepto!==PRIV_VER ? `<div class="sec" style="margin-top:16px"><h2>Política de privacidad</h2><p class="note" style="margin:0 0 10px">Para seguir usando TOQUE, leé y aceptá la Política de privacidad: cuenta qué datos se guardan, quién los ve y cómo borrarlos.</p>
       <div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="privacidad">Leer</button><button class="btn sm pri" data-act="aceptoPriv">Acepto</button></div></div>` : ""}
     ${PASOS.map(([id,t,f,res],i)=>`<button class="item" data-paso="${id}"><span class="stepck ${f(b)?"ok":""}">${f(b)?"✓":""}</span><div class="bd"><div class="t">${t}${i<2?"":` <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span>`}</div><div class="s">${esc(res(b))}</div></div><span class="chev">›</span></button>`).join("")}
+    ${itemFotos(b)}
     ${MODO==="real"?`<p class="guard" id="guardado"></p>`:""}`;
   marcaGuardado();
 }
@@ -1048,6 +1060,7 @@ function vPaso(id){
   const o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
   if(id==="importar") return vImportar();
   if(id==="admin") return vAdmin();
+  if(id==="fotos") return vFotos();   // v0.1.1 (5.1a)
   if(V.alta) h = `<p class="paso-n">Alta de tu banda · paso ${id==="estado"?1:2} de 2</p>`
     + (S.reclamo ? `<p class="aviso">Estás reclamando <b>${esc(S.reclamo.nombre)}</b>: revisá los datos que cargamos y completalos</p>` : "");
   if(id==="estado") h += `<h1>Estado</h1><p class="lead">Cómo figura la banda ahora y en fechas futuras.</p>
@@ -1144,9 +1157,9 @@ let guardado = "ok", tGuardar = 0, nSubida = 0;
    Firestore protege por documento, no por campo. */
 const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr"];
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
-const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco"]);   // localidad: v0.0.16 · genBusco: v0.0.19
+const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP"]);   // localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "20";
+const REGLAS_VER = "21";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1263,6 +1276,7 @@ async function cargarBanda(u){
   if(d) CAMPOS.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
   b.localidad = d && typeof d.localidad==="string" ? d.localidad : "";   // v0.0.16 (4.1c)
   b.genBusco = d && Array.isArray(d.genBusco) ? d.genBusco.filter(g=>typeof g==="string") : [];   // v0.0.19
+  b.fotoP = d && FOTO_IDS.includes(d.fotoP) ? d.fotoP : "";   // v0.1.1 (5.1a): foto Principal para publicaciones
   normLinks(b);
   if(Array.isArray(q.musicos)) b.musicos = q.musicos;
   if(Array.isArray(q.equipoZonas)) b.equipoZonas = q.equipoZonas;
@@ -1285,7 +1299,7 @@ async function cargarBanda(u){
        // v0.0.13: campos viejos que las reglas ya no aceptan (se borran al guardar) y bandas sin "creada" (se completa).
        limpiar: d ? Object.keys(d).filter(k=>!CAMPOS_OK.includes(k)) : [], sinCreada: !!d && !d.creada};
   OTRAS = {est:"", t:0}; FECH = {est:"", t:0}; LOC = {est:"", t:0}; ADMIN = false; IMP = {est:"", lista:[], filas:null, txt:""};
-  ADM = {est:"", reps:[], admins:[], t:0}; REPS.clear(); OCULTAS.clear();
+  ADM = {est:"", reps:[], admins:[], t:0}; REPS.clear(); OCULTAS.clear(); FOTOS = {}; FOTO1 = {};
   V = {detalle:null, paso: d ? null : "estado", fecha:null, local:null, alta: !d, zonas: !BUSCO};
   guardado = "ok";
 }
@@ -1312,6 +1326,8 @@ async function subir(crear){
   if(locB(b)) pub.localidad = locB(b); else if(!crear) pub.localidad = F.deleteField();
   // v0.0.19: géneros que busca en sus fechas (vacío = los de la banda; igual que localidad, si no hay, el campo no va)
   const gb = genBuscoB(b); if(gb.length) pub.genBusco = gb; else if(!crear) pub.genBusco = F.deleteField();
+  // v0.1.1 (5.1a): foto Principal (id de bandas/{uid}/fotos; igual que localidad, si no hay, el campo no va)
+  if(fotoP(b)) pub.fotoP = fotoP(b); else if(!crear) pub.fotoP = F.deleteField();
   const rec = crear ? S.reclamo : null;
   if(crear){ pub.creada = F.serverTimestamp(); pub.acepto = PRIV_VER;
     const inv = leerInv(); if(inv && inv.t==="g" && inv.de!==uid) pub.invito = String(inv.de).slice(0,40);
@@ -1343,7 +1359,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
 /* ---------- Etapa 2.2a: las otras bandas (lectura entre cuentas) ----------
    bandas/{uid} lo lee cualquier cuenta con email confirmado. El equipo que aportan va en aportes/{uid}:
    las reglas solo lo dejan leer si la banda que busca toca en alguna de las zonas donde lo comparten. */
-const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad"];
+const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad","fotoP"];
 let OTRAS = {est:"", t:0};   // est: "" · cargando · ok · error
 const OCULTAS = new Set();   // v0.0.15 (4.1b): bandas ocultas por la administración (ocultas/{id})
 const orgVis = f => MODO!=="real" || ADMIN || f.org===S.me || !OCULTAS.has(f.org);
@@ -1831,6 +1847,7 @@ async function borrarCuenta(t){
     const refs = new Map();
     snaps.forEach(s=>s.forEach(x=>refs.set(x.ref.path, x.ref)));
     ["equipos","aportes","bandas"].forEach(c=>{ const r = F.doc(db, c, uid); refs.set(r.path, r); });
+    FOTO_IDS.forEach(f=>{ const r = F.doc(db, "bandas", uid, "fotos", f); refs.set(r.path, r); });   // v0.1.1 (5.1a)
     const l = [...refs.values()];
     for(let i=0; i<l.length; i+=400){ const bt = F.writeBatch(db); l.slice(i, i+400).forEach(r=>bt.delete(r)); await bt.commit(); }
     fijarInv(null);
@@ -2530,6 +2547,154 @@ const LOGIN_ACTS = {
 // Enter en el formulario de email
 document.addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.closest && e.target.closest("#loginIn .lf")){ const b = $("#loginIn [data-act=mailIn],#loginIn [data-act=mailUp]"); if(b){ e.preventDefault(); b.click(); } } });
 
+/* ================== v0.1.1 (Etapa 5.1a): Fotos de la banda ==================
+   Sin Storage (pide el plan Blaze): cada foto se achica en el navegador (lado mayor FOTO_LADO px, JPEG) y se guarda como
+   documento aparte en bandas/{uid}/fotos/{f1..f4} ({d: data URL, w, h, subida}). Ids fijos = tope de 4 también en las reglas.
+   La Principal para publicaciones va en la banda (fotoP). En la demo, en este navegador (FOTOS_DEMO_KEY). */
+const FOTOS_MAX = 4, FOTO_LADO = 1080, FOTO_OBJ = 280000, FOTO_MAX_LEN = 900000;   // largos del data URL (las reglas aceptan hasta 950000)
+const FOTO_IDS = ["f1","f2","f3","f4"];
+const FOTOS_DEMO_KEY = "toque_fotos_demo";
+let FOTOS = {};   // {idBanda: {est: "" · cargando · ok · err, l: [{id, d, w, h, t}], err}} (las fotos completas de mi banda)
+let FOTO1 = {};   // {"idBanda/idFoto": {est, d}} (fotos sueltas de otras bandas: la Principal en la ficha y, en la 5.1b, en las publicaciones)
+let FOTO_OCUP = false;
+const fotoP = b => b && FOTO_IDS.includes(b.fotoP) ? b.fotoP : "";
+const okFoto = d => typeof d==="string" && d.startsWith("data:image/") ? d : "";
+const leerFotosDemo = () => { try{ return JSON.parse(localStorage.getItem(FOTOS_DEMO_KEY) || "{}") || {}; }catch(e){ return {}; } };
+function guardarFotosDemo(bid, l){
+  const all = leerFotosDemo(); all[bid] = l;
+  try{ localStorage.setItem(FOTOS_DEMO_KEY, JSON.stringify(all)); return true; }catch(e){ return false; } }
+const msF = v => v && v.toMillis ? v.toMillis() : (+v || 0);
+function olvidarFoto1(bid){ Object.keys(FOTO1).forEach(k=>{ if(k.startsWith(bid + "/")) delete FOTO1[k]; }); }
+
+async function cargarFotos(bid, forzar){
+  const st = FOTOS[bid];
+  if(MODO!=="real"){ FOTOS[bid] = {est:"ok", l:(leerFotosDemo()[bid] || []).filter(f=>FOTO_IDS.includes(f.id) && okFoto(f.d))}; return; }
+  if(st && (st.est==="cargando" || (st.est==="ok" && !forzar))) return;
+  FOTOS[bid] = {est:"cargando", l: st ? st.l : []};
+  try{ const sn = await FB.F.getDocs(FB.F.collection(FB.db, "bandas", bid, "fotos")), l = [];
+    sn.forEach(x=>{ const d = x.data(); if(FOTO_IDS.includes(x.id) && okFoto(d.d)) l.push({id:x.id, d:d.d, w:+d.w||0, h:+d.h||0, t:msF(d.subida)}); });
+    l.sort((a,b)=>a.t-b.t || a.id.localeCompare(b.id));
+    FOTOS[bid] = {est:"ok", l};
+  }catch(e){ console.error(e); FOTOS[bid] = {est:"err", l:[], err: errTxt(e)}; }
+  if(V.paso==="fotos") pintarFotos();
+}
+
+/* Achica la imagen: lado mayor FOTO_LADO px; baja la calidad (y si hace falta, el tamaño) hasta que el JPEG quede liviano. */
+function comprimirFoto(file){
+  return new Promise((ok, mal)=>{
+    if(file.type && !/^image\//.test(file.type)) return mal(new Error("tipo"));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = ()=>{ URL.revokeObjectURL(url);
+      const w = img.naturalWidth, h = img.naturalHeight; if(!w || !h) return mal(new Error("img"));
+      let k = Math.min(1, FOTO_LADO / Math.max(w, h));
+      for(let i=0; i<4; i++){
+        const cw = Math.max(1, Math.round(w*k)), ch = Math.max(1, Math.round(h*k)), c = document.createElement("canvas");
+        c.width = cw; c.height = ch; const x = c.getContext("2d");
+        x.fillStyle = "#1a1714"; x.fillRect(0, 0, cw, ch); x.drawImage(img, 0, 0, cw, ch);   // fondo para PNG con transparencia
+        for(const q of [0.82, 0.72, 0.62, 0.52]){ const d = c.toDataURL("image/jpeg", q);
+          if(d.length <= FOTO_OBJ || (q===0.52 && d.length <= FOTO_MAX_LEN)) return ok({d, w:cw, h:ch}); }
+        k *= 0.75; }
+      mal(new Error("grande"));
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); mal(new Error("img")); };
+    img.src = url;
+  });
+}
+
+async function subirFotos(files){
+  const b = me(), st = FOTOS[b.id]; if(!st || st.est!=="ok" || FOTO_OCUP) return;
+  const libres = FOTO_IDS.filter(id=>!st.l.some(f=>f.id===id));
+  if(!libres.length) return toast("Llegaste al tope de " + FOTOS_MAX + " fotos");
+  const lista = files.slice(0, libres.length); let subidas = 0, err = "", sinLugar = false;
+  FOTO_OCUP = true; pintarFotos();
+  for(let i=0; i<lista.length; i++){
+    try{ const c = await comprimirFoto(lista[i]), f = {id: libres[i], d: c.d, w: c.w, h: c.h, t: Date.now()};
+      if(MODO==="real") await FB.F.setDoc(FB.F.doc(FB.db, "bandas", b.id, "fotos", f.id), {d: f.d, w: f.w, h: f.h, subida: FB.F.serverTimestamp()});
+      st.l.push(f); subidas++;
+      if(MODO!=="real" && !guardarFotosDemo(b.id, st.l)) sinLugar = true;
+      if(!fotoP(b)){ b.fotoP = f.id; save(); }   // la primera foto queda como Principal
+    }catch(e){ console.error(e);
+      err = e && e.message==="tipo" || e && e.message==="img" ? "No se pudo leer una de las imágenes (probá con JPG o PNG)"
+        : e && e.message==="grande" ? "Una de las imágenes es demasiado pesada" : errTxt(e); }
+  }
+  FOTO_OCUP = false; olvidarFoto1(b.id); pintarFotos();
+  toast(err ? err + (subidas ? " · se subieron " + subidas : "")
+    : sinLugar ? "La demo no tiene más lugar en este navegador: las fotos quedan hasta recargar"
+    : files.length > lista.length ? "Se subieron " + subidas + ": el tope es " + FOTOS_MAX + " fotos"
+    : subidas===1 ? "Foto subida" : "Se subieron " + subidas + " fotos");
+}
+
+async function borrarFoto(t){
+  const b = me(), st = FOTOS[b.id], id = t.dataset.id; if(!st || st.est!=="ok" || FOTO_OCUP) return;
+  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Seguro?"; setTimeout(()=>{ if(t.isConnected){ delete t.dataset.ok; t.textContent = "Borrar"; } }, 4000); return; }
+  t.disabled = true; t.textContent = "Borrando…";
+  try{ if(MODO==="real") await FB.F.deleteDoc(FB.F.doc(FB.db, "bandas", b.id, "fotos", id));
+    st.l = st.l.filter(f=>f.id!==id);
+    if(MODO!=="real") guardarFotosDemo(b.id, st.l);
+    const eraP = b.fotoP===id;
+    if(eraP){ b.fotoP = st.l.length ? st.l[0].id : ""; save(); }
+    olvidarFoto1(b.id); pintarFotos(); toast(eraP && b.fotoP ? "Foto borrada · la Principal ahora es la primera de la lista" : "Foto borrada");
+  }catch(e){ console.error(e); toast(errTxt(e)); pintarFotos(); }
+}
+
+function itemFotos(b){
+  const P = fotoP(b);
+  return `<button class="item" data-paso="fotos"><span class="stepck ${P?"ok":""}">${P?"✓":""}</span><div class="bd"><div class="t">Fotos <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span></div><div class="s">${P ? "Con foto Principal para publicaciones" : "Para tu ficha y las publicaciones"}</div></div><span class="chev">›</span></button>`; }
+
+function vFotos(){
+  const b = me(), st = FOTOS[b.id];
+  if(!st || st.est==="" || st.est==="err" || MODO!=="real") cargarFotos(b.id, !!st && st.est==="err");
+  pintarFotos();
+}
+function pintarFotos(){
+  if(V.paso!=="fotos") return;
+  const b = me(), st = FOTOS[b.id] || {est:"cargando", l:[]}, P = fotoP(b), l = st.l, quedan = FOTOS_MAX - l.length;
+  const cuerpo = st.est==="err" ? `<div class="empty">${esc(st.err || "No se pudieron cargar las fotos")}<br><button class="btn sm" style="margin-top:12px" data-act="fotosRe">Reintentar</button></div>`
+    : st.est!=="ok" ? `<div class="empty">Cargando fotos…</div>`
+    : (l.length ? `<div class="fotos">${l.map(f=>`<div class="foto ${f.id===P?"pri":""}" data-foto="${f.id}"><img src="${esc(f.d)}" alt="Foto de ${esc(b.nombre)}">${f.id===P?'<span class="fpri">★ Principal</span>':""}
+        <div class="facts">${f.id===P ? "" : `<button class="btn" data-act="fotoPri" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>★ Principal</button>`}<button class="btn" data-act="fotoBorrar" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>Borrar</button></div></div>`).join("")}</div>`
+      : `<div class="empty" style="padding:28px 10px">Todavía no subiste fotos.</div>`)
+      + (quedan > 0 ? `<button class="btn pri" style="width:100%;margin-top:12px" data-act="fotoElegir" ${FOTO_OCUP?"disabled":""}>${FOTO_OCUP ? "Subiendo…" : "＋ Subir fotos"}</button>
+          <p class="note" style="text-align:center;margin:8px 0 0">${l.length ? "Podés subir " + quedan + " más" : "Hasta " + FOTOS_MAX + " fotos"}.</p>`
+        : `<p class="note" style="text-align:center;margin:12px 0 0">Llegaste al tope de ${FOTOS_MAX} fotos: borrá una para subir otra.</p>`);
+  $("#main").innerHTML = `<h1>Fotos</h1><p class="lead">La <b>Principal para publicaciones</b> se ve arriba en la ficha de tu banda y se va a usar en las publicaciones para Instagram de tus fechas.</p>
+    ${avisoReglas()}${cuerpo}
+    <p class="note" style="margin-top:16px">Se achican antes de subir (lado mayor ${FOTO_LADO} px), así que pueden ser de la cámara. Las ven las demás bandas de TOQUE: subí solo fotos de la banda que se puedan publicar.${MODO==="real" ? "" : " En la demo quedan solo en este navegador."}</p>
+    <input type="file" id="fotoIn" accept="image/*" multiple hidden>
+    <div class="acts" style="margin-top:24px"><button class="btn pri" data-act="back">Listo</button></div>`;
+  $("#actin").innerHTML = "";
+  const fi = $("#fotoIn"); if(fi) fi.onchange = ()=>{ const fs = [...fi.files]; fi.value = ""; if(fs.length) subirFotos(fs); };
+}
+
+/* Ficha de la banda: su foto Principal arriba (se pide sola la primera vez). */
+function fotoUna(bid, fid){
+  const k = bid + "/" + fid, c = FOTO1[k];
+  if(c) return c.d || "";
+  const st = FOTOS[bid];
+  if(st && st.est==="ok"){ const f = st.l.find(x=>x.id===fid); return f ? f.d : ""; }
+  if(MODO!=="real"){ const f = (leerFotosDemo()[bid] || []).find(x=>x.id===fid); return f ? okFoto(f.d) : ""; }
+  FOTO1[k] = {est:"cargando", d:""};
+  const pinta = d => document.querySelectorAll(`[data-fh="${k}"]`).forEach(el=>{ if(d) el.innerHTML = `<img src="${esc(d)}" alt="">`; else el.remove(); });
+  FB.F.getDoc(FB.F.doc(FB.db, "bandas", bid, "fotos", fid))
+    .then(s=>{ const d = s.exists() ? okFoto(s.data().d) : ""; FOTO1[k] = {est:"ok", d}; pinta(d); })
+    .catch(e=>{ console.warn("foto:", e && e.code); FOTO1[k] = {est:"err", d:""}; pinta(""); });
+  return "";
+}
+function fotoH(b){
+  const P = fotoP(b); if(!P || b.pre) return "";
+  const k = b.id + "/" + P, c = FOTO1[k]; if(c && c.est!=="cargando" && !c.d) return "";
+  const d = fotoUna(b.id, P);
+  if(!d && (MODO!=="real" || (FOTO1[k] && FOTO1[k].est!=="cargando"))) return "";
+  return `<div class="fotoH" data-fh="${k}">${d ? `<img src="${esc(d)}" alt="Foto de ${esc(b.nombre)}">` : ""}</div>`;
+}
+
+const ACTS51A = {
+  fotoElegir: () => { const fi = $("#fotoIn"); if(fi && !FOTO_OCUP) fi.click(); },
+  fotoPri: t => { const b = me(); b.fotoP = t.dataset.id; save(); olvidarFoto1(b.id); pintarFotos(); toast("Foto Principal para publicaciones elegida"); },
+  fotoBorrar: t => borrarFoto(t),
+  fotosRe: () => { cargarFotos(me().id, true); pintarFotos(); }
+};
+
 /* ---------- Eventos ---------- */
 const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
 document.addEventListener("click", e=>{
@@ -2542,6 +2707,7 @@ document.addEventListener("click", e=>{
   if(d.act && ACTS31[d.act] && MODO==="real"){ e.preventDefault(); return ACTS31[d.act](t); }
   if(d.act && ACTS32[d.act] && MODO==="real"){ e.preventDefault(); return ACTS32[d.act](t); }
   if(d.act && ACTS41[d.act]){ e.preventDefault(); return ACTS41[d.act](t); }
+  if(d.act && ACTS51A[d.act]){ e.preventDefault(); return ACTS51A[d.act](t); }   // v0.1.1 (5.1a)
   if(d.zsel && V.zonas){ tog(V.zSel, d.zsel); return vZonas(); }
   if(d.cmes || d.cdia) return calClick(d);   // v0.1.0
   if(d.act==="cancelarF"){ e.preventDefault(); return cancelarF(t); }
@@ -2608,7 +2774,7 @@ document.addEventListener("click", e=>{
     else if(a==="sinFecha"){ Q.fecha=""; cerrarHoja(); render(); }
     else if(a==="okMas"){ Q.local=$("#fL").value; Q.pubMin=$("#fP").value; Q.precioMax=$("#fT").value===""?"":String(avisoT($("#fT").value, TICKET)); Q.soloDisp=$("#fD").checked; cerrarHoja(); render(); }
     else if(a==="limpiar"){ Q={generos:[],zona:"",local:"",fecha:"",pubMin:"",precioMax:"",equipo:[],soloDisp:true}; cerrarHoja(); render(); }
-    else if(a==="reset"){ e.preventDefault(); if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Seguro? Tocá de nuevo"; setTimeout(()=>{delete t.dataset.ok; t.textContent="Restablecer";},4000); return; } S=ejemplo(); S.logged=true; save(); toast("Datos de ejemplo restablecidos"); render(); }
+    else if(a==="reset"){ e.preventDefault(); if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Seguro? Tocá de nuevo"; setTimeout(()=>{delete t.dataset.ok; t.textContent="Restablecer";},4000); return; } S=ejemplo(); S.logged=true; save(); try{ localStorage.removeItem(FOTOS_DEMO_KEY); }catch(_){} FOTOS = {}; FOTO1 = {}; toast("Datos de ejemplo restablecidos"); render(); }
     else if(a==="addPausa"){ const f=$("#pD").value,h=$("#pH").value; if(!f||!h||h<f) return toast("Revisá las fechas"); b.pausas.push({desde:f,hasta:h,mot:$("#pM").value}); save(); render(); toast("Programado"); }
     else if(a==="addLink" || a==="lkRep"){ const u=$("#lU").value.trim(); if(!/^https?:\/\/\S+$/i.test(u) || !/youtu|spotify/i.test(u)) return toast("Pegá un link de YouTube o Spotify");
       if(b.links.some((l,i)=>l.url===u && i!==V.lkEdit)) return toast("Ese link ya está cargado");
