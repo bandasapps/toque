@@ -77,7 +77,7 @@ with sync_playwright() as pw:
     p1.screenshot(path="/tmp/pt/31-2-admin.png", full_page=True)
     p1.click("[data-act=descartarRep][data-r=L1_u2]"); p1.wait_for_timeout(600)
     db = dbq(p1); check("descartar: reporte borrado y reseña intacta", "reportes/L1_u2_u3" not in db and "resenas/L1_u2" in db)
-    b = p1.query_selector("#admIn [data-act=borrarResA][data-r=L2_u3]"); b.click(); p1.wait_for_timeout(200); b.click(); p1.wait_for_timeout(700)
+    b = p1.query_selector("#admIn [data-act=borrarResA][data-r=L2_u3]"); b.click(); p1.wait_for_timeout(200); p1.click("[data-act=advSi]"); p1.wait_for_timeout(700)   # v0.1.3: advertencia
     db = dbq(p1); check("borrar reseña: reseña y sus reportes borrados", "resenas/L2_u3" not in db and "reportes/L2_u3_u2" not in db)
     check("admin: ya no hay reportadas", "No hay reseñas reportadas" in p1.inner_text("main"))
     # 4) Ocultar Sótano Dos desde el local
@@ -108,7 +108,7 @@ with sync_playwright() as pw:
     b = p1.query_selector("[data-act=sumarAdm][data-id=u2]"); check("buscar banda para sumar", b is not None and "Los Tres" not in p1.inner_text("#admL"))
     b.click(); p1.wait_for_timeout(150); b.click(); p1.wait_for_timeout(600)
     db = dbq(p1); check("admins/u2 creado", db.get("admins/u2", {}).get("por")=="u1")
-    b = p1.query_selector("[data-act=quitarAdm][data-id=u2]"); b.click(); p1.wait_for_timeout(150); b.click(); p1.wait_for_timeout(600)
+    b = p1.query_selector("[data-act=quitarAdm][data-id=u2]"); b.click(); p1.wait_for_timeout(150); p1.click("[data-act=advSi]"); p1.wait_for_timeout(600)   # v0.1.3: advertencia
     db = dbq(p1); check("admins/u2 quitado", "admins/u2" not in db)
     # 6) Editar banda precargada (desde Importar)
     p1.click("#admIn [data-act=irImportar]"); p1.wait_for_timeout(1000)

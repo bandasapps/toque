@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.1.2">
+<meta name="app-version" content="v0.1.3">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -46,6 +46,7 @@
   .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
   .d-disp{background:var(--ok)}.d-busca{background:#8a73d8}.d-vac,.d-grab{background:var(--wn)}.d-inac{background:var(--no)}
   .count{font-size:14px;color:var(--mut);margin:0 2px 10px}
+.adv p{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--accs);font-size:15px;line-height:1.4}
   .empty{text-align:center;color:var(--mut);padding:40px 10px}
   /* detalle */
   .hero{padding:6px 0 18px}
@@ -652,10 +653,11 @@ function vFecha(f){
     <div class="sec"><h2>Menores de edad</h2><p style="margin:0">${esc(menTxt(f.menores))}</p></div>
     ${f.nota?`<div class="sec"><h2>Nota</h2><p style="margin:0">${esc(f.nota)}</p></div>`:""}
     ${soy&&f.post.length&&!f.cancelada?`<div class="sec"><h2>Se postularon (${f.post.length})</h2>${f.post.map(id=>`<div class="mini"><div class="bd">${esc((band(id)||{nombre:"Banda"}).nombre)}</div>${band(id)?`<button class="btn sm" data-det="${id}">Ver</button>`:""}<button class="btn sm" data-descartar="${id}" ${ocup}>Descartar</button><button class="btn sm pri" data-sumar="${id}" ${f.libres&&!ocup?"":"disabled"}>Sumar</button></div>`).join("")}</div>`:""}
+    ${real && ADMIN && !soy ? `<div class="sec"><h2>Administración</h2><p class="s" style="margin:0 0 10px">Podés quitar esta fecha aunque tenga bandas confirmadas. Antes te muestro a quién afecta y te pido confirmación.</p><button class="btn sm" data-act="quitarFA">Quitar publicación (administración)</button></div>` : ""}
     <div class="sec"><h2>Organiza</h2><button class="kv lk" data-det="${o.id}" ${soy?"disabled":""}><span>${esc(o.nombre)}${soy?" (vos)":""}</span><b>${soy?"":"›"}</b></button></div>
-    ${soy && vigente(f) ? `<div class="sec"><h2>Cancelar la fecha</h2><p class="s" style="margin:0 0 10px">Queda publicada como <b>Cancelada</b> (apagada en el calendario) para que las bandas anotadas se enteren. Las postulaciones se descartan. <b>Quitar publicación</b>, en cambio, la borra del todo.</p><button class="btn sm" data-act="cancelarF" ${ocup}>Cancelar la fecha</button></div>` : ""}`;
+    ${soy && vigente(f) ? `<div class="sec"><h2>Cancelar la fecha</h2><p class="s" style="margin:0 0 10px">Queda publicada como <b>Cancelada</b> (apagada en el calendario) para que las bandas anotadas se enteren. Las postulaciones se descartan. ${confirmadas(f).length && !(real && ADMIN) ? "Como ya hay bandas confirmadas en la grilla, la publicación no se puede quitar: cancelarla es la forma de bajarla." : "<b>Quitar publicación</b>, en cambio, la borra del todo."}</p><button class="btn sm" data-act="cancelarF" ${ocup}>Cancelar la fecha</button></div>` : ""}`;
   if(f.cambio && !soy) vistoCambio(f);
-  $("#actin").innerHTML = soy ? `<button class="btn" data-act="borrarF">Quitar publicación</button>${vigente(f) ? `<button class="btn pri" data-act="editarF" ${ocup}>Editar</button>` : ""}`
+  $("#actin").innerHTML = soy ? `<button class="btn" data-act="${real && ADMIN ? "quitarFA" : confirmadas(f).length ? "quitarFNo" : "borrarF"}">Quitar publicación</button>${vigente(f) ? `<button class="btn pri" data-act="editarF" ${ocup}>Editar</button>` : ""}`
     : !vigente(f) ? `<button class="btn done" disabled>${f.cancelada ? "Fecha cancelada" : "Esta fecha ya pasó"}</button>`
     : f.tipo==="cerrada" ? `<button class="btn pri" data-act="compartirF">Compartir</button>${o.wa?`<a class="btn" href="https://wa.me/${esc(o.wa)}" target="_blank" rel="noopener">Escribir</a>`:""}`
     : estoy ? `<button class="btn done" disabled>✓ Estás en la grilla</button>`
@@ -780,12 +782,21 @@ function secLugar(f){
   const l = f.loc && loc(f.loc), real = MODO==="real";
   if(l && l.oculto && !ADMIN) return `<div class="sec"><h2>El lugar</h2><div class="kv"><span>Nombre</span><b>${esc(l.nombre)}</b></div>${filasLocal(l)}</div>`;
   if(l){ const p = prom(l);
-    return `<div class="sec"><h2>El lugar</h2>${l.oculto?'<p class="note" style="margin:0 0 8px">Local oculto por la administración (solo lo ven los administradores).</p>':""}<button class="kv lk" data-loc="${l.id}"><span><span class="estr">${est(p)}</span> ${l.res.length?n1(p)+" · "+l.res.length+" exp.":"sin experiencias"}</span><b style="color:var(--acc)">Ver reputación ›</b></button>${filasLocal(l)}</div>`; }
+    return `<div class="sec"><h2>El lugar</h2>${l.oculto?'<p class="note" style="margin:0 0 8px">Local oculto por la administración (solo lo ven los administradores).</p>':""}<button class="kv lk" data-loc="${l.id}"><span><span class="estr">${est(p)}</span> ${resCat(l).length?n1(p)+" como "+esc(tipoN(l.tipo))+" · "+resCat(l).length+" exp.":"sin experiencias"}</span><b style="color:var(--acc)">Ver reputación ›</b></button>${filasLocal(l)}</div>`; }
   if(real && f.loc && LOC.est!=="error") return `<div class="sec"><h2>El lugar</h2><p class="note" style="margin:0">Buscando los datos del lugar…</p></div>`;
   if(real && f.lugarD) return `<div class="sec"><h2>El lugar</h2>${filasLocal(f.lugarD)}<p class="note" style="margin:10px 0 0">Este lugar todavía no está en Mejores locales: se suma solo cuando la banda que organiza vuelva a entrar.</p></div>`;
   return `<div class="sec"><h2>El lugar</h2><p class="note" style="margin:0">${f.lugar ? "Sin más datos del lugar." : "A definir."}</p></div>`;
 }
-const prom = l => l.res.length ? l.res.reduce((a,r)=>a+r.n,0)/l.res.length : 0;
+/* v0.1.3: cada experiencia se puntúa "como" el tipo de local que tenía (tl); el promedio cuenta solo las del tipo actual
+   (las viejas, sin tl, cuentan como del tipo actual) y el ranking se arma por tipo. */
+const tipoN = k => (LOCALES[k]||"").split(" (")[0];
+const tipoR = (l, r) => r.tl && LOCALES[r.tl] ? r.tl : l.tipo;
+const resCat = l => l.res.filter(r=>tipoR(l, r)===l.tipo);
+const prom = l => { const r = resCat(l); return r.length ? r.reduce((a,x)=>a+x.n,0)/r.length : 0; };
+const ordLoc = (a, b) => (prom(b)-prom(a)) || (resCat(b).length-resCat(a).length);
+function rankTipo(l){ const x = visibles().filter(y=>y.tipo===l.tipo && enBusco(y.zona) && resCat(y).length).sort(ordLoc), i = x.findIndex(y=>y.id===l.id);
+  return i<0 ? null : {pos:i+1, de:x.length}; }
+let LOCT = "";   // filtro de Mejores locales: "" = todos los tipos (cada uno con su ranking)
 const est = n => "★".repeat(Math.round(n)) + "☆".repeat(5-Math.round(n));
 const n1 = n => n.toLocaleString("es-AR",{minimumFractionDigits:1,maximumFractionDigits:1});
 const menTxt = m => MENORES[m.t].replace("{h}", m.h);
@@ -805,26 +816,32 @@ function hojaCarta(url){
 function hojaExp(l){
   const mia = l.res.find(r=>r.b===S.me); expN = mia ? mia.n : 0;
   abrirHoja(`<h3>Tu experiencia en ${esc(l.nombre)}</h3><p class="note" style="margin-top:-6px">Queda como referencia para las demás bandas.</p>
+    <div class="adv"><p>Puntuá comparándolo con otros locales del mismo tipo: <b>${esc(LOCALES[l.tipo])}</b>. 5 ★ = excelente como ${esc(tipoN(l.tipo))}.</p></div>${mia && tipoR(l, mia)!==l.tipo ? `<p class="note">Tu experiencia anterior la puntuaste como ${esc(tipoN(tipoR(l, mia)))}: al publicar queda como ${esc(tipoN(l.tipo))}.</p>` : ""}
     <div class="stars" id="stars">${[1,2,3,4,5].map(i=>`<button data-star="${i}" class="${i<=expN?"on":""}" aria-label="${i} estrellas">★</button>`).join("")}</div>
     <label class="f">Comentario</label><textarea id="expT" rows="4" placeholder="Sonido, trato, pago, horarios…">${esc(mia?mia.txt:"")}</textarea>
     <div class="acts">${mia?`<button class="btn" data-act="borrarExp">Borrar</button>`:""}<button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="pubExp">Publicar</button></div>`);
 }
 function vLocal(l){
-  const p = prom(l), mias = l.res.find(r=>r.b===S.me);
+  const p = prom(l), mias = l.res.find(r=>r.b===S.me), nC = resCat(l).length, rk = rankTipo(l);
   const prox = S.fechas.filter(f=>f.loc===l.id && f.fecha>=hoy() && orgVis(f)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
   $("#main").innerHTML = `
     <div class="hero"><h1>${esc(l.nombre)}</h1><div class="s">${l.oculto?'<span class="sinrec" style="margin:0">oculto</span> · ':""}${esc(l.zona)} · ${esc(LOCALES[l.tipo].split(" (")[0])}</div></div>
-    <div class="match"><div style="font-size:34px;font-weight:500;line-height:1">${l.res.length?n1(p):"–"}</div><div><div class="estr">${est(p)}</div><div class="note">${l.res.length} experiencia${l.res.length!==1?"s":""} de bandas</div></div></div>
+    <div class="match"><div style="font-size:34px;font-weight:500;line-height:1">${nC?n1(p):"–"}</div><div><div class="estr">${est(p)}</div><div class="note">${nC} experiencia${nC!==1?"s":""} como ${esc(tipoN(l.tipo))}${rk ? ` · <b>${rk.pos}.º de ${rk.de}</b> en ${esc(tipoN(l.tipo))}${esc(enTus())}` : ""}</div></div></div>
     <div class="sec"><h2>El lugar</h2>${filasLocal(l)}
       <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="editLocal">Editar datos</button>${MODO==="real"?`<button class="btn sm" data-act="histLocal">Historial de cambios</button>`:""}${MODO==="real"&&ADMIN?`<button class="btn sm" data-act="ocultarL" data-id="${l.id}">${l.oculto?"Volver a mostrar":"Ocultar local"}</button>`:""}</div></div>
     ${prox.length?`<p class="count" style="margin-top:18px">Próximas fechas acá</p>${prox.map(tarjetaF).join("")}`:""}
-    <div class="sec"><h2>Experiencias</h2>${l.res.slice().sort((a,b)=>b.f.localeCompare(a.f)).map(r=>`<div class="rev"><div><span class="estr">${est(r.n)}</span> <button class="lk2" data-det="${r.b}" ${r.b===S.me?"disabled":""}>${esc((band(r.b)||{nombre:MODO==="real"?"Una banda":"?"}).nombre)}${r.b===S.me?" (vos)":""}</button> <span class="note">· ${fmtF(r.f)}</span></div><div>${esc(r.txt)}</div>${accRev(l, r)}</div>`).join("") || `<p class="note" style="margin:0">Todavía nadie contó su experiencia.</p>`}</div>`;
+    <div class="sec"><h2>Experiencias</h2>${l.res.slice().sort((a,b)=>b.f.localeCompare(a.f)).map(r=>`<div class="rev"><div><span class="estr">${est(r.n)}</span> <span class="note">como ${esc(tipoN(tipoR(l, r)))}</span> <button class="lk2" data-det="${r.b}" ${r.b===S.me?"disabled":""}>${esc((band(r.b)||{nombre:MODO==="real"?"Una banda":"?"}).nombre)}${r.b===S.me?" (vos)":""}</button> <span class="note">· ${fmtF(r.f)}</span></div>${tipoR(l, r)!==l.tipo ? `<div class="note">La puntuó cuando el local era ${esc(tipoN(tipoR(l, r)))}: no cuenta para el puntaje actual.</div>` : ""}<div>${esc(r.txt)}</div>${accRev(l, r)}</div>`).join("") || `<p class="note" style="margin:0">Todavía nadie contó su experiencia.</p>`}</div>`;
   $("#actin").innerHTML = `<button class="btn ${mias?"":"pri"}" data-act="exp">${mias?"Editar mi experiencia":"★ Contar mi experiencia"}</button>`;
 }
 function vLocales(){
-  const l = visibles().filter(x=>enBusco(x.zona)).sort((a,b)=>(prom(b)-prom(a)) || (b.res.length-a.res.length));
-  return l.map((x,i)=>`<button class="item" data-loc="${x.id}"><span class="rk">${x.res.length?i+1:"–"}</span><div class="bd"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.zona)} · ${esc(LOCALES[x.tipo].split(" (")[0])}</div></div>
-    <div class="pct" style="color:var(--ink)">${x.res.length?`<span class="estr">★</span> ${n1(prom(x))}<small>${x.res.length} exp.</small>`:`<small>sin exp.</small>`}</div><span class="chev">›</span></button>`).join("");
+  const todos = visibles().filter(x=>enBusco(x.zona)); if(!todos.length) return "";
+  const tipos = Object.keys(LOCALES).filter(k=>todos.some(x=>x.tipo===k)); if(LOCT && !tipos.includes(LOCT)) LOCT = "";
+  const fila = (x,i) => { const n = resCat(x).length;
+    return `<button class="item" data-loc="${x.id}"><span class="rk">${n?i+1:"–"}</span><div class="bd"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.zona)} · ${esc(tipoN(x.tipo))}</div></div>
+    <div class="pct" style="color:var(--ink)">${n?`<span class="estr">★</span> ${n1(prom(x))}<small>${n} exp.</small>`:`<small>sin exp.</small>`}</div><span class="chev">›</span></button>`; };
+  return `<div class="pills">${[["","Todos"]].concat(tipos.map(k=>[k,tipoN(k)])).map(([k,t])=>`<button class="pill ${LOCT===k?"on":""}" data-loct="${k}">${esc(t)}</button>`).join("")}</div>
+    <p class="note" style="margin:-4px 2px 4px">El puntaje se compara dentro de cada tipo de local: 5 ★ en un bar es “excelente como bar”.</p>`
+    + tipos.filter(k=>!LOCT || k===LOCT).map(k=>`<p class="count" style="margin-top:16px">${esc(LOCALES[k])}</p>${todos.filter(x=>x.tipo===k).sort(ordLoc).map(fila).join("")}`).join("");
 }
 
 /* Opciones del lugar al publicar: locales de la lista (los de tu zona primero), "A definir" o uno nuevo. */
@@ -993,7 +1010,7 @@ function vDetalle(b){
   const aporta = b.musicos.filter(x=>x.ap), vis = equipoVisible(b, zona);
   const pausas = (b.pausas||[]).filter(p=>p.hasta>=hoy());
   $("#main").innerHTML = `
-    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta && (ADMIN || OC_AVISO || b.id!==S.me) ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(zonaB(b))}</div></div>
+    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta && (ADMIN || OC_AVISO || b.id!==S.me) ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(zonaB(b))}</div>${subzVis(b).length ? `<div class="s">Barrios: ${esc(subzVis(b).join(" · "))}${b.id===S.me && b.subzOc ? " (ocultos: solo los ves vos)" : ""}</div>` : ""}</div>
     ${fotoH(b)}
     ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
       ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="editPre" data-id="${b.id}">Editar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
@@ -1092,6 +1109,7 @@ function vPaso(id){
     <p class="note">Pueden ser otros que los de tu banda. Vienen marcados al publicar una fecha y en cada fecha los podés quitar o agregar. Sin marcar, se usan los de tu banda.</p>
     <label class="f">Zona</label><select id="bZ">${o((ZONAS.includes(b.zona) ? [] : [["", b.zona ? "Elegí tu zona (antes: " + b.zona + ")" : "Elegí tu zona"]]).concat(ZONAS.map(z=>[z,zonaTxt(z)])), ZONAS.includes(b.zona) ? b.zona : "")}</select>
     <div id="boxLoc">${locH(b)}</div>
+    <div id="boxSZ">${szH(b)}</div>
     <label class="f">WhatsApp</label><input type="text" id="bW" maxlength="30" value="${esc(b.wa)}" placeholder="549…">
     <label class="f">Instagram</label><input type="text" id="bI" maxlength="60" value="${esc(b.ig)}" placeholder="sin @">
     <label class="f">Email</label><input type="email" id="bM" maxlength="120" value="${esc(b.mail)}">
@@ -1148,7 +1166,7 @@ function vPaso(id){
   { const ap = $("#aPriv"); if(ap) ap.onchange = ()=>{ V.privOk = ap.checked; }; }
   ch("#bN","nombre"); ch("#bW","wa"); ch("#bI","ig"); ch("#bM","mail"); ch("#bZ","zona"); ch("#bBusca","buscaInstr");
   // v0.0.16 (4.1c): localidad del alcance de la zona elegida
-  { const z = $("#bZ"); if(z) z.onchange = ()=>{ b.zona = z.value.trim(); if(!locB(b)) b.localidad = ""; const bx = $("#boxLoc"); if(bx) bx.innerHTML = locH(b); onLoc(b); save(); }; onLoc(b); }
+  { const z = $("#bZ"); if(z) z.onchange = ()=>{ b.zona = z.value.trim(); if(!locB(b)) b.localidad = ""; const bx = $("#boxLoc"); if(bx) bx.innerHTML = locH(b); onLoc(b); save(); }; onLoc(b); onSZ(b); }
   document.querySelectorAll("[data-apo]").forEach(c=>c.onchange=()=>{ b.musicos[c.dataset.apo].ap=c.checked; save(); });
   document.querySelectorAll("[data-lktit]").forEach(c=>c.onchange=()=>{ const l=b.links[+c.dataset.lktit]; if(l){ l.titulo=c.value.trim().slice(0,100); save(); } });
   ["sMin","sMax"].forEach(k=>{ const el=$("#"+k); if(el) el.onchange=()=>fijaT(k, el.value); });
@@ -1172,9 +1190,9 @@ let guardado = "ok", tGuardar = 0, nSubida = 0;
    Firestore protege por documento, no por campo. */
 const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr"];
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
-const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP"]);   // localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
+const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz"]);   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "21";
+const REGLAS_VER = "22";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1277,9 +1295,10 @@ async function cargarBanda(u){
   // v0.0.13 (3.2): también Configuraciones (config/general) y la versión de las reglas publicadas (reglasVer/{REGLAS_VER}:
   // las reglas al día permiten leerlo aunque no exista; unas viejas responden "sin permiso").
   // v0.0.14 (4.1a): también "Busco en" de la cuenta (usuarios/{uid}); si las reglas nuevas no están, queda lo de este navegador.
-  const [sb, se, sc, sv, su] = await Promise.all([F.getDoc(F.doc(FB.db, "bandas", u.uid)), F.getDoc(F.doc(FB.db, "equipos", u.uid)),
+  const [sb, se, sc, sv, su, ssz] = await Promise.all([F.getDoc(F.doc(FB.db, "bandas", u.uid)), F.getDoc(F.doc(FB.db, "equipos", u.uid)),
     F.getDoc(F.doc(FB.db, "config", "general")).catch(e=>({err:e})), F.getDoc(F.doc(FB.db, "reglasVer", REGLAS_VER)).catch(e=>({err:e})),
-    F.getDoc(F.doc(FB.db, "usuarios", u.uid)).catch(e=>({err:e}))]);
+    F.getDoc(F.doc(FB.db, "usuarios", u.uid)).catch(e=>({err:e})), F.getDoc(F.doc(FB.db, "config", "subzonas")).catch(e=>({err:e}))]);
+  aplicarSZ(!ssz.err && ssz.exists() ? ssz.data() : null);   // v0.1.3: catálogo de sub-zonas
   REGLAS_VIEJAS = !!(sv.err && sv.err.code==="permission-denied");
   CONFIG = sc.err || !sc.exists() ? null : sc.data(); aplicarConfig(CONFIG);
   const zNube = !su.err && su.exists() ? zonasOk(su.data().buscoEn) : null, zLocal = zonasOk(leerBusco(u.uid));
@@ -1292,6 +1311,9 @@ async function cargarBanda(u){
   b.localidad = d && typeof d.localidad==="string" ? d.localidad : "";   // v0.0.16 (4.1c)
   b.genBusco = d && Array.isArray(d.genBusco) ? d.genBusco.filter(g=>typeof g==="string") : [];   // v0.0.19
   b.fotoP = d && FOTO_IDS.includes(d.fotoP) ? d.fotoP : "";   // v0.1.1 (5.1a): foto Principal para publicaciones
+  // v0.1.3: sub-zonas (la copia completa está en equipos/{uid}, privado; en bandas/{uid} solo si son visibles)
+  { const sz = Array.isArray(q.subz) ? q.subz : d && Array.isArray(d.subz) ? d.subz : [];
+    b.subz = sz.filter(x=>typeof x==="string").slice(0, SZ_MAX); b.subzOc = q.subzOc===true; }
   normLinks(b);
   if(Array.isArray(q.musicos)) b.musicos = q.musicos;
   if(Array.isArray(q.equipoZonas)) b.equipoZonas = q.equipoZonas;
@@ -1343,6 +1365,8 @@ async function subir(crear){
   const gb = genBuscoB(b); if(gb.length) pub.genBusco = gb; else if(!crear) pub.genBusco = F.deleteField();
   // v0.1.1 (5.1a): foto Principal (id de bandas/{uid}/fotos; igual que localidad, si no hay, el campo no va)
   if(fotoP(b)) pub.fotoP = fotoP(b); else if(!crear) pub.fotoP = F.deleteField();
+  // v0.1.3: sub-zonas. Visibles → también en bandas/{uid}.subz; ocultas → solo en equipos/{uid} (lo lee solo la banda).
+  const sz = subzB(b); if(sz.length && !b.subzOc) pub.subz = sz; else if(!crear) pub.subz = F.deleteField();
   const rec = crear ? S.reclamo : null;
   if(crear){ pub.creada = F.serverTimestamp(); pub.acepto = PRIV_VER;
     const inv = leerInv(); if(inv && inv.t==="g" && inv.de!==uid) pub.invito = String(inv.de).slice(0,40);
@@ -1355,7 +1379,8 @@ async function subir(crear){
     if(S.sinCreada) pub.creada = F.serverTimestamp();
     if(S.aceptar) pub.acepto = PRIV_VER;
     bt.set(F.doc(FB.db, "bandas", uid), pub, { merge: true }); }
-  bt.set(F.doc(FB.db, "equipos", uid), { musicos: b.musicos, equipoZonas: b.equipoZonas, actualizada: F.serverTimestamp() });
+  bt.set(F.doc(FB.db, "equipos", uid), Object.assign({ musicos: b.musicos, equipoZonas: b.equipoZonas, actualizada: F.serverTimestamp() },
+    sz.length ? {subz: sz} : {}, b.subzOc ? {subzOc: true} : {}));
   bt.set(F.doc(FB.db, "aportes", uid), { musicos: ap, equipoZonas: pub.equipoZonas, actualizada: F.serverTimestamp() });
   try{ await bt.commit(); OTRAS.t = 0; if(n===nSubida){ guardado = "ok"; marcaGuardado(); }
     if(crear){ fijarInv(null); S.reclamo = null; S.acepto = PRIV_VER; }
@@ -1374,14 +1399,15 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
 /* ---------- Etapa 2.2a: las otras bandas (lectura entre cuentas) ----------
    bandas/{uid} lo lee cualquier cuenta con email confirmado. El equipo que aportan va en aportes/{uid}:
    las reglas solo lo dejan leer si la banda que busca toca en alguna de las zonas donde lo comparten. */
-const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad","fotoP"];
+const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad","fotoP","subz"];
 let OTRAS = {est:"", t:0};   // est: "" · cargando · ok · error
 const OCULTAS = new Set();   // v0.0.15 (4.1b): bandas ocultas por la administración (ocultas/{id})
 const orgVis = f => MODO!=="real" || ADMIN || f.org===S.me || !OCULTAS.has(f.org);
 function bandaDe(id, d){
   const b = {id, nombre:"", generos:[], zona:ZONAS[0], wa:"", ig:"", mail:"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[]};
   PUB.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
-  ["generos","shows","pausas","equipoZonas"].forEach(k=>{ if(!Array.isArray(b[k])) b[k] = []; });
+  ["generos","shows","pausas","equipoZonas","subz"].forEach(k=>{ if(!Array.isArray(b[k])) b[k] = []; });
+  b.subz = b.subz.filter(x=>typeof x==="string").slice(0, SZ_MAX);   // v0.1.3: solo las visibles llegan acá
   if(!ESTADOS[b.estado]) b.estado = "disp";
   b.shows = b.shows.filter(s=>s && LOCALES[s.local]);
   normLinks(b); normZB(b);   // v0.0.14: zonas viejas del GBA → "Buenos Aires"
@@ -1633,7 +1659,7 @@ async function cargarLocales(forzar){
     const l = [], por = {};
     ls.forEach(x=>{ const o = localDe(x.id, x.data()); l.push(o); por[o.id] = o; });
     rs.forEach(x=>{ const r = x.data(), o = por[r.loc]; if(!o || typeof r.banda!=="string") return;
-      o.res.push({b:r.banda, n:entre(r.n, 1, 5), txt:String(r.txt||"").slice(0,500), f:/^\d{4}-\d{2}-\d{2}$/.test(r.f) ? r.f : hoy()}); });
+      o.res.push({b:r.banda, n:entre(r.n, 1, 5), txt:String(r.txt||"").slice(0,500), f:/^\d{4}-\d{2}-\d{2}$/.test(r.f) ? r.f : hoy(), tl: LOCALES[r.tl] ? r.tl : ""}); });
     S.locales = l; ADMIN = !!(ad && ad.exists());
     LOC = {est:"ok", t:Date.now()};
     misReportes();   // v0.0.12: para mostrar "Ya la reportaste"
@@ -1726,9 +1752,9 @@ async function guardarLocal(t){
   LOCING = false;
 }
 async function guardarResena(l, t){
-  const F = FB.F, uid = S.me, txt = $("#expT").value.trim().slice(0,500), r = {b:uid, n:expN, txt, f:hoy()};
+  const F = FB.F, uid = S.me, txt = $("#expT").value.trim().slice(0,500), r = {b:uid, n:expN, txt, f:hoy(), tl:l.tipo};
   t.disabled = true; t.textContent = "Publicando…";
-  try{ await F.setDoc(F.doc(FB.db, "resenas", l.id + "_" + uid), {loc:l.id, banda:uid, n:expN, txt, f:r.f, actualizada:F.serverTimestamp()}); }
+  try{ await F.setDoc(F.doc(FB.db, "resenas", l.id + "_" + uid), {loc:l.id, banda:uid, n:expN, txt, f:r.f, tl:l.tipo, actualizada:F.serverTimestamp()}); }
   catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Publicar"; } return; }
   l.res = l.res.filter(x=>x.b!==uid); l.res.push(r); cerrarHoja(); toast("¡Gracias! Tu experiencia quedó publicada"); render();
 }
@@ -2003,7 +2029,7 @@ async function copiarLinkPre(id){
   copiar(linkPre(x), "Link copiado: mandáselo a la banda");
 }
 async function borrarPre(id, t){
-  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = t.classList.contains("x") ? "¿Borrar?" : "¿Seguro? Tocá de nuevo"; return; }
+  if(!t.dataset.ok) return advPre(id, t);   // v0.1.3: advertencia y confirmación
   t.disabled = true; const F = FB.F, bt = F.writeBatch(FB.db);
   bt.delete(F.doc(FB.db, "pre", id)); bt.delete(F.doc(FB.db, "preClave", id));
   try{ await bt.commit(); toast("Banda precargada borrada");
@@ -2118,7 +2144,7 @@ function pintarAdmin(){
   else { const g = {}; ADM.reps.forEach(r=>{ (g[r.res] = g[r.res] || []).push(r); });
     h += Object.keys(g).map(rid=>{ const rs = g[rid], l = loc(rs[0].loc), r = l && l.res.find(x=>x.b===rs[0].banda);
       return `<div class="rev"><div><b>${esc(l ? l.nombre : "Local que ya no está")}</b>${l && l.oculto ? ' <span class="sinrec">oculto</span>' : ""} <span class="note">· de ${esc(nom(rs[0].banda))}</span></div>
-        ${r ? `<div><span class="estr">${est(r.n)}</span> <span class="note">· ${fmtF(r.f)}</span></div><div>${r.txt ? esc(r.txt) : '<span class="note">(sin comentario)</span>'}</div>`
+        ${r ? `<div><span class="estr">${est(r.n)}</span> <span class="note">como ${esc(tipoN(tipoR(l, r)))} · ${fmtF(r.f)}</span></div><div>${r.txt ? esc(r.txt) : '<span class="note">(sin comentario)</span>'}</div>`
             : `<div class="note">${LOC.est==="ok" ? "La reseña ya no existe (la borró su banda)." : "Buscando la reseña…"}</div>`}
         <div class="note" style="margin-top:6px">${rs.length} reporte${rs.length!==1?"s":""}: ${rs.map(x=>esc(MOTIVOS[x.motivo] + (x.nota ? " (“" + x.nota + "”)" : "") + ", " + nom(x.por))).join(" · ")}</div>
         <div class="acts" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap">${r ? `<button class="btn sm" data-act="borrarResA" data-r="${rid}">Borrar reseña</button>` : ""}<button class="btn sm" data-act="descartarRep" data-r="${rid}">${r ? "Descartar reportes" : "Quitar de la lista"}</button>${l ? `<button class="btn sm" data-loc="${l.id}">Ver local</button>` : ""}</div></div>`; }).join("")
@@ -2143,12 +2169,13 @@ function pintarAdmin(){
     <div class="mini"><div class="bd">Tickets<div class="note">De a $${TICKET.paso} · de ${esc(fmtT(TICKET.min))} a ${esc(fmt$(TICKET.max))}</div></div><button class="btn sm" data-act="hojaCfgT">Editar</button></div>
     <div class="mini"><div class="bd">Lista de Equipo<div class="note">${eqs.length} ítem${eqs.length!==1?"s":""}: ${esc(eqs.join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgE">Editar</button></div>
     <div class="mini"><div class="bd">Zonas<div class="note">${ZONAS.length} zona${ZONAS.length!==1?"s":""}: ${esc(ZONAS.map(z=>z + ((ZONA_AL[z]||[]).length ? " (+" + ZONA_AL[z].length + ")" : "")).join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgZ">Editar</button></div>
+    <div class="mini"><div class="bd">Sub-zonas (barrios)<div class="note">${SUBZ.l.length} en el catálogo · ${SUBZ.x.length} descartada${SUBZ.x.length!==1?"s":""}${OTRAS.est==="ok" && sueltasSZ().length ? " · <b>" + sueltasSZ().length + " sin revisar</b>" : ""}</div></div><button class="btn sm" data-act="hojaCfgSZ">Editar</button></div>
     <div class="mini"><div class="bd">Aviso a la banda oculta<div class="note">${OC_AVISO ? "Sí: la banda ve “Banda oculta” en Mi banda" : "No: se oculta sin que la banda se entere"}</div></div><button class="btn sm" data-act="hojaCfgO">Editar</button></div>
     <p class="note" style="margin:8px 0 0">${CONFIG ? "Valen para todas las bandas: cada una los toma al entrar a la app." : "Hoy rigen los valores de fábrica. Lo que guardes vale para todas las bandas (cada una lo toma al entrar a la app)."}</p></div>`;
   h += `<div class="sec"><h2>Administradores</h2>${ADM.est!=="ok" ? `<p class="note" style="margin:0">${ADM.est==="error" ? "No se pudo traer la lista." : "Buscando…"}</p>`
     : ADM.admins.map(a=>`<div class="mini"><div class="bd">${esc(a.id===S.me ? (me().nombre || "Tu cuenta") + " (vos)" : (band(a.id)||{}).nombre || a.nombre || "Cuenta sin banda")}</div>${a.id===S.me ? "" : `<button class="x" data-act="quitarAdm" data-id="${a.id}" title="Quitar" aria-label="Quitar">✕</button>`}</div>`).join("")}
     <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="hojaAdm">＋ Sumar administrador</button></div>
-    <p class="note" style="margin:8px 0 0">Un administrador borra reseñas, suma, edita y oculta locales, oculta bandas, importa y edita bandas precargadas y suma o quita administradores. Nadie puede quitarse a sí mismo.</p></div>`;
+    <p class="note" style="margin:8px 0 0">Un administrador borra reseñas y fechas (siempre con advertencia y confirmación), suma, edita y oculta locales, normaliza las sub-zonas, oculta bandas, importa y edita bandas precargadas y suma o quita administradores. Nadie puede quitarse a sí mismo.</p></div>`;
   h += `<div class="sec"><h2>Bandas precargadas</h2><button class="opt" data-act="irImportar" style="margin:0">Importar, editar y copiar links<span class="chev">›</span></button></div>`;
   el.innerHTML = h;
   const q = $("#admLq"); if(q) q.oninput = ()=>{ ADM_LQ = q.value; const ll = $("#admLl"); if(ll) ll.innerHTML = listaLocA(); };
@@ -2158,7 +2185,7 @@ async function reportesDe(rid){
   s.forEach(x=>l.push(x.id)); return l;
 }
 async function borrarResA(t){
-  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Borrar? Tocá de nuevo"; return; }
+  if(!t.dataset.ok) return advResA(t);   // v0.1.3: advertencia y confirmación
   const rid = t.dataset.r, [lid, bid] = rid.split("_"), F = FB.F; t.disabled = true; t.textContent = "Borrando…";
   try{ const reps = await reportesDe(rid), bt = F.writeBatch(FB.db);
     bt.delete(F.doc(FB.db, "resenas", rid)); reps.forEach(id=>bt.delete(F.doc(FB.db, "reportes", id)));
@@ -2233,7 +2260,7 @@ async function sumarAdm(t){
 }
 async function quitarAdm(t){
   const id = t.dataset.id; if(id===S.me) return;
-  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Quitar?"; return; }
+  if(!t.dataset.ok) return advAdm(id, t);   // v0.1.3: advertencia y confirmación
   t.disabled = true;
   try{ await FB.F.deleteDoc(FB.F.doc(FB.db, "admins", id)); }
   catch(e){ console.error(e); toast(errTxt(e)); t.disabled = false; return; }
@@ -3037,6 +3064,173 @@ const ACTS51B = {
   pubFotoM: t => { PUBL.pick = t.dataset.k; const fi = $("#pubIn"); if(fi) fi.click(); }
 };
 
+/* ---------- v0.1.3: Quitar publicación con bandas confirmadas, advertencias del administrador y sub-zonas ----------
+   Quitar publicación: quien organiza no puede si hay bandas confirmadas en la grilla además de la suya (de TOQUE o
+   escritas a mano); puede cancelarla. Un administrador quita cualquier fecha, siempre con advertencia y confirmación
+   (las reglas: fechas → delete del organizador solo con grilla de 1; postulaciones → las lee y las borra un administrador).
+   También piden advertencia y confirmación: borrar reseñas, borrar bandas precargadas y quitar administradores.
+   Sub-zonas: hasta 3 barrios o zonas más específicas por banda (texto libre con sugerencias; pueden no ser de su Zona).
+   No entran en los matcheos ni en los filtros. Visibles por defecto (bandas/{uid}.subz); ocultas = solo en equipos/{uid},
+   que lee solo la banda (b.subzOc). Catálogo normalizado por la administración: config/subzonas = {l:[{n, v}], x}
+   (n = nombre, v = variantes que se muestran como n, x = descartadas: no se sugieren ni se muestran). */
+const confirmadas = f => f.grilla.filter(g=>g.id!==f.org);
+let ADV = null;
+function advertir(o){
+  ADV = o.fn;
+  abrirHoja(`<h3>${esc(o.t)}</h3><div class="adv">${o.items.map(x=>`<p>⚠️ ${x}</p>`).join("")}</div>${o.nota ? `<p class="note">${o.nota}</p>` : ""}
+    <div class="acts"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="advSi">${esc(o.si)}</button></div>`);
+}
+function hojaNoQuitar(f){
+  const c = confirmadas(f), man = c.filter(g=>!g.id).length;
+  abrirHoja(`<h3>No se puede quitar la publicación</h3>
+    <div class="adv"><p>Ya ${c.length===1 ? "hay 1 banda confirmada" : "hay " + c.length + " bandas confirmadas"} en la grilla: <b>${esc(c.map(nombreG).join(", "))}</b>. Si la quitaras, se quedarían sin la fecha sin enterarse.</p></div>
+    <p>${vigente(f) ? "Si la fecha no se va a hacer, usá <b>Cancelar la fecha</b>: queda publicada como Cancelada y las bandas lo ven." : "La fecha ya pasó o está cancelada: queda en el historial de las bandas."}${man && vigente(f) ? " Las bandas que escribiste a mano las podés sacar con <b>Editar</b>." : ""}</p>
+    <p class="note">Si hay que borrarla igual (por ejemplo, se publicó por error), pedíselo a la administración.</p>
+    <div class="acts"><button class="btn pri" data-act="cerrar">Entendido</button></div>`);
+}
+async function prepQuitarFA(f, t){
+  if(t.disabled) return;
+  const txt = t.textContent, F = FB.F; t.disabled = true; t.textContent = "Revisando…";
+  let post = [], err = false;
+  try{ const sn = await F.getDocs(F.query(F.collection(FB.db, "postulaciones"), F.where("fecha", "==", f.id))); sn.forEach(x=>post.push(x.id)); }
+  catch(e){ console.warn("postulaciones:", e && e.code); err = true; post = f.post.map(id=>f.id + "_" + id); }
+  if(document.body.contains(t)){ t.disabled = false; t.textContent = txt; }
+  const c = confirmadas(f), o = band(f.org), mia = f.org===S.me;
+  const items = [`Se borra del todo la fecha del <b>${esc(fdia(f.fecha))}</b> en <b>${esc(lugarN(f)||"lugar a definir")}</b>${mia ? " (la organizás vos)" : ", que organiza <b>" + esc((o||{}).nombre||"otra banda") + "</b>"}. No se puede deshacer.`];
+  if(c.length) items.push(`Tiene ${c.length===1 ? "1 banda confirmada" : c.length + " bandas confirmadas"} en la grilla: <b>${esc(c.map(nombreG).join(", "))}</b>. La fecha desaparece de su lista y de su calendario, sin aviso.`);
+  if(post.length) items.push(`Se descarta${post.length===1 ? " 1 postulación" : "n " + post.length + " postulaciones"} sin responder.`);
+  else if(err) items.push(`No pude revisar las postulaciones (¿falta publicar las reglas nuevas?): si hay, pueden quedar sueltas.`);
+  if(vigente(f)) items.push(`La fecha todavía no pasó. Si no se va a hacer, conviene ${mia ? "cancelarla" : "que quien organiza la cancele"}: así las bandas se enteran.`);
+  advertir({t: "Quitar publicación" + (mia ? "" : " (administración)"), items, si: "Sí, quitar la fecha", fn: ()=>borrarFA(f, post)});
+}
+async function borrarFA(f, post){
+  const F = FB.F, bt = F.writeBatch(FB.db);
+  bt.delete(F.doc(FB.db, "fechas", f.id)); post.forEach(id=>bt.delete(F.doc(FB.db, "postulaciones", id)));
+  try{ await bt.commit(); }catch(e){ console.error(e); return toast(errTxt(e)); }
+  S.fechas = S.fechas.filter(x=>x.id!==f.id); V = {detalle:null,paso:null,fecha:null,local:null}; tab = "fechas";
+  toast(f.org===S.me ? "Publicación quitada" : "Publicación quitada por la administración"); render(); scrollTo(0,0);
+}
+function advResA(t){
+  const [lid, bid] = t.dataset.r.split("_"), l = loc(lid), r = l && l.res.find(x=>x.b===bid);
+  advertir({t: "Borrar reseña (administración)", si: "Sí, borrar", fn: ()=>{ t.dataset.ok = "1"; borrarResA(t); },
+    items: [`Se borra la experiencia de <b>${esc((band(bid)||{}).nombre || "una banda")}</b> en <b>${esc(l ? l.nombre : "el local")}</b>${r ? " (" + est(r.n) + ")" : ""}. No se puede deshacer.`,
+      "Deja de contar para el puntaje del local y se descartan sus reportes. La banda no recibe aviso."]});
+}
+function advPre(id, t){
+  const b = band(id) || (IMP.lista||[]).find(x=>x.id===id) || {};
+  advertir({t: "Borrar banda precargada", si: "Sí, borrar", fn: ()=>{ t.dataset.ok = "1"; borrarPre(id, t); },
+    items: [`Se borra <b>${esc(b.nombre || "la banda")}</b> y su link para reclamar deja de andar. No se puede deshacer.`,
+      "Si alguien ya tiene el link, al abrirlo va a tener que crear la banda como nueva."]});
+}
+function advAdm(id, t){
+  const a = (ADM.admins||[]).find(x=>x.id===id) || {}, n = (band(id)||{}).nombre || a.nombre || "Esta cuenta";
+  advertir({t: "Quitar administrador", si: "Sí, quitar", fn: ()=>{ t.dataset.ok = "1"; quitarAdm(t); },
+    items: [`<b>${esc(n)}</b> deja de ser administrador: ya no ve Administración ni puede moderar.`, "Lo podés volver a sumar cuando quieras."]});
+}
+
+const SZ_MAX = 3, SZ_LARGO = 40;
+let SUBZ = {l:[], x:[]}, SZ_AL = {}, SZ_X = new Set(), CSZ = null;
+const limpSZ = x => String(x||"").replace(/\s+/g, " ").trim().slice(0, SZ_LARGO);
+function mapaSZ(l, x){ const al = {}; l.forEach(e=>{ al[zk(e.n)] = e.n; e.v.forEach(v=>{ if(!al[zk(v)]) al[zk(v)] = e.n; }); });
+  return {al, xs: new Set(x.map(zk).filter(k=>!al[k]))}; }
+function aplicarSZ(c){
+  const l = c && Array.isArray(c.l) ? c.l.filter(e=>e && typeof e.n==="string" && limpSZ(e.n))
+    .map(e=>({n: limpSZ(e.n), v: (Array.isArray(e.v) ? e.v : []).filter(v=>typeof v==="string").map(limpSZ).filter(Boolean)})) : [];
+  const x = c && Array.isArray(c.x) ? c.x.filter(v=>typeof v==="string").map(limpSZ).filter(Boolean) : [];
+  SUBZ = {l, x}; const m = mapaSZ(l, x); SZ_AL = m.al; SZ_X = m.xs;
+}
+const normSZ = x => { x = limpSZ(x); if(!x) return ""; const k = zk(x); return SZ_AL[k] || (SZ_X.has(k) ? "" : x); };
+function subzB(b){ const out = [], ya = new Set();
+  ((b && b.subz) || []).forEach(x=>{ const n = normSZ(x); if(n && !ya.has(zk(n)) && out.length < SZ_MAX){ ya.add(zk(n)); out.push(n); } });
+  return out; }
+const subzVis = b => b && (b.id===S.me || !b.subzOc) ? subzB(b) : [];
+const subzQuitadas = b => ((b && b.subz) || []).map(limpSZ).filter(x=>x && !normSZ(x));
+// En uso (bandas visibles cargadas): sin revisar = ni en el catálogo ni descartadas.
+const conSZ = () => S.bandas.filter(b=>!b.pre && !(b.id===S.me && b.subzOc));
+function sueltasSZ(m){ m = m || {al:SZ_AL, xs:SZ_X}; const r = {};
+  conSZ().forEach(b=>(b.subz||[]).map(limpSZ).forEach(x=>{ const k = zk(x); if(!x || m.al[k] || m.xs.has(k)) return; const e = r[k] = r[k] || {n:x, c:0}; e.c++; if(e.n===e.n.toLowerCase() && x!==x.toLowerCase()) e.n = x; }));   // mejor con mayúsculas
+  return Object.values(r).sort((a,b)=>a.n.localeCompare(b.n, "es")); }
+const usoSZ = e => { const ks = new Set([e.n].concat(e.v).map(zk)); return conSZ().filter(b=>(b.subz||[]).some(x=>ks.has(zk(limpSZ(x))))).length; };
+const sugSZ = () => [...new Set(SUBZ.l.map(e=>e.n).concat(sueltasSZ().map(x=>x.n)))].sort((a,b)=>a.localeCompare(b, "es"));
+function szH(b){
+  const v = (b.subz||[]).map(limpSZ).filter(Boolean), q = subzQuitadas(b);
+  return `<label class="f">Barrios o zonas más específicas <span style="font-weight:400;color:var(--mut)">opcional, hasta ${SZ_MAX}</span></label>
+    ${[0,1,2].map(i=>`<input type="text" id="bSZ${i}" list="dlSZ" maxlength="${SZ_LARGO}" value="${esc(v[i]||"")}" placeholder="${["Ej. Palermo","Ej. Villa Crespo","Ej. Almagro"][i]}" autocomplete="off"${i ? ' style="margin-top:6px"' : ""}>`).join("")}
+    <datalist id="dlSZ">${sugSZ().map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+    ${q.length ? `<p class="note" style="color:var(--acc)">La administración quitó de la lista: ${esc(q.join(", "))}. No se muestra en tu banda: cambiala por otra.</p>` : ""}
+    <p class="note" style="margin:4px 0 8px">Pueden ser de ${esc(b.zona || "tu zona")} o de otra. No se usan para los matcheos ni los filtros (para eso está la Zona): son un dato más para quien abre tu banda.</p>
+    <div class="seg" style="margin-bottom:4px"><button data-act="szOc" data-v="0" class="${b.subzOc ? "" : "on"}">Visibles</button><button data-act="szOc" data-v="1" class="${b.subzOc ? "on" : ""}">Ocultas</button></div>
+    <p class="note" style="margin:0">${b.subzOc ? "Ocultas: solo las ves vos." : "Visibles: las ven las demás bandas en la ficha de tu banda."}</p>`;
+}
+function onSZ(b){ [0,1,2].forEach(i=>{ const el = $("#bSZ"+i); if(el) el.onchange = ()=>leerSZ(b); }); }
+function leerSZ(b){
+  const out = [], ya = new Set(), fuera = [];
+  [0,1,2].forEach(i=>{ const el = $("#bSZ"+i), raw = limpSZ(el ? el.value : ""); if(!raw) return;
+    const n = normSZ(raw); if(!n){ fuera.push(raw); return; } if(!ya.has(zk(n))){ ya.add(zk(n)); out.push(n); } });
+  b.subz = out; [0,1,2].forEach(i=>{ const el = $("#bSZ"+i); if(el) el.value = out[i] || ""; });
+  if(fuera.length) toast("La administración quitó de la lista: " + fuera.join(", "));
+  save();
+}
+function pintarSZ(){ const bx = $("#boxSZ"), b = me(); if(bx){ bx.innerHTML = szH(b); onSZ(b); } }
+/* Administración → Configuraciones → Sub-zonas */
+function hojaCfgSZ(){
+  CSZ = {l: SUBZ.l.map(e=>({n:e.n, v:e.v.slice()})), x: SUBZ.x.slice()};
+  abrirHoja(`<h3>Sub-zonas (barrios)</h3><p class="note" style="margin-top:-6px">Las que cargan las bandas en Lo básico (hasta ${SZ_MAX} cada una). No entran en los matcheos. Las sugerencias salen del catálogo y de las que están en uso sin revisar; las descartadas no se sugieren ni se muestran.</p>
+    <div id="cfgSZ"></div>
+    <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgSZ">Guardar</button></div>`);
+  pintarCfgSZ(); if(OTRAS.est!=="ok") cargarOtras(false).then(()=>pintarCfgSZ());
+}
+function leerCSZ(){ document.querySelectorAll("#cfgSZ [data-szn]").forEach(el=>{ const e = CSZ.l[+el.dataset.szn], n = limpSZ(el.value);
+  if(!e || !n || n===e.n) return; if(zk(n)!==zk(e.n) && !e.v.some(v=>zk(v)===zk(e.n))) e.v.push(e.n); e.v = e.v.filter(v=>zk(v)!==zk(n)); e.n = n; }); }
+function pintarCfgSZ(){
+  const el = $("#cfgSZ"); if(!el || !CSZ) return;
+  const su = sueltasSZ(mapaSZ(CSZ.l, CSZ.x)), opc = CSZ.l.map((e,i)=>`<option value="${i}">${esc(e.n)}</option>`).join("");
+  el.innerHTML = `<p class="count">En uso, sin revisar${OTRAS.est==="ok" ? " (" + su.length + ")" : ""}</p>`
+    + (OTRAS.est!=="ok" ? `<p class="note">${OTRAS.est==="error" ? "No se pudieron traer las bandas." : "Buscando bandas…"}</p>`
+      : su.map(x=>`<div class="mini" style="flex-wrap:wrap"><div class="bd">${esc(x.n)}<div class="note">${x.c} banda${x.c!==1 ? "s" : ""}</div></div>
+        <button class="btn sm" data-act="szAprobar" data-n="${esc(x.n)}">Aprobar</button>
+        ${CSZ.l.length ? `<select data-szu="${esc(x.n)}" style="width:auto;flex:1;min-width:130px"><option value="">Unificar con…</option>${opc}</select>` : ""}
+        <button class="btn sm" data-act="szDesc" data-n="${esc(x.n)}">Descartar</button></div>`).join("") || `<p class="note">Nada para revisar.</p>`)
+    + `<p class="count" style="margin-top:16px">Catálogo (${CSZ.l.length})</p>`
+    + CSZ.l.map((e,i)=>{ const u = usoSZ(e); return `<div class="mini" style="align-items:flex-start"><div class="bd"><input type="text" data-szn="${i}" maxlength="${SZ_LARGO}" value="${esc(e.n)}">
+        <div class="note">${OTRAS.est==="ok" ? u + " banda" + (u!==1 ? "s" : "") : ""}${e.v.length ? (OTRAS.est==="ok" ? " · " : "") + "También: " + e.v.map((v,j)=>`${esc(v)} <button class="lk2 mut" data-act="szDelV" data-i="${i}" data-j="${j}" title="Quitar variante" aria-label="Quitar variante ${esc(v)}">✕</button>`).join(" · ") : ""}</div></div>
+        <button class="x" data-act="szDelC" data-i="${i}" title="Descartar" aria-label="Descartar ${esc(e.n)}">✕</button></div>`; }).join("")
+    + `<div class="mini"><div class="bd"><input type="text" id="szNuevo" maxlength="${SZ_LARGO}" placeholder="Agregar al catálogo (ej. Palermo)"></div><button class="btn sm" data-act="szAdd">＋ Agregar</button></div>`
+    + `<p class="count" style="margin-top:16px">Descartadas (${CSZ.x.length})</p>`
+    + (CSZ.x.map((x,i)=>`<div class="mini"><div class="bd">${esc(x)}</div><button class="btn sm" data-act="szRest" data-i="${i}">Restaurar</button></div>`).join("") || `<p class="note">Ninguna.</p>`)
+    + `<p class="note" style="margin-top:10px"><b>Aprobar</b> la suma al catálogo tal cual. <b>Unificar</b> la deja como variante de otra: las bandas que la escribieron ven la del catálogo. <b>Descartar</b> (o ✕) la saca de las sugerencias y de las fichas; la banda ve un aviso en Lo básico para cambiarla. Renombrar guarda el nombre anterior como variante. Las sub-zonas que una banda ocultó no se ven acá.</p>`;
+  el.querySelectorAll("[data-szu]").forEach(x=>x.onchange = ()=>{ if(x.value==="") return; leerCSZ(); const e = CSZ.l[+x.value]; if(e) e.v.push(x.dataset.szu); pintarCfgSZ(); });
+}
+async function guardarCfgSZ(t){
+  leerCSZ();
+  const vistos = {};
+  for(const e of CSZ.l) for(const n of [e.n].concat(e.v)){ const k = zk(n); if(vistos[k]) return toast("«" + n + "» está dos veces en el catálogo (en " + vistos[k] + ")"); vistos[k] = e.n; }
+  if(CSZ.l.length > 300) return toast("Hasta 300 sub-zonas en el catálogo");
+  const l = CSZ.l.map(e=>e.v.length ? {n:e.n, v:e.v.slice(0,30)} : {n:e.n});
+  const x = [...new Map(CSZ.x.map(n=>[zk(n), n])).values()].filter(n=>!vistos[zk(n)]).slice(-300);
+  t.disabled = true; t.textContent = "Guardando…";
+  const F = FB.F;
+  try{ await F.setDoc(F.doc(FB.db, "config", "subzonas"), {l, x, por: S.me, cuando: F.serverTimestamp()}); }
+  catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Guardar"; } return; }
+  aplicarSZ({l, x}); CSZ = null; cerrarHoja(); toast("Sub-zonas guardadas: valen para todas las bandas"); pintarAdmin();
+}
+const ACTS513 = {
+  advSi: () => { const fn = ADV; ADV = null; cerrarHoja(); if(fn) fn(); },
+  quitarFNo: () => { const f = S.fechas.find(x=>x.id===V.fecha); if(f) hojaNoQuitar(f); },
+  quitarFA: t => { const f = S.fechas.find(x=>x.id===V.fecha); if(f && MODO==="real" && ADMIN) prepQuitarFA(f, t); },
+  szOc: t => { me().subzOc = t.dataset.v==="1"; save(); pintarSZ(); },
+  hojaCfgSZ: () => { if(MODO==="real" && ADMIN) hojaCfgSZ(); },
+  guardarCfgSZ: t => guardarCfgSZ(t),
+  szAprobar: t => { leerCSZ(); CSZ.l.push({n: t.dataset.n, v: []}); pintarCfgSZ(); },
+  szDesc: t => { leerCSZ(); CSZ.x.push(t.dataset.n); pintarCfgSZ(); },
+  szDelC: t => { leerCSZ(); const e = CSZ.l.splice(+t.dataset.i, 1)[0]; if(e) CSZ.x.push(e.n, ...e.v); pintarCfgSZ(); },
+  szDelV: t => { leerCSZ(); const e = CSZ.l[+t.dataset.i]; if(e) e.v.splice(+t.dataset.j, 1); pintarCfgSZ(); },
+  szRest: t => { leerCSZ(); CSZ.x.splice(+t.dataset.i, 1); pintarCfgSZ(); },
+  szAdd: () => { leerCSZ(); const n = limpSZ(($("#szNuevo")||{}).value); if(!n) return toast("Escribí el nombre");
+    const m = mapaSZ(CSZ.l, []); if(m.al[zk(n)]) return toast("Ya está en el catálogo (como " + m.al[zk(n)] + ")");
+    CSZ.x = CSZ.x.filter(x=>zk(x)!==zk(n)); CSZ.l.push({n, v: []}); pintarCfgSZ(); },
+};
+
 /* ---------- Eventos ---------- */
 const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
 document.addEventListener("click", e=>{
@@ -3051,6 +3245,8 @@ document.addEventListener("click", e=>{
   if(d.act && ACTS41[d.act]){ e.preventDefault(); return ACTS41[d.act](t); }
   if(d.act && ACTS51A[d.act]){ e.preventDefault(); return ACTS51A[d.act](t); }   // v0.1.1 (5.1a)
   if(d.act && ACTS51B[d.act]){ e.preventDefault(); return ACTS51B[d.act](t); }   // v0.1.2 (5.1b)
+  if(d.act && ACTS513[d.act]){ e.preventDefault(); return ACTS513[d.act](t); }   // v0.1.3
+  if(d.loct!==undefined && t.classList.contains("pill")){ LOCT = d.loct; return render(); }   // v0.1.3: tipo en Mejores locales
   if(d.pubf || d.pfmt || d.pdis) return pubClick(d);   // v0.1.2 (5.1b)
   if(d.zsel && V.zonas){ tog(V.zSel, d.zsel); return vZonas(); }
   if(d.cmes || d.cdia) return calClick(d);   // v0.1.0
@@ -3110,7 +3306,7 @@ document.addEventListener("click", e=>{
     else if(a==="reportar"){ hojaReporte(t.dataset.r); }
     else if(a==="enviarRep"){ enviarReporte(t); }
     else if(a==="actualizarL"){ e.preventDefault(); cargarLocales(true); render(); }
-    else if(a==="pubExp"){ if(!expN) return toast("Elegí de 1 a 5 estrellas"); const l=loc(V.local); l.res=l.res.filter(r=>r.b!==S.me); l.res.push({b:S.me,n:expN,txt:$("#expT").value.trim(),f:hoy()}); save(); cerrarHoja(); toast("¡Gracias! Tu experiencia quedó publicada"); render(); }
+    else if(a==="pubExp"){ if(!expN) return toast("Elegí de 1 a 5 estrellas"); const l=loc(V.local); l.res=l.res.filter(r=>r.b!==S.me); l.res.push({b:S.me,n:expN,txt:$("#expT").value.trim(),f:hoy(),tl:l.tipo}); save(); cerrarHoja(); toast("¡Gracias! Tu experiencia quedó publicada"); render(); }
     else if(a==="quien") hoja(MODO==="demo" ? "quien" : "cuenta");
     else if(a==="actualizar"){ e.preventDefault(); cargarOtras(true); render(); }
     else if(a==="cerrar") cerrarHoja();

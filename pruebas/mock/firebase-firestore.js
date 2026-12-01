@@ -27,7 +27,7 @@ const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) ret
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/21")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/22")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -50,6 +50,8 @@ function check(before, after, ops){
       if(nv.loc && !after["locales/" + nv.loc]) throw perm("fecha loc inexistente");
       if(old && old.org!==uid) throw perm("fecha ajena");
     }
+    // v0.1.3: quien organiza borra su fecha solo sin bandas confirmadas; un administrador, siempre.
+    if(col==="fechas" && o.op==="delete" && old && !admin && (old.org!==uid || (old.grilla||[]).length > 1)) throw perm("borrar fecha");
     if(col==="postulaciones" && o.op!=="delete"){ const fe = before["fechas/" + nv.fecha]; if(!fe || fe.cancelada || fe.tipo==="cerrada" || !(fe.libres > 0)) throw perm("fecha no abierta"); }
     const OC = ['oculto','ocultoPor','ocultoCuando'];
     const cambia = old && nv ? Object.keys(Object.assign({}, old, nv)).filter(k=>JSON.stringify(old[k])!==JSON.stringify(nv[k])) : [];
@@ -79,11 +81,16 @@ function check(before, after, ops){
         || Object.keys(nv).some(k=>!['d','w','h','subida'].includes(k)) || typeof nv.d!=="string" || nv.d.length>950000
         || !Number.isInteger(nv.w) || !Number.isInteger(nv.h) || nv.w<1 || nv.h<1 || nv.w>1080 || nv.h>1080 || !nv.subida))) throw perm("fotos");
       continue; }
-    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP'];
-      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad" || k==="genBusco" || k==="fotoP")));
+    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP','subz'];
+      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad" || k==="genBusco" || k==="fotoP" || k==="subz")));
+      if(nv.subz!==undefined && (!Array.isArray(nv.subz) || nv.subz.length > 3)) throw perm("subz");
       if(nv.fotoP!==undefined && !['f1','f2','f3','f4'].includes(nv.fotoP)) throw perm("fotoP");
       if(bad.length) throw perm("banda campos " + bad.join(","));
       if(!nv.creada) throw perm("banda sin creada"); }
+    if(col==="config" && o.op!=="delete" && id==="subzonas"){   // v0.1.3
+      if(window.__REGLAS_VIEJAS || !admin || nv.por!==uid || !Array.isArray(nv.l) || !Array.isArray(nv.x) || nv.l.length>300 || nv.x.length>300
+        || Object.keys(nv).some(k=>!['l','x','por','cuando'].includes(k))) throw perm("config subzonas");
+      continue; }
     if(col==="config" && o.op!=="delete"){ const t = nv.ticket || {};
       if(!admin || id!=="general" || nv.por!==uid || !Number.isInteger(t.paso) || !Number.isInteger(t.min) || !Number.isInteger(t.max) || t.max<=t.min
         || !Array.isArray(nv.equipos) || !nv.equipos.length || nv.equipos.length>20 || typeof nv.eqNota!=="string" || nv.eqNota.length>600
