@@ -20,7 +20,7 @@
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK) |
 
 ## 2. Etapa actual
-**Mejora v0.1.0 — Mis fechas, Calendario y Cancelar la fecha (cerrada; falta la prueba del usuario)** · Próxima: a definir (ver 3)
+**Mejora v0.1.0 — Mis fechas, Calendario y Cancelar la fecha (cerrada; falta la prueba del usuario)** · Próxima: **Etapa 5.1 — Crear publicación para Instagram** (pedido completo en `DESARROLLO-TECNICO.md` → A, "Pedido pendiente 5.1")
 - Hecho: el ícono de **Fechas** muestra cuántas fechas vigentes tiene la banda (organiza o está en la grilla; vigente = no cancelada y sin pasar día y hora); amarillo si hay postulaciones por responder. Arriba de la lista, caja **"Tenés N fechas por delante"** (En construcción / Confirmada, cuánto falta) y pastilla **★ Mis fechas (N)**. Nuevo botón **Calendario** (Fechas · Calendario · Mejores locales): gris = cerrada o no encaja, verde = podés postularte, naranja punteado = te postulaste, naranja con borde = en construcción, naranja lleno con brillo = confirmada, apagadas las pasadas y canceladas. Quien organiza puede **Cancelar la fecha** (queda publicada como Cancelada; Quitar publicación la sigue borrando). Reglas: `cancelada` en fechas, `reglasVer` 20.
 - **Para probar (usuario)**: 1) pegar el `firestore.rules` nuevo en la consola y **Publicar** (solo lo necesita Cancelar la fecha; incluye lo de 4.1a a v0.0.19); 2) pasos 2 a 5 en `DESARROLLO-TECNICO.md` → A (v0.1.0).
 - v0.0.19 (Géneros que busca): Mi banda → Lo básico → **Géneros que buscás en tus fechas**; vienen marcados al publicar y se editan en cada fecha; "Busca: …" en las tarjetas. Pasos en `DESARROLLO-TECNICO.md` → A (v0.0.19).
@@ -29,10 +29,12 @@
 - Pendientes de prueba de antes (pasos en `DESARROLLO-TECNICO.md` → A): v0.0.17 (Atrás), v0.0.16 (4.1c), v0.0.15 (4.1b), v0.0.14 (4.1a), v0.0.13 (3.2), v0.0.12 (3.1), v0.0.11 (ojo: Importar está en Administración), v0.0.10, v0.0.9 (crear `admins/{tu UID}` a mano: sigue haciendo falta para el primer administrador), v0.0.8, v0.0.7, v0.0.6 y v0.0.3–v0.0.5.
 
 ## 3. Próximos pasos
+0. **Etapa 5.1 — Crear publicación para Instagram** (pedida 2026-12-01; arrancar por acá en el próximo chat). Resumen: botón "Crear publicación" en fechas vigentes **Próximo toque** o **Grilla incompleta**, para las bandas de la grilla; **todos los formatos** de Instagram (Historia/Reel 9:16, Feed 4:5, 3:4, cuadrado 1:1, horizontal 1.91:1); **3 diseños** con la marca TOQUE; fotos **a mano** (del dispositivo) o la **foto Principal para publicaciones** de cada banda; compartir (menú del celular → Instagram) o descargar, y copiar el texto del posteo. Propuesta: partirla en **5.1a Fotos de la banda** (subir fotos al perfil y marcar la Principal; hoy la app no tiene fotos) y **5.1b Crear publicación**. Antes de 5.1a, decidir dónde guardar las fotos (ver 5).
 1. Publicar las reglas y probar v0.1.0, v0.0.19, v0.0.18, el botón Atrás (v0.0.17) y 4.1c, 4.1b y 4.1a.
 2. Después, otros pendientes de la sección 5 (reproductor embebido, reportes de bandas y fechas) y avisos fuera de la app (push/mail requieren Cloud Functions → plan Blaze).
 
 ## 4. Decisiones tomadas (las últimas; todas en `DESARROLLO-TECNICO.md` → B)
+- 2026-12-01 Etapa 5.1 (pedido, sin hacer): todos los formatos, 3 diseños, marca TOQUE, fechas Próximo toque y Grilla incompleta, fotos a mano o la Principal de cada banda; el mecanismo y lo demás según la propuesta de Claude (imagen armada en la app con canvas; compartir con el menú del celular, sin publicar directo: eso pide la API de Meta y servidor).
 - 2026-12-01 v0.1.0 (Mis fechas + Calendario): todo junto; compromiso = organiza o está en la grilla (postularse no cuenta), vigente por día y hora; el número de Fechas cuenta compromisos (las postulaciones por responder lo ponen amarillo); Calendario como tercer botón; color del día = estado más importante; se agregó **Cancelar la fecha** (`cancelada`, no se descancela) para tener "cancelada por el organizador"; se cargan las pasadas de 2 meses. Release Minor.
 - 2026-11-30 v0.0.19 (Géneros que busca): versión completa; valor por defecto en la banda (`genBusco`, en Lo básico; vacío = los de la banda) y editable en cada fecha; cambiar géneros no marca "Cambió". Release Patch.
 - 2026-11-30 v0.0.18 (Editar fecha + Locales): las dos juntas; editar = todos los datos, las bandas sumadas quedan; si cambia día/hora/lugar, las anotadas siguen igual y ven la marca "Cambió" (campo `cambio` `{c, t}`, se acumula; "visto" por dispositivo); Locales en Administración sin cambio de reglas (las bandas siguen pudiendo sumar y corregir). Release Patch.
@@ -53,6 +55,7 @@
 - [ ] ¿Los links de música se muestran con reproductor embebido? (desde v0.0.3 se guardan completos; desde v0.0.4 con título).
 - [ ] ¿Matches también entre banda y músico suelto?
 - [ ] Fechas: ¿postulación de músicos sueltos? (hoy solo bandas). ¿Avisar a la banda que la sumaron o la descartaron? (hoy lo ve al abrir la fecha).
+- [ ] **5.1a Fotos de la banda: ¿dónde se guardan?** Firebase Storage pide el plan Blaze (con tarjeta) en proyectos nuevos. Propuesta sin Blaze: comprimir en el navegador (lado mayor ~1080 px, JPEG ~200 KB) y guardar cada foto como documento aparte en Firestore (`bandas/{id}/fotos/{fid}`, límite 1 MB por documento), con un tope (ej. 4 fotos por banda). Alternativa: Blaze + Storage (más prolijo, puede tener costo si crece). Confirmar al empezar.
 - [ ] Calendario: ¿más de 2 meses hacia atrás? ¿Descancelar una fecha? ¿Avisar fuera de la app cuando se cancela? (hoy lo ve al entrar).
 - [ ] Fechas cerradas que todavía tienen postulaciones: quedan en "Se postularon" para descartarlas (no suman al número).
 - [ ] Reputación: si crecen mucho, guardar promedio y cantidad en el local en lugar de leer todas las reseñas.
