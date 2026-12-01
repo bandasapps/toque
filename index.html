@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.1.3">
+<meta name="app-version" content="v0.1.4">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -46,6 +46,7 @@
   .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
   .d-disp{background:var(--ok)}.d-busca{background:#8a73d8}.d-vac,.d-grab{background:var(--wn)}.d-inac{background:var(--no)}
   .count{font-size:14px;color:var(--mut);margin:0 2px 10px}
+.asi{border:2px dashed var(--mut);border-radius:18px;padding:14px 14px 6px;margin-top:6px}
 .adv p{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--accs);font-size:15px;line-height:1.4}
   .empty{text-align:center;color:var(--mut);padding:40px 10px}
   /* detalle */
@@ -945,6 +946,7 @@ function render(){
     if(l && l.oculto) toast("Ese local está oculto");
     V.local = null; }
   if(V.fecha) return vFecha(S.fechas.find(f=>f.id===V.fecha));
+  if(V.paso==="asi") return vAsi();   // v0.1.4
   if(V.paso) return vPaso(V.paso);
   if(MODO==="real" && ["buscar","musicos","matches"].includes(tab)) cargarOtras(false);
   ({fechas:vFechas, buscar:vBuscar, matches:vMatches, musicos:vMusicos, banda:vBanda})[tab]();
@@ -1004,27 +1006,28 @@ function hoja(cual){
 function cerrarHoja(){ $("#ov").classList.remove("on"); $("#sheet").classList.remove("on"); $("#ov").style.zIndex = $("#sheet").style.zIndex = ""; }
 
 /* ---------- Detalle de banda: todo a lo largo ---------- */
-function vDetalle(b){
-  const r = puntuar(b), zona = r.zona, e = estadoEn(b,Q.fecha), m = me();
+function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arriba, abajo, zonasEq}
+  const r = pv ? {p:0, why:[], zona:pv.z} : puntuar(b), zona = r.zona, e = estadoEn(b, pv ? "" : Q.fecha), m = me();
   const yo = m.likes.includes(b.id), el = b.likes.includes(m.id);
-  const aporta = b.musicos.filter(x=>x.ap), vis = equipoVisible(b, zona);
+  const aporta = b.musicos.filter(x=>x.ap), vis = pv ? b.equipoZonas.includes(pv.z) : equipoVisible(b, zona);
   const pausas = (b.pausas||[]).filter(p=>p.hasta>=hoy());
-  $("#main").innerHTML = `
+  $("#main").innerHTML = (pv ? pv.arriba : "") + `
     <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta && (ADMIN || OC_AVISO || b.id!==S.me) ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(zonaB(b))}</div>${subzVis(b).length ? `<div class="s">Barrios: ${esc(subzVis(b).join(" · "))}${b.id===S.me && b.subzOc ? " (ocultos: solo los ves vos)" : ""}</div>` : ""}</div>
     ${fotoH(b)}
     ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
       ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="editPre" data-id="${b.id}">Editar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
-    ${MODO==="real" && ADMIN && !b.pre ? `<div class="sec"><h2>Administración</h2>${b.oculta ? '<p class="note" style="margin:0 0 8px">Banda oculta: solo la ven los administradores.</p>' : ""}<div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="ocultarB" data-id="${b.id}">${b.oculta ? "Volver a mostrar" : "Ocultar banda"}</button></div></div>` : ""}
-    <div class="match"><div class="ring" style="--p:${r.p}"><span>${r.p}%</span></div><div style="flex:1">
+    ${MODO==="real" && ADMIN && !b.pre && !pv ? `<div class="sec"><h2>Administración</h2>${b.oculta ? '<p class="note" style="margin:0 0 8px">Banda oculta: solo la ven los administradores.</p>' : ""}<div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="ocultarB" data-id="${b.id}">${b.oculta ? "Volver a mostrar" : "Ocultar banda"}</button></div></div>` : ""}
+    ${pv ? `<div class="match"><div style="flex:1"><div style="font-weight:500">Afinidad con cada banda</div><p class="note" style="margin:4px 0 0">Acá cada banda ve su propio % de afinidad con la tuya: depende de sus géneros, su zona, la fecha que busque y el equipo que pida.</p></div></div>` : `<div class="match"><div class="ring" style="--p:${r.p}"><span>${r.p}%</span></div><div style="flex:1">
       <div style="font-weight:500">${yo&&el?"🤝 Hicieron match":"Afinidad con "+esc(m.nombre)}</div>
-      <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>
+      <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>`}
     <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div></div>
     ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv lkv" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="lkt">${esc(l.titulo || "Tema "+(i+1))}</span><span class="plat ${lkT(l)}">${lkN(l)} ›</span></a>`).join("")}</div>`:""}
     ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(LOCALES[s.local].split(" (")[0])}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${rangoT(s)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
-    ${aporta.length || (b.id!==S.me && b.equipoZonas.length) ?`<div class="sec"><h2>Equipo que aportan</h2>${vis && aporta.length ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
+    ${aporta.length || (b.id!==S.me && b.equipoZonas.length) ?`<div class="sec"><h2>Equipo que aportan</h2>${pv ? pv.zonasEq : ""}${vis && aporta.length ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
     ${b.pre ? "" : `<div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>`}
-    <div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>`;
+    <div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>` + (pv ? pv.abajo : "");
+  if(pv) return;
   $("#actin").innerHTML = `${b.pre ? `<button class="btn" disabled>Me interesa</button>` : `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}" ${MODO==="real"&&LIKING.has(b.id)?"disabled":""}>${yo?"✓ Te interesa":"Me interesa"}</button>`}${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
 }
 
@@ -1082,6 +1085,7 @@ function vBanda(){
       <div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="privacidad">Leer</button><button class="btn sm pri" data-act="aceptoPriv">Acepto</button></div></div>` : ""}
     ${PASOS.map(([id,t,f,res],i)=>`<button class="item" data-paso="${id}"><span class="stepck ${f(b)?"ok":""}">${f(b)?"✓":""}</span><div class="bd"><div class="t">${t}${i<2?"":` <span style="font-weight:400;color:var(--mut);font-size:13px">opcional</span>`}</div><div class="s">${esc(res(b))}</div></div><span class="chev">›</span></button>`).join("")}
     ${itemFotos(b)}
+    <button class="item" data-act="asiNos"><span class="stepck">👁</span><div class="bd"><div class="t">Así nos ven</div><div class="s">Vista previa de tu banda como la ven las demás</div></div><span class="chev">›</span></button>
     ${MODO==="real"?`<p class="guard" id="guardado"></p>`:""}`;
   marcaGuardado();
 }
@@ -3231,6 +3235,49 @@ const ACTS513 = {
     CSZ.x = CSZ.x.filter(x=>zk(x)!==zk(n)); CSZ.l.push({n, v: []}); pintarCfgSZ(); },
 };
 
+/* ---------- v0.1.4: "Así nos ven" ----------
+   Mi banda → Así nos ven: la ficha de la banda (vDetalle con pv) armada solo con lo que leen las demás cuentas
+   (campos de PUB en bandas/{uid}, equipo que aporta en aportes/{uid}, sub-zonas solo si son visibles), sin el % de
+   afinidad (depende de quién mira) ni botones. "Ver como una banda de [zona]" muestra si el equipo se ve en esa zona.
+   Debajo, "Lo que no se ve" con acceso para editar cada cosa. No cambia datos ni reglas. */
+let ASI_Z = "";
+function publicaDe(b){
+  const p = {id: b.id, likes: [], pre: false};
+  PUB.forEach(k=>{ if(b[k]!==undefined && b[k]!==null) p[k] = JSON.parse(JSON.stringify(b[k])); });
+  ["generos","shows","pausas","links"].forEach(k=>{ if(!Array.isArray(p[k])) p[k] = []; });
+  p.musicos = b.musicos.filter(x=>x.ap).map(x=>({rol:x.rol, eq:x.eq, pot:x.pot||"", ap:true}));
+  p.equipoZonas = p.musicos.length ? (b.equipoZonas||[]).filter(z=>ZONAS.includes(z)) : [];
+  p.subz = b.subzOc ? [] : subzB(b);
+  p.localidad = locB(b); p.fotoP = fotoP(b);
+  return p;
+}
+function vAsi(){
+  const b = me(), p = publicaDe(b);
+  if(!ZONAS.includes(ASI_Z)) ASI_Z = ZONAS.includes(b.zona) ? b.zona : ZONAS[0];
+  const no = [], priv = b.musicos.filter(x=>!x.ap), fuera = (b.equipoZonas||[]).filter(z=>!ZONAS.includes(z));
+  if(b.subzOc && subzB(b).length) no.push([`Barrios: ${esc(subzB(b).join(", "))} (los marcaste como <b>Ocultos</b>)`, "basico"]);
+  if(subzQuitadas(b).length) no.push([`Barrios que la administración quitó de la lista: ${esc(subzQuitadas(b).join(", "))}`, "basico"]);
+  if(priv.length) no.push([`${priv.length===1 ? "1 equipo que no marcaste" : priv.length + " equipos que no marcaste"} para aportar: ${esc(priv.map(x=>eqN(x.rol)).join(", "))}`, "equipo"]);
+  if(p.musicos.length && !p.equipoZonas.length) no.push([`El equipo que aportás: no elegiste en qué zonas compartirlo`, "equipo"]);
+  if(fuera.length) no.push([`Zonas del equipo que ya no existen: ${esc(fuera.join(", "))}`, "equipo"]);
+  if(b.localidad && !locB(b)) no.push([`Tu localidad anterior (${esc(b.localidad)}): ya no está en el alcance de ${esc(b.zona)}`, "basico"]);
+  if((b.pausas||[]).some(x=>x.hasta<hoy())) no.push([`Las pausas que ya terminaron`, "estado"]);
+  const oculta = MODO==="real" && b.oculta && (OC_AVISO || ADMIN);
+  const arriba = `<h1>Así nos ven</h1><p class="lead">Vista previa de tu banda tal como la ven las demás. Acá los botones no hacen nada.</p>
+    ${oculta ? `<div class="adv"><p>⚠️ Tu banda está oculta por la administración: hoy las demás bandas no la ven.</p></div>` : ""}
+    ${!PASOS[1][2](b) ? `<div class="adv"><p>⚠️ Falta completar <b>Lo básico</b>: hasta entonces tu banda no se guarda ni aparece en las búsquedas. <button class="lk2" data-paso="basico" style="color:var(--acc)">Completar ›</button></p></div>` : ""}
+    <div class="asi">`;
+  const zonasEq = p.musicos.length ? `<p class="note" style="margin:0 0 8px">Ver como una banda de:</p><div class="pills" style="margin-bottom:10px">${ZONAS.map(z=>`<button class="pill ${ASI_Z===z?"on":""}" data-asiz="${esc(z)}">${esc(z)}</button>`).join("")}</div>
+    <p class="note" style="margin:0 0 8px">${p.equipoZonas.includes(ASI_Z) ? "✓ Una banda que toca en " + esc(ASI_Z) + " y busca ahí lo ve." : "🔒 Una banda de " + esc(ASI_Z) + " no lo ve: lo compartís en " + esc(p.equipoZonas.join(", ") || "ninguna zona") + "."}</p>` : "";
+  const abajo = `<div class="acts" style="margin-top:14px"><button class="btn" disabled>Me interesa</button><button class="btn" disabled>Escribir</button></div></div>
+    <div class="sec" style="margin-top:22px"><h2>Lo que no se ve</h2>${no.length ? no.map(([t,paso])=>`<div class="mini"><div class="bd">${t}</div><button class="btn sm" data-paso="${paso}">Editar</button></div>`).join("")
+      : `<p class="note" style="margin:0">Nada: todo lo que cargaste lo pueden ver las demás bandas.</p>`}
+      <p class="note" style="margin:8px 0 0">Siempre privados: los equipos que no aportás, tus sub-zonas ocultas y tu configuración de "Busco en".</p></div>`;
+  vDetalle(p, {z: ASI_Z, arriba, abajo, zonasEq});
+}
+const ACTS514 = {
+  asiNos: () => { V = {detalle:null, paso:"asi", fecha:null, local:null}; render(); scrollTo(0,0); },
+};
 /* ---------- Eventos ---------- */
 const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
 document.addEventListener("click", e=>{
@@ -3246,6 +3293,8 @@ document.addEventListener("click", e=>{
   if(d.act && ACTS51A[d.act]){ e.preventDefault(); return ACTS51A[d.act](t); }   // v0.1.1 (5.1a)
   if(d.act && ACTS51B[d.act]){ e.preventDefault(); return ACTS51B[d.act](t); }   // v0.1.2 (5.1b)
   if(d.act && ACTS513[d.act]){ e.preventDefault(); return ACTS513[d.act](t); }   // v0.1.3
+  if(d.act && ACTS514[d.act]){ e.preventDefault(); return ACTS514[d.act](t); }   // v0.1.4
+  if(d.asiz && V.paso==="asi"){ ASI_Z = d.asiz; return render(); }   // v0.1.4
   if(d.loct!==undefined && t.classList.contains("pill")){ LOCT = d.loct; return render(); }   // v0.1.3: tipo en Mejores locales
   if(d.pubf || d.pfmt || d.pdis) return pubClick(d);   // v0.1.2 (5.1b)
   if(d.zsel && V.zonas){ tog(V.zSel, d.zsel); return vZonas(); }
