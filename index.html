@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.16">
+<meta name="app-version" content="v0.0.17">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -132,6 +132,10 @@
   .stpt{margin-top:4px;text-align:center}
   .toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:#fff;padding:11px 18px;border-radius:14px;transition:.25s;z-index:90;pointer-events:none;max-width:88vw;text-align:center}
   .toast.on{opacity:1;transform:translate(-50%,0)}
+  .preg{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px}
+  .preg-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:340px}
+  .preg-c p{margin:0;font-size:17px;color:var(--ink)}
+  .preg-c .acts{justify-content:flex-end}
   .login{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
   .login.on{display:flex}
   .login .in{max-width:360px;width:100%;text-align:center}
@@ -377,6 +381,8 @@ const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">
 const me = () => S.bandas.find(b=>b.id===S.me) || S.bandas[0];
 const band = id => S.bandas.find(b=>b.id===id);
 let tab = "buscar", segM = "bandas";
+/* v0.0.17: estado del botón Atrás (ver bloque "Botón Atrás" más abajo) */
+const ATRAS = {pila: [], saliendo: false, sucioH: false, hFiltro: false, sucioM: false, preg: null};
 let Q = {generos:[], zona:"", local:"", fecha:"", pubMin:"", precioMax:"", equipo:[], soloDisp:true};
 let abiertas = {basico:true};
 
@@ -631,7 +637,7 @@ function filasLocal(l){
     ${l.ig?`<a class="kv" href="https://instagram.com/${esc(l.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(l.ig)} ›</b></a>`:""}
     ${l.carta?`<button class="kv lk" data-act="carta" data-url="${esc(l.carta)}"><span>Carta</span><b>Ver ›</b></button>`:""}`;
 }
-function abrirHoja(h){ $("#shin").innerHTML = h; $("#ov").classList.add("on"); $("#sheet").classList.add("on"); }
+function abrirHoja(h){ ATRAS.sucioH = false; ATRAS.hFiltro = false; $("#shin").innerHTML = h; $("#ov").classList.add("on"); $("#sheet").classList.add("on"); }
 function hojaCarta(url){
   const src = /\.pdf($|[?#])/i.test(url) ? "https://docs.google.com/viewer?embedded=true&url="+encodeURIComponent(url) : url;
   abrirHoja(`<h3>Carta</h3><iframe src="${esc(src)}" title="Carta del lugar" style="width:100%;height:62vh;border:0;border-radius:12px;background:var(--bg)"></iframe>
@@ -716,6 +722,7 @@ function header(){
 }
 function render(){
   if(!MODO) return;
+  ATRAS.sucioM = false;
   header();
   $("#login").classList.toggle("on", false);
   if(MODO==="demo"){ asegurar(); save(); }
@@ -787,6 +794,7 @@ function hoja(cual){
     <button class="opt" data-act="irDemo">Probar demo<span class="chev">›</span></button>
     <button class="opt" data-act="salir">Cerrar sesión<span class="chev">›</span></button>
     <button class="opt" data-act="hojaBorrar">Borrar mi cuenta<span class="chev">›</span></button>`; }
+  ATRAS.sucioH = false; ATRAS.hFiltro = true;   // v0.0.17: filtros y menús: Atrás los cierra sin preguntar
   $("#shin").innerHTML = h; $("#ov").classList.add("on"); $("#sheet").classList.add("on");
 }
 function cerrarHoja(){ $("#ov").classList.remove("on"); $("#sheet").classList.remove("on"); $("#ov").style.zIndex = $("#sheet").style.zIndex = ""; }
@@ -1552,7 +1560,7 @@ function tomarInv(){
   else if(g && /^[\w-]{1,40}$/.test(g)) inv = {t:"g", de:g};
   if(inv){ fijarInv(inv); try{ localStorage.removeItem(MODO_KEY); }catch(e){} }   // un link de invitación abre el modo real
   u.searchParams.delete("reclamar"); u.searchParams.delete("invita");
-  try{ history.replaceState(null, "", u.pathname + u.search + u.hash); }catch(e){}
+  try{ history.replaceState(history.state, "", u.pathname + u.search + u.hash); }catch(e){}
 }
 function invBanner(){
   const v = leerInv(); if(!v) return "";
@@ -2398,6 +2406,64 @@ document.addEventListener("click", e=>{
   }
   else if(d.seg){ segM=d.seg; render(); }
 });
+/* ---------- v0.0.17: botón Atrás de Android (y del navegador) ----------
+   Una entrada propia en el historial ({toque:1}) frena la salida: Atrás dispara popstate y se vuelve un nivel dentro de la app
+   (pregunta → ventana → hoja → pantalla → pestaña anterior). Antes de perder algo escrito o de salir de la app, pregunta.
+   La entrada se agrega al tocar algo (Chrome saltea las entradas agregadas sin que el usuario haya tocado la página). */
+function armarAtras(){ if(ATRAS.saliendo) return; try{ if(!(history.state && history.state.toque)) history.pushState({toque:1}, ""); }catch(e){} }
+document.addEventListener("click", e=>{
+  if(!e.target.closest || e.target.closest("#preg")) return;
+  const t = e.target.closest("[data-tab]");
+  if(t && S && t.dataset.tab!==tab){ if(ATRAS.pila[ATRAS.pila.length-1]!==tab) ATRAS.pila.push(tab); if(ATRAS.pila.length>12) ATRAS.pila.shift(); }
+  const c = e.target.closest(".chip");
+  if(c){ if(c.closest("#shin")) ATRAS.sucioH = true; else if(c.closest("#main")) ATRAS.sucioM = true; }
+  ATRAS.saliendo = false; armarAtras();
+}, true);
+document.addEventListener("input", e=>{ const el = e.target; if(!el.closest) return; if(el.closest("#shin")) ATRAS.sucioH = true; else if(el.closest("#main")) ATRAS.sucioM = true; }, true);
+function preguntar(txt, no, si, fn){
+  cerrarPreg(false);
+  const el = document.createElement("div"); el.className = "preg"; el.id = "preg";
+  el.innerHTML = `<div class="preg-c" role="alertdialog" aria-modal="true"><p>${esc(txt)}</p><div class="acts"><button class="btn" data-preg="0">${esc(no)}</button><button class="btn pri" data-preg="1">${esc(si)}</button></div></div>`;
+  el.addEventListener("click", e=>{ e.stopPropagation(); const b = e.target.closest("[data-preg]"); if(b) cerrarPreg(b.dataset.preg==="1"); else if(e.target===el) cerrarPreg(false); });
+  document.body.appendChild(el); ATRAS.preg = {el, fn};
+  const b = el.querySelector("[data-preg='0']"); if(b) b.focus();
+}
+function cerrarPreg(ok){ const p = ATRAS.preg; if(!p) return; ATRAS.preg = null; p.el.remove(); if(ok) p.fn(); }
+function salirApp(){
+  preguntar("¿Salir de TOQUE?", "Quedarme", "Salir", ()=>{
+    ATRAS.saliendo = true;
+    try{ history.go(-2); }catch(e){}   // la entrada propia y la anterior: sale a la página de antes (si la hay)
+    setTimeout(()=>{ try{ if(history.state && history.state.toque) history.back(); }catch(e){} toast("Tocá Atrás otra vez para salir"); }, 450);
+  });
+}
+function atras(){
+  const ae = document.activeElement; if(ae && ae!==document.body && ae.blur) ae.blur();   // guarda el campo que se estaba escribiendo (Mi banda guarda al salir del campo)
+  if(ATRAS.preg) return cerrarPreg(false);
+  const dlg = document.querySelector("dialog[open]"); if(dlg){ dlg.close(); return; }
+  if($("#sheet").classList.contains("on")){
+    if(ATRAS.sucioH && !ATRAS.hFiltro) return preguntar("¿Descartar lo que escribiste?", "Seguir editando", "Descartar", cerrarHoja);
+    return cerrarHoja();
+  }
+  const q = sel => document.querySelector(sel);
+  if($("#login").classList.contains("on")){ const v = q("#loginIn [data-act=loginVolver]"); return v ? v.click() : salirApp(); }
+  if(!S || !MODO) return salirApp();
+  if(V.zonas){
+    const c = q("#main [data-act=zCancel]"); if(!c) return salirApp();   // primera vez: todavía no eligió zonas
+    const cambio = V.zSel && BUSCO && (V.zSel.length!==BUSCO.length || V.zSel.some(z=>!BUSCO.includes(z)));
+    return cambio ? preguntar("¿Descartar los cambios de zonas?", "Seguir eligiendo", "Descartar", ()=>c.click()) : c.click();
+  }
+  const aa = q("#main [data-act=altaAtras]"); if(aa) return aa.click();   // alta: paso 2 → paso 1
+  if(V.alta) return salirApp();
+  const v = q("#hd [data-act=back]");
+  if(v){
+    if(ATRAS.sucioM && (V.paso==="publicar" || V.paso==="importar"))
+      return preguntar(V.paso==="publicar" ? "¿Descartar la fecha que estabas cargando?" : "¿Descartar lo que estabas importando?", "Seguir", "Descartar", ()=>v.click());
+    return v.click();
+  }
+  while(ATRAS.pila.length){ const t = ATRAS.pila.pop(); if(t!==tab){ tab = t; V = {detalle:null,paso:null,fecha:null,local:null}; render(); scrollTo(0,0); return; } }
+  salirApp();
+}
+addEventListener("popstate", ()=>{ if(ATRAS.saliendo) return; atras(); armarAtras(); });
 $("#ov").onclick = cerrarHoja;
 { const vl = $("#verLogin"), mv = document.querySelector('meta[name="app-version"]'); if(vl && mv) vl.textContent = mv.content; }
 tomarInv();   // v0.0.11: ?reclamar= / ?invita=
