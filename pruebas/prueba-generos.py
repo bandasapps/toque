@@ -61,10 +61,10 @@ with sync_playwright() as pw:
     check("la fecha guarda los editados", sorted(f.get("generos",[]))==["Jazz","Rock"], [f.get("generos"), toast()])
     fid = list(fs.keys())[0].split("/")[1] if fs else ""
     tab("fechas")
-    tx = p.inner_text(f"[data-fecha={fid}]") if fid else ""
+    tx = p.inner_text(f".item[data-fecha={fid}]") if fid else ""
     check("la tarjeta muestra Busca:", "Busca:" in tx and "Jazz" in tx, tx.replace("\n"," | "))
     # --- Editar la fecha
-    p.click(f"[data-fecha={fid}]"); p.wait_for_timeout(500); p.click("#actin [data-act=editarF]"); p.wait_for_timeout(500)
+    p.click(f".item[data-fecha={fid}]"); p.wait_for_timeout(500); p.click("#actin [data-act=editarF]"); p.wait_for_timeout(500)
     check("editar trae los de la fecha", sorted(on())==["Jazz","Rock"], on())
     p.click("[data-fg=Jazz]"); p.click("[data-fg=Pop]"); p.click("[data-act=publicarF]"); p.wait_for_timeout(900)
     check("editar guarda quitar/agregar", sorted(db()["fechas/"+fid]["generos"])==["Pop","Rock"], db()["fechas/"+fid]["generos"])

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.0.19">
+<meta name="app-version" content="v0.1.0">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -151,6 +151,43 @@
   .badge{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;margin-bottom:4px}
   .b-busca{background:var(--accs);color:#b9472a}.b-incompleta{background:var(--wns);color:#94620a}.b-cerrada{background:var(--oks);color:#2b7656}
   .b-cambio{background:transparent;border:1px solid currentColor;color:#b9472a;margin-left:6px}
+  /* v0.1.0: Mis fechas (compromisos), Calendario y fechas canceladas o pasadas */
+  .pill.hot{border-color:var(--acc);color:var(--acc);font-weight:600}.pill.hot.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .tabs .b.at{background:var(--wn)}
+  .b-construccion{background:var(--accs);color:var(--acc);border:1px solid var(--acc)}.b-confirmada{background:var(--acc);color:#fff}
+  .b-cancelada,.b-pasada{background:transparent;border:1px solid var(--no);color:var(--mut);margin-left:6px}
+  .item.off{opacity:.55}
+  .mias{background:var(--accs);border:1.5px solid var(--acc);border-radius:var(--r);padding:12px 14px;margin:0 0 14px}
+  .mias .mh{display:flex;align-items:center;gap:8px;margin-bottom:4px}.mias .mh b{flex:1;font-size:16px}
+  .mias .mh button{border:0;background:none;color:var(--acc);font:inherit;font-size:15px;font-weight:600;cursor:pointer;padding:4px 0}
+  .mias .mi{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:9px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+  .mias .mi .bd{flex:1;min-width:0}.mias .mi .t{font-weight:600}.mias .mi .s{font-size:14px;color:var(--mut);margin-bottom:3px}
+  .mias .falta{font-size:14px;color:var(--acc);font-weight:600;white-space:nowrap}
+  .mias .nota{font-size:14px;margin:8px 0 0}
+  .cal-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}.cal-h b{flex:1;text-align:center;font-size:17px}
+  .seg.s3 button{padding:9px 4px;font-size:14px;white-space:nowrap}
+  .cal-h button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:10px;min-width:38px;height:38px;font:inherit;font-size:18px;cursor:pointer}
+  .cal-h .hoyb{padding:0 12px;font-size:14px}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
+  .cal .wd{text-align:center;font-size:12px;color:var(--mut);padding:2px 0}
+  .cd{aspect-ratio:1;border:1px solid transparent;border-radius:10px;background:var(--card);color:inherit;font:inherit;padding:4px 0 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;transition:opacity .2s}
+  .cd b{font-weight:500;font-size:14px}.cd .pts{display:flex;gap:2px;align-items:center;font-size:10px;line-height:1}
+  .cd .pt{width:6px;height:6px;border-radius:50%;box-sizing:border-box}
+  .cd.vacio{visibility:hidden}
+  .cd.hoy b{font-weight:800;text-decoration:underline;text-underline-offset:3px}
+  .cd.sel{outline:2px solid var(--ink);outline-offset:1px}
+  .lg{border:1.5px solid transparent}
+  .e-no.cd,.e-no.lg{background:var(--line);border-color:var(--line)}
+  .e-puede.cd,.e-puede.lg{background:var(--oks);border-color:var(--ok)}
+  .e-postulada.cd,.e-postulada.lg{background:var(--accs);border:1px dashed var(--acc)}
+  .e-construccion.cd,.e-construccion.lg{background:var(--accs);border:1.5px solid var(--acc)}
+  .e-confirmada.cd,.e-confirmada.lg{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 0 10px var(--acc)}
+  .off.cd,.off.lg{opacity:.35;box-shadow:none;filter:grayscale(.7)}
+  .pt.e-no{background:var(--no)}.pt.e-puede{background:var(--ok)}.pt.e-postulada{border:1px solid var(--acc)}.pt.e-construccion{background:var(--acc)}.pt.e-confirmada{background:var(--acc)}
+  .e-confirmada.cd .pt{box-shadow:0 0 0 1px #fff}.pt.off{opacity:.45}
+  .ley{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:13px;color:var(--mut);margin:0 0 14px}
+  .ley span{display:flex;align-items:center;gap:7px}.ley .lg{width:16px;height:16px;border-radius:5px;flex:none;box-sizing:border-box}
+  .cal-d{font-size:17px;margin:4px 0 10px}
   .hero .badge{margin-bottom:2px}
   .kv.lk{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;cursor:pointer;color:var(--ink);font-size:15px}
   .kv.libre span{color:var(--mut)}.kv.libre{border-top-style:dashed}
@@ -520,21 +557,31 @@ function fechasEjemplo(){
     F("f3","cerrada","b4",12,"22:00","CABA","club","Sala Cósmica",[{id:"b4"},{id:"b8"},{nombre:"Kumbia Kiwi"}],0,["Funk","Jazz"],{pub:250,ticket:8000,nota:"Noche de groove. Anticipadas por Instagram.",menores:{t:"no",h:22}}),
     F("f4","busca","b5",21,"21:30","Buenos Aires","bar","",[{id:"b5"}],2,["Punk","Ska","Rock"],{pub:100,ticket:4000,arr:80,nota:"Buscamos lugar y bandas para una fecha punk en zona sur. Sumate y la armamos."}),
     F("f5","incompleta","b1",26,"21:00","CABA","bar","El Galpón de Tito",[{id:"b1"},{id:"b2"}],1,["Rock","Blues","Stoner"],{pub:80,ticket:5000,arr:70,equipo:["bateria","platillos","ampBajo"],nota:"Ponemos batería completa y ampli de bajo."}),
-    F("f6","cerrada","b7",6,"19:00","La Plata","aire","Plaza del Bosque (festival)",[{id:"b7"},{nombre:"Sonido Ruta 2"},{nombre:"Las del Barrio"}],0,["Cumbia","Reggae"],{pub:600,ticket:0,nota:"Entrada libre y gratuita.",menores:{t:"acomp",h:22}})
+    F("f6","cerrada","b7",6,"19:00","La Plata","aire","Plaza del Bosque (festival)",[{id:"b7"},{nombre:"Sonido Ruta 2"},{nombre:"Las del Barrio"}],0,["Cumbia","Reggae"],{pub:600,ticket:0,nota:"Entrada libre y gratuita.",menores:{t:"acomp",h:22}}),
+    ...fechasEjemplo010()
+  ];
+}
+/* v0.1.0: ejemplos para el calendario (una confirmada con b1, una pasada y una cancelada). */
+function fechasEjemplo010(){
+  const F = (id,tipo,org,dd,hora,zona,local,lugar,grilla,libres,generos,o) => Object.assign({id,tipo,org,fecha:addD(dd),hora,zona,local,lugar,grilla,libres,generos,pub:0,ticket:0,arr:0,equipo:[],nota:"",post:[]},o);
+  return [
+    F("f7","cerrada","b2",19,"21:30","CABA","bar","Bar La Rueda Loca",[{id:"b2"},{id:"b1"}],0,["Rock","Blues"],{pub:120,ticket:5000,nota:"Doble fecha rockera."}),
+    F("f8","cerrada","b1",-4,"21:00","CABA","bar","El Galpón de Tito",[{id:"b1"},{id:"b5"}],0,["Rock","Punk"],{pub:90,ticket:4000}),
+    F("f9","busca","b3",12,"20:00","CABA","club","Sala Cósmica",[{id:"b3"}],2,["Rock","Indie"],{pub:150,ticket:6000,arr:70,post:["b1"],cancelada:Date.now()-864e5})
   ];
 }
 const fdia = f => new Date(f+"T12:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"short"});
 const nombreG = g => g.id ? (band(g.id)||{nombre: OCULTAS.has(g.id) ? "una banda" : "?"}).nombre : g.nombre;
 function encaja(f){
   const m = me();
-  if(f.tipo==="cerrada" || f.org===m.id || f.grilla.some(g=>g.id===m.id)) return false;
+  if(f.tipo==="cerrada" || f.org===m.id || f.grilla.some(g=>g.id===m.id) || !vigente(f)) return false;
   return f.generos.some(g=>m.generos.includes(g)) && zonasDe(m).includes(f.zona) && disponible(m, f.fecha);
 }
 function tarjetaF(f){
   const d = new Date(f.fecha+"T12:00"), o = band(f.org)||{nombre:"?"};
   const sub = f.tipo==="cerrada" ? f.grilla.map(nombreG).join(" + ") : `Organiza ${o.nombre} · ${f.libres===1?"falta 1 banda":"faltan "+f.libres+" bandas"}`;
-  const cb = marcaCambio(f) ? `<span class="badge b-cambio">Cambió</span>` : "";
-  return `<button class="item post" data-fecha="${f.id}">
+  const cb = (f.cancelada ? `<span class="badge b-cancelada">Cancelada</span>` : !vigente(f) ? `<span class="badge b-pasada">Ya pasó</span>` : "") + (marcaCambio(f) ? `<span class="badge b-cambio">Cambió</span>` : "");
+  return `<button class="item post${vigente(f) ? "" : " off"}" data-fecha="${f.id}">
     <div class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString("es-AR",{month:"short"}).replace(".","")}</span></div>
     <div class="bd"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span>${cb}
       <div class="t">${esc(lugarN(f)||"Lugar a definir")} · ${esc(f.zona)}</div>
@@ -546,14 +593,16 @@ function vFechas(){
   l = segF==="mias" ? l.filter(f=>f.org===m.id || f.grilla.some(g=>g.id===m.id)) : segF==="todas" ? l : l.filter(f=>f.tipo===segF);
   const pill = (k,t) => `<button class="pill ${segF===k?"on":""}" data-segf="${k}">${t}</button>`;
   const real = MODO==="real";
-  const segH = `<div class="seg"><button data-segfl="fechas" class="${segFL==="fechas"?"on":""}">Fechas</button><button data-segfl="locales" class="${segFL==="locales"?"on":""}">Mejores locales</button></div>`;
+  const segH = `<div class="seg s3"><button data-segfl="fechas" class="${segFL==="fechas"?"on":""}">Fechas</button><button data-segfl="cal" class="${segFL==="cal"?"on":""}">Calendario</button><button data-segfl="locales" class="${segFL==="locales"?"on":""}">Mejores locales</button></div>`;
+  if(segFL==="cal") return vCalendario(segH);
+  const nC = compromisos().length;
   if(segFL==="locales"){ $("#main").innerHTML = `<h1>Mejores locales</h1><p class="lead">Según la experiencia de las bandas que tocaron ahí.</p>${segH}
     <button class="btn pri" style="width:100%;margin-bottom:14px" data-act="nuevoLocal">＋ Sumar un local</button>
     ${real && LOC.est!=="ok" ? estadoLocales() : (vLocales() || `<div class="empty">Todavía no hay locales cargados${enTus()}.<br>Sumá el primero con el botón de arriba.</div>`)}
     ${real ? `<p class="proto">Locales reales de TOQUE · <a href="#" data-act="actualizarL">Actualizar</a></p>` : ""}`; return; }
-  $("#main").innerHTML = `<h1>Fechas</h1><p class="lead">Lo que están armando las bandas.</p>${segH}
+  $("#main").innerHTML = `<h1>Fechas</h1><p class="lead">Lo que están armando las bandas.</p>${segH}${cajaMias()}
     <button class="btn pri" style="width:100%;margin-bottom:14px" data-paso="publicar">＋ Publicar una fecha</button>
-    <div class="pills">${pill("todas","Todas")}${pill("busca","Se busca banda")}${pill("incompleta","Grilla incompleta")}${pill("cerrada","Próximo toque")}${pill("mias","Mías")}</div>
+    <div class="pills">${nC ? `<button class="pill hot ${segF==="mias"?"on":""}" data-segf="mias">★ Mis fechas (${nC})</button>` : ""}${pill("todas","Todas")}${pill("busca","Se busca banda")}${pill("incompleta","Grilla incompleta")}${pill("cerrada","Próximo toque")}${nC ? "" : pill("mias","Mías")}</div>
     ${real && FECH.est!=="ok" ? estadoFechas() : (l.map(tarjetaF).join("") || `<div class="empty">No hay fechas para mostrar${enTus()}.${real && segF==="todas" ? "<br>Publicá la primera con el botón de arriba." : ""}</div>`)
       + (real ? `<p class="proto">Fechas reales de TOQUE · <a href="#" data-act="actualizarF">Actualizar</a></p>` : "")}`;
 }
@@ -563,6 +612,7 @@ function vFecha(f){
   $("#main").innerHTML = `
     <div class="hero"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span><h1>${esc(lugarN(f)||"Lugar a definir")}</h1>
       <div class="s">${fdia(f.fecha)} · ${esc(f.hora)} h · ${esc(f.zona)} · ${esc(LOCALES[f.local].split(" (")[0])}</div></div>
+    ${f.cancelada ? `<p class="aviso">${soy ? "Cancelaste esta fecha" : "La banda que organiza canceló esta fecha"} el ${esc(fdiaC(f.cancelada))}</p>` : !vigente(f) ? `<p class="aviso">Esta fecha ya pasó</p>` : ""}
     ${f.cambio && !soy ? `<p class="aviso">La banda que organiza cambió ${esc(cambioTxt(f.cambio))} el ${esc(fdiaC(f.cambio.t))}</p>` : ""}
     ${encaja(f)?`<div class="match" style="padding:12px 18px"><div style="color:var(--ok)">✓ Encaja con tu banda: género, zona y disponibilidad.</div></div>`:""}
     <div class="sec"><h2>Grilla</h2>
@@ -577,13 +627,90 @@ function vFecha(f){
     ${secLugar(f)}
     <div class="sec"><h2>Menores de edad</h2><p style="margin:0">${esc(menTxt(f.menores))}</p></div>
     ${f.nota?`<div class="sec"><h2>Nota</h2><p style="margin:0">${esc(f.nota)}</p></div>`:""}
-    ${soy&&f.post.length?`<div class="sec"><h2>Se postularon (${f.post.length})</h2>${f.post.map(id=>`<div class="mini"><div class="bd">${esc((band(id)||{nombre:"Banda"}).nombre)}</div>${band(id)?`<button class="btn sm" data-det="${id}">Ver</button>`:""}<button class="btn sm" data-descartar="${id}" ${ocup}>Descartar</button><button class="btn sm pri" data-sumar="${id}" ${f.libres&&!ocup?"":"disabled"}>Sumar</button></div>`).join("")}</div>`:""}
-    <div class="sec"><h2>Organiza</h2><button class="kv lk" data-det="${o.id}" ${soy?"disabled":""}><span>${esc(o.nombre)}${soy?" (vos)":""}</span><b>${soy?"":"›"}</b></button></div>`;
+    ${soy&&f.post.length&&!f.cancelada?`<div class="sec"><h2>Se postularon (${f.post.length})</h2>${f.post.map(id=>`<div class="mini"><div class="bd">${esc((band(id)||{nombre:"Banda"}).nombre)}</div>${band(id)?`<button class="btn sm" data-det="${id}">Ver</button>`:""}<button class="btn sm" data-descartar="${id}" ${ocup}>Descartar</button><button class="btn sm pri" data-sumar="${id}" ${f.libres&&!ocup?"":"disabled"}>Sumar</button></div>`).join("")}</div>`:""}
+    <div class="sec"><h2>Organiza</h2><button class="kv lk" data-det="${o.id}" ${soy?"disabled":""}><span>${esc(o.nombre)}${soy?" (vos)":""}</span><b>${soy?"":"›"}</b></button></div>
+    ${soy && vigente(f) ? `<div class="sec"><h2>Cancelar la fecha</h2><p class="s" style="margin:0 0 10px">Queda publicada como <b>Cancelada</b> (apagada en el calendario) para que las bandas anotadas se enteren. Las postulaciones se descartan. <b>Quitar publicación</b>, en cambio, la borra del todo.</p><button class="btn sm" data-act="cancelarF" ${ocup}>Cancelar la fecha</button></div>` : ""}`;
   if(f.cambio && !soy) vistoCambio(f);
-  $("#actin").innerHTML = soy ? `<button class="btn" data-act="borrarF">Quitar publicación</button><button class="btn pri" data-act="editarF" ${ocup}>Editar</button>`
+  $("#actin").innerHTML = soy ? `<button class="btn" data-act="borrarF">Quitar publicación</button>${vigente(f) ? `<button class="btn pri" data-act="editarF" ${ocup}>Editar</button>` : ""}`
+    : !vigente(f) ? `<button class="btn done" disabled>${f.cancelada ? "Fecha cancelada" : "Esta fecha ya pasó"}</button>`
     : f.tipo==="cerrada" ? `<button class="btn pri" data-act="compartirF">Compartir</button>${o.wa?`<a class="btn" href="https://wa.me/${esc(o.wa)}" target="_blank" rel="noopener">Escribir</a>`:""}`
     : estoy ? `<button class="btn done" disabled>✓ Estás en la grilla</button>`
     : `<button class="btn ${post?"done":"pri"}" data-act="postular" ${ocup}>${post?"✓ Te postulaste":"Me postulo"}</button>${o.wa?`<a class="btn" href="https://wa.me/${esc(o.wa)}" target="_blank" rel="noopener">Escribir</a>`:o.ig?`<a class="btn" href="https://instagram.com/${esc(o.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
+}
+/* ---------- v0.1.0: Mis fechas (compromisos), Calendario y Cancelar la fecha ----------
+   Vigente = no cancelada y todavía no pasó el día y la hora (sin hora válida: hasta las 23:59).
+   Compromiso = fecha vigente donde la banda organiza o está en la grilla: "En construcción" si faltan bandas,
+   "Confirmada" si la grilla está completa (Próximo toque). En el calendario, desde la banda que mira:
+   no (cerrada o no encaja) · puede (encaja) · postulada · construccion · confirmada; pasadas y canceladas, apagadas. */
+const hoyL = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+const finF = f => new Date(f.fecha + "T" + (/^\d{1,2}:\d{2}$/.test(f.hora||"") ? f.hora.padStart(5,"0") : "23:59"));
+const vigente = f => !f.cancelada && finF(f).getTime() > Date.now();
+const estoyF = (f, m) => f.org===m.id || f.grilla.some(g=>g.id===m.id);
+const completaF = f => f.tipo==="cerrada" || !f.libres;
+const ESTC = {confirmada:"Confirmada", construccion:"En construcción", postulada:"Te postulaste", puede:"Podés postularte", no:"Cerrada o no encaja con tu banda"};
+const ESTC_P = {confirmada:5, construccion:4, postulada:3, puede:2, no:1};
+let CAL = {m:"", dia:""};   // mes que se ve ("AAAA-MM"; vacío = el actual) y día elegido
+function compromisos(){ const m = me(); return (S && S.fechas || []).filter(f=>orgVis(f) && estoyF(f, m) && vigente(f)).sort((a,b)=>finF(a)-finF(b)); }
+function estadoC(f){
+  const m = me();
+  const e = estoyF(f, m) ? (completaF(f) ? "confirmada" : "construccion") : (f.post.includes(m.id) && f.tipo!=="cerrada") ? "postulada" : encaja(f) ? "puede" : "no";
+  return {e, off: !vigente(f)};
+}
+function faltaTxt(f){ const d = Math.round((new Date(f.fecha+"T12:00") - new Date(hoyL()+"T12:00")) / 864e5); return d<=0 ? "hoy" : d===1 ? "mañana" : "en " + d + " días"; }
+function cajaMias(){
+  const l = compromisos(); if(!l.length) return "";
+  const m = me(), p = l.filter(f=>f.org===m.id && f.tipo!=="cerrada").reduce((a,f)=>a+f.post.length, 0);
+  return `<div class="mias" id="mias"><div class="mh"><b>${l.length===1 ? "Tenés 1 fecha por delante" : "Tenés " + l.length + " fechas por delante"}</b><button data-segfl="cal">Calendario ›</button></div>
+    ${l.slice(0,3).map(f=>{ const e = completaF(f) ? "confirmada" : "construccion";
+      return `<button class="mi" data-fecha="${f.id}"><div class="bd"><div class="t">${esc(fdia(f.fecha))} · ${esc(f.hora)} h</div><div class="s">${esc(lugarN(f)||"Lugar a definir")} · ${esc(f.zona)}${f.org===m.id ? " · organizás" : ""}</div><span class="badge b-${e}">${ESTC[e]}</span>${marcaCambio(f) ? `<span class="badge b-cambio">Cambió</span>` : ""}</div><span class="falta">${faltaTxt(f)}</span></button>`; }).join("")}
+    ${l.length>3 && segF!=="mias" ? `<button class="mi" data-segf="mias"><div class="bd"><div class="s">Y ${l.length-3} más · ver todas</div></div><span class="chev">›</span></button>` : ""}
+    ${p ? `<p class="nota">⚑ ${p===1 ? "1 banda se postuló" : p + " bandas se postularon"} a tus fechas: abrilas para sumarlas o descartarlas.</p>` : ""}</div>`;
+}
+function fechasCal(){ const m = me(); return (S.fechas||[]).filter(f=>orgVis(f) && (enBusco(f.zona) || estoyF(f, m) || f.post.includes(m.id))); }
+function vCalendario(segH){
+  const real = MODO==="real", hL = hoyL(), base = CAL.m || hL.slice(0,7), [Y, M] = base.split("-").map(Number);
+  const dias = new Date(Y, M, 0).getDate(), vac = (new Date(Y, M-1, 1).getDay() + 6) % 7, por = {};
+  fechasCal().forEach(f=>{ if(f.fecha.slice(0,7)===base) (por[f.fecha] = por[f.fecha] || []).push(f); });
+  let cel = ["L","M","M","J","V","S","D"].map(x=>`<div class="wd">${x}</div>`).join("") + `<div class="cd vacio"></div>`.repeat(vac);
+  for(let d=1; d<=dias; d++){
+    const k = base + "-" + String(d).padStart(2,"0"), l = (por[k] || []).map(f=>Object.assign({f}, estadoC(f)));
+    const viv = l.filter(x=>!x.off), top = (viv.length ? viv : l).reduce((a,x)=>!a || ESTC_P[x.e]>ESTC_P[a.e] ? x : a, null);
+    const cls = ["cd", top ? "e-" + top.e : "", top && !viv.length ? "off" : "", k===hL ? "hoy" : "", k===CAL.dia ? "sel" : ""].filter(Boolean).join(" ");
+    const pts = l.slice(0,3).map(x=>`<i class="pt e-${x.e}${x.off ? " off" : ""}"></i>`).join("") + (l.length>3 ? "+" : "");
+    cel += `<button class="${cls}" data-cdia="${k}" aria-label="${d}${l.length ? ", " + l.length + (l.length===1 ? " fecha" : " fechas") : ""}"><b>${d}</b><span class="pts">${pts}</span></button>`;
+  }
+  const may = t => t.charAt(0).toUpperCase() + t.slice(1), mes = may(new Date(Y, M-1, 1).toLocaleDateString("es-AR", {month:"long", year:"numeric"}));
+  const sel = CAL.dia && CAL.dia.slice(0,7)===base ? (por[CAL.dia] || []).sort((a,b)=>a.hora.localeCompare(b.hora)) : null;
+  const ley = (c, t) => `<span><i class="lg ${c}"></i>${t}</span>`;
+  $("#main").innerHTML = `<h1>Fechas</h1><p class="lead">Tu calendario: dónde podés tocar y qué ya tenés.</p>${segH}
+    <div class="cal-h"><button data-cmes="-1" aria-label="Mes anterior">‹</button><b>${esc(mes)}</b>${base!==hL.slice(0,7) ? `<button class="hoyb" data-cmes="0">Hoy</button>` : ""}<button data-cmes="1" aria-label="Mes siguiente">›</button></div>
+    <div class="cal">${cel}</div>
+    <div class="ley">${ley("e-puede","Podés postularte")}${ley("e-no","Cerrada o no encaja")}${ley("e-postulada","Te postulaste")}${ley("e-construccion","En construcción (estás)")}${ley("e-confirmada","Confirmada (grilla completa)")}${ley("e-construccion off","Pasada o cancelada")}</div>
+    ${real && FECH.est!=="ok" ? estadoFechas() : sel ? `<h2 class="cal-d">${esc(may(new Date(CAL.dia+"T12:00").toLocaleDateString("es-AR", {weekday:"long", day:"numeric", month:"long"})))}</h2>` + (sel.map(tarjetaF).join("") || `<div class="empty">No hay fechas ese día${enTus()}.</div>`) : `<p class="proto">Tocá un día para ver sus fechas.</p>`}
+    ${real ? `<p class="proto">Las fechas pasadas se ven hasta 2 meses atrás · <a href="#" data-act="actualizarF">Actualizar</a></p>` : ""}`;
+}
+function calClick(d){
+  if(d.cdia){ CAL.dia = CAL.dia===d.cdia ? "" : d.cdia; return render(); }
+  if(d.cmes==="0"){ CAL.m = ""; CAL.dia = hoyL(); return render(); }
+  const [y, mm] = (CAL.m || hoyL().slice(0,7)).split("-").map(Number), n = new Date(y, mm - 1 + (+d.cmes), 1);
+  CAL.m = n.getFullYear() + "-" + String(n.getMonth()+1).padStart(2,"0"); CAL.dia = ""; render();
+}
+/* Cancelar la fecha (solo quien organiza): queda publicada con "cancelada" (hora del servidor), sin postulaciones. */
+async function cancelarF(t){
+  const f = S.fechas.find(x=>x.id===V.fecha); if(!f || f.org!==S.me || !vigente(f) || POSTING.has(f.id)) return;
+  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Seguro? Tocá de nuevo"; return; }
+  if(MODO==="real"){
+    const F = FB.F, bt = F.writeBatch(FB.db);
+    bt.update(F.doc(FB.db, "fechas", f.id), {cancelada:F.serverTimestamp(), actualizada:F.serverTimestamp()});
+    f.post.forEach(id=>bt.delete(F.doc(FB.db, "postulaciones", f.id + "_" + id)));
+    POSTING.add(f.id); t.disabled = true; t.textContent = "Cancelando…";
+    try{ await bt.commit(); }
+    catch(e){ console.error(e); toast(errTxt(e)); POSTING.delete(f.id); render(); return; }
+    POSTING.delete(f.id);
+  }
+  f.cancelada = Date.now(); f.post = [];
+  if(MODO!=="real") save();
+  toast("Fecha cancelada: queda apagada en el calendario de las bandas anotadas"); render(); scrollTo(0,0);
 }
 /* ---------- Locales: características y reputación ---------- */
 const COMIDA = {comida:"Comida y bebida", bebida:"Sólo bebida", nc:"No confirmado"};
@@ -605,6 +732,7 @@ function localesEjemplo(){
 function asegurar(){
   if(!S.locales) S.locales = localesEjemplo();
   if(!S.fechas) S.fechas = fechasEjemplo();
+  if(!S.ej010){ S.ej010 = 1; fechasEjemplo010().forEach(f=>{ if(!S.fechas.some(x=>x.id===f.id)) S.fechas.push(f); }); }   // v0.1.0
   (S.bandas||[]).forEach(normLinks);
   (S.bandas||[]).forEach(normEquipo);
   S.fechas.forEach(normEqFecha);
@@ -739,8 +867,12 @@ const dotE = e => `<span class="dot d-${e}"></span>`;
 const matchesDe = () => { const m=me(); return S.bandas.filter(b=>b.id!==m.id && m.likes.includes(b.id) && b.likes.includes(m.id)); };
 function badgeM(){ const el=$("#bM"); if(!el || !S) return; const n = matchesDe().length; el.hidden=!n; el.textContent=n; }
 /* v0.0.8: número en Fechas = postulaciones esperando respuesta en mis fechas abiertas */
-function badgeF(){ const el=$("#bF"); if(!el || !S || !S.fechas) return; const m = me();
-  const n = S.fechas.filter(f=>f.org===m.id && f.tipo!=="cerrada" && f.fecha>=hoy()).reduce((a,f)=>a+f.post.length, 0); el.hidden=!n; el.textContent=n; }
+/* v0.1.0: el número pasa a ser la cantidad de fechas vigentes donde está la banda (organiza o está en la grilla);
+   si hay postulaciones esperando respuesta, el número cambia de color (aviso). */
+function badgeF(){ const el=$("#bF"); if(!el || !S || !S.fechas) return; const m = me(), l = compromisos();
+  const p = l.filter(f=>f.org===m.id && f.tipo!=="cerrada").reduce((a,f)=>a+f.post.length, 0);
+  el.hidden = !l.length; el.textContent = l.length; el.classList.toggle("at", p>0);
+  el.title = (l.length===1 ? "1 fecha por delante" : l.length + " fechas por delante") + (p ? " · " + p + (p===1 ? " postulación" : " postulaciones") + " para responder" : ""); }
 
 const MK_WORD = `<svg viewBox="123.15 95.5 133.70 50" class="mk-word" role="img" aria-label="toque"><text x="172.21" y="130" text-anchor="end" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">to</text><text x="201.67" y="130" style="font-family:Figtree,sans-serif;font-weight:600;font-size:46px;fill:#f4ece1">ue</text><circle cx="187.31" cy="118.5" r="10" fill="#2a2420" stroke="#f07a42" stroke-width="4.6"/><circle cx="187.31" cy="118.5" r="2.4" fill="#f4ece1" fill-opacity="0.85"/><line x1="197.31" y1="106" x2="197.31" y2="142" stroke="#f07a42" stroke-width="4.6"/></svg>`;
 function header(){
@@ -1014,7 +1146,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco"]);   // localidad: v0.0.16 · genBusco: v0.0.19
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "19";
+const REGLAS_VER = "20";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1305,7 +1437,7 @@ function fechaDe(id, d){
     lugarD: lugarDe(d.lugarD), libres: entre(d.libres, 0, 6), pub: entre(d.pub, 0, 100000), ticket: redT(d.ticket), arr: entre(d.arr, 0, 100),
     grilla: (Array.isArray(d.grilla) ? d.grilla : []).filter(g=>g && (typeof g.id==="string" || typeof g.nombre==="string")).map(g=>g.id ? {id:g.id} : {nombre:g.nombre}),
     generos: (Array.isArray(d.generos) ? d.generos : []).filter(g=>typeof g==="string"),
-    equipo: Array.isArray(d.equipo) ? d.equipo : [], nota: String(d.nota||""), post: [], cambio: cambioDe(d.cambio),
+    equipo: Array.isArray(d.equipo) ? d.equipo : [], nota: String(d.nota||""), post: [], cambio: cambioDe(d.cambio), cancelada: d.cancelada ? (d.cancelada.toMillis ? d.cancelada.toMillis() : (+d.cancelada || Date.now())) : 0,
     menores: d.menores && MENORES[d.menores.t] ? {t:d.menores.t, h:entre(d.menores.h, 0, 23)} : {t:"ne", h:22}};
   normEqFecha(f);
   return f;
@@ -1323,7 +1455,7 @@ async function cargarFechas(forzar){
   const F = FB.F, col = c => F.collection(FB.db, c);
   try{
     const [fs, rec, mias] = await Promise.all([
-      F.getDocs(F.query(col("fechas"), F.where("fecha", ">=", hoy()), F.limit(300))),
+      F.getDocs(F.query(col("fechas"), F.where("fecha", ">=", addD(-62)), F.limit(300))),   // v0.1.0: también las pasadas (calendario)
       F.getDocs(F.query(col("postulaciones"), F.where("org", "==", S.me))),
       F.getDocs(F.query(col("postulaciones"), F.where("banda", "==", S.me)))]);
     const l = [], por = {}, yo = new Set();
@@ -1491,7 +1623,7 @@ function estadoLocales(){
    en la zona, usa ese; si no, lo crea con los datos que tenía la fecha. Local nuevo + fecha en un mismo lote.
    El lugarD queda en la fecha como respaldo (ya no se muestra). Solo las fechas de hoy en adelante (las que se cargan). */
 let MIGRANDO = false;
-const pendientesLugar = () => MODO==="real" && S && S.fechas ? S.fechas.filter(f=>f.org===S.me && !f.loc && f.lugar && !POSTING.has(f.id)) : [];
+const pendientesLugar = () => MODO==="real" && S && S.fechas ? S.fechas.filter(f=>f.org===S.me && !f.loc && f.lugar && f.fecha>=hoy() && !POSTING.has(f.id)) : [];
 async function migrarLugares(){
   if(MODO!=="real" || MIGRANDO || FECH.est!=="ok" || LOC.est!=="ok") return;
   const pend = pendientesLugar(); if(!pend.length) return;
@@ -2411,6 +2543,8 @@ document.addEventListener("click", e=>{
   if(d.act && ACTS32[d.act] && MODO==="real"){ e.preventDefault(); return ACTS32[d.act](t); }
   if(d.act && ACTS41[d.act]){ e.preventDefault(); return ACTS41[d.act](t); }
   if(d.zsel && V.zonas){ tog(V.zSel, d.zsel); return vZonas(); }
+  if(d.cmes || d.cdia) return calClick(d);   // v0.1.0
+  if(d.act==="cancelarF"){ e.preventDefault(); return cancelarF(t); }
   if(d.tab){ tab=d.tab; V={detalle:null,paso:null,fecha:null}; render(); scrollTo(0,0); }
   else if(d.fecha){ V.fecha=d.fecha; render(); scrollTo(0,0); }
   else if(d.loc){ V.local=d.loc; V.detalle=null; render(); scrollTo(0,0); }

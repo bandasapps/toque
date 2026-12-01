@@ -45,6 +45,8 @@ rules_version = '2';
 // v0.0.18: la banda que organiza edita su fecha (ya podía actualizarla). Campo opcional cambio = {c: lista de 1 a 3 de
 // 'dia' / 'hora' / 'lugar', t: momento del cambio}: la marca "Cambió" que ven las demás bandas. reglasVer pasa a 18.
 // v0.0.19: la banda puede guardar genBusco (géneros que busca en sus fechas; lista de hasta 16, opcional). reglasVer pasa a 19.
+// v0.1.0: la banda que organiza puede cancelar una fecha (cancelada = hora del servidor): queda publicada, ya no se puede
+// postular y no se puede descancelar (al editar tiene que quedar igual). reglasVer pasa a 20.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -96,7 +98,7 @@ service cloud.firestore {
         && d.actualizada == request.time;
     }
     function fechaValida(d) {
-      return d.keys().hasOnly(['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio'])
+      return d.keys().hasOnly(['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio','cancelada'])
         && d.keys().hasAll(['org','tipo','fecha','hora','zona','local','lugar','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada'])
         && d.org == request.auth.uid
         && d.tipo in ['busca','incompleta','cerrada']
@@ -118,12 +120,13 @@ service cloud.firestore {
             || (texto(d.loc, 40) && existsAfter(/databases/$(database)/documents/locales/$(d.loc))))
         && (!('cambio' in d) || (d.cambio is map && d.cambio.keys().hasOnly(['c','t']) && d.cambio.c is list
             && d.cambio.c.size() >= 1 && d.cambio.c.size() <= 3 && d.cambio.c.hasOnly(['dia','hora','lugar']) && d.cambio.t is timestamp))
+        && (!('cancelada' in d) || d.cancelada is timestamp)
         && d.actualizada == request.time;
     }
     // La fecha existe, la organiza "org" (que no es quien se postula) y todavía tiene lugares libres.
     function fechaAbierta(fid, org) {
       let f = get(/databases/$(database)/documents/fechas/$(fid)).data;
-      return f.org == org && org != request.auth.uid && f.tipo != 'cerrada' && f.libres > 0;
+      return f.org == org && org != request.auth.uid && f.tipo != 'cerrada' && f.libres > 0 && !('cancelada' in f);
     }
     function aportesValido(d) {
       return d.keys().hasOnly(['musicos','equipoZonas','actualizada'])
@@ -231,7 +234,9 @@ service cloud.firestore {
       allow create: if ingresado() && exists(/databases/$(database)/documents/bandas/$(request.auth.uid))
                     && fechaValida(request.resource.data) && request.resource.data.creada == request.time;
       allow update: if ingresado() && resource.data.org == request.auth.uid
-                    && fechaValida(request.resource.data) && request.resource.data.creada == resource.data.creada;
+                    && fechaValida(request.resource.data) && request.resource.data.creada == resource.data.creada
+                    && (('cancelada' in resource.data) ? request.resource.data.get('cancelada', null) == resource.data.cancelada
+                        : (!('cancelada' in request.resource.data) || request.resource.data.cancelada == request.time));
       allow delete: if ingresado() && resource.data.org == request.auth.uid;
     }
 
@@ -327,7 +332,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '19';
+      allow get: if ingresado() && v == '20';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {

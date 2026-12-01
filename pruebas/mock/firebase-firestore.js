@@ -1,6 +1,7 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.1.0: reglasVer/20; cancelada en fechas (no se descancela; con __REGLAS_VIEJAS, sin permiso) y no se postula a una cancelada.
 // v0.0.19: reglasVer/19 y genBusco en bandas (no con __REGLAS_VIEJAS).
 // v0.0.18: fechas con cambio; serverTimestamp también dentro de mapas; update quita los deleteField. Desde v0.0.13: deleteField, campos de bandas (bandaValida), config (solo admin) y reglasVer; window.__REGLAS_VIEJAS simula
 // Desde v0.0.14: usuarios/{uid} (solo la propia cuenta; con __REGLAS_VIEJAS, sin permiso).
@@ -24,7 +25,7 @@ const ts = v => v && v.__ts ? {toDate:()=>new Date(v.__ts), toMillis:()=>v.__ts}
 const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) return ts(o); if(Array.isArray(o)) return o.map(wrap); const r = {}; for(const k in o) r[k] = wrap(o[k]); return r; };
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ const db = load();
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/19")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/20")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ if(qr.path==="ocultas" && window.__REGLAS_VIEJAS) throw perm("ocultas"); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -41,11 +42,13 @@ function check(before, after, ops){
     const nv = after[o.path], old = before[o.path];
     if(col==="fechas" && o.op!=="delete"){
       if(nv.org!==uid) throw perm("fecha org");
-      const allowed = ['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio'];
+      const allowed = ['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio'].concat(window.__REGLAS_VIEJAS ? [] : ['cancelada']);
       for(const k in nv) if(!allowed.includes(k)) throw perm("fecha campo " + k);
+      if(old && old.cancelada && JSON.stringify(nv.cancelada)!==JSON.stringify(old.cancelada)) throw perm("descancelar");
       if(nv.loc && !after["locales/" + nv.loc]) throw perm("fecha loc inexistente");
       if(old && old.org!==uid) throw perm("fecha ajena");
     }
+    if(col==="postulaciones" && o.op!=="delete"){ const fe = before["fechas/" + nv.fecha]; if(!fe || fe.cancelada || fe.tipo==="cerrada" || !(fe.libres > 0)) throw perm("fecha no abierta"); }
     const OC = ['oculto','ocultoPor','ocultoCuando'];
     const cambia = old && nv ? Object.keys(Object.assign({}, old, nv)).filter(k=>JSON.stringify(old[k])!==JSON.stringify(nv[k])) : [];
     if(col==="locales" && !sub && o.op!=="delete" && old && cambia.length && cambia.every(k=>OC.includes(k))){
