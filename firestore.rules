@@ -60,6 +60,7 @@ rules_version = '2';
 // la fecha (local) y el de la experiencia (tl) pasan a ser una clave (minúsculas y números, hasta 24) en lugar de una lista
 // fija. Local con barrio (texto hasta 40) y dir (dirección, hasta 120), opcionales y en la copia de cada edición.
 // reglasVer pasa a 24.
+// v0.1.8: nombre de la zona hasta 60 caracteres (zonaOk; antes 40). reglasVer pasa a 25.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -74,7 +75,7 @@ service cloud.firestore {
     }
     // v0.0.14: las zonas salen de Configuraciones (las edita un administrador), así que no se fija la lista acá.
     function zonaOk(z) {
-      return z is string && z.size() > 0 && z.size() <= 40;
+      return z is string && z.size() > 0 && z.size() <= 60;
     }
     function zonasValidas(l) {
       return l is list && l.size() <= 30;
@@ -379,7 +380,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '24';
+      allow get: if ingresado() && v == '25';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {
