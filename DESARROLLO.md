@@ -14,13 +14,17 @@
 | Repo | bandasapps/toque (antes luchorcompartidos/toque; GitHub redirige el nombre viejo) |
 | URL publicada | https://bandasapps.github.io/toque (anda también sin la barra final: GitHub redirige a `/toque/`) |
 | Tipo | Web HTML (un solo `index.html`), **PWA instalable** desde la v0.1.5 (`manifest.webmanifest` + `sw.js`) |
-| Estado | Etapa 2 completa (todo real en Firebase: ingreso, Mi banda, Buscar, Músicos, Matches, Fechas, Mejores locales, importación por CSV, invitaciones, privacidad). Etapa 3.1: Administración y Reportar reseñas. Etapa 3.2: Configuraciones (tickets y Equipo). Etapa 4.1a: zonas nuevas y 1er filtro "Busco en". Etapa 4.1b: Equipo con textos más largos y Ocultar banda. Etapa 4.1c: Zonas administrables con alcance y Aviso a la banda oculta. v0.0.17: botón Atrás de Android. v0.0.18: Editar una fecha y Locales en Administración. v0.0.19: Géneros que busca en sus fechas. v0.1.0: Mis fechas, Calendario y Cancelar la fecha. v0.1.1: Etapa 5.1a, Fotos de la banda. v0.1.2: Etapa 5.1b, Crear publicación para Instagram. v0.1.3: puntuación por tipo de local, Quitar publicación con bandas confirmadas y sub-zonas. v0.1.4: Así nos ven. v0.1.5: PWA instalable. v0.1.6: Backline del lugar. v0.1.7: Barrio y Dirección del local, Tipos de local administrables. v0.1.8: nombre de zona hasta 60 y Reemplazar link en 2da línea. v0.1.9: publicación automática de las reglas |
-| Última versión (Release) | v0.1.9 — 2026-12-02 |
+| Estado | Etapa 2 completa (todo real en Firebase: ingreso, Mi banda, Buscar, Músicos, Matches, Fechas, Mejores locales, importación por CSV, invitaciones, privacidad). Etapa 3.1: Administración y Reportar reseñas. Etapa 3.2: Configuraciones (tickets y Equipo). Etapa 4.1a: zonas nuevas y 1er filtro "Busco en". Etapa 4.1b: Equipo con textos más largos y Ocultar banda. Etapa 4.1c: Zonas administrables con alcance y Aviso a la banda oculta. v0.0.17: botón Atrás de Android. v0.0.18: Editar una fecha y Locales en Administración. v0.0.19: Géneros que busca en sus fechas. v0.1.0: Mis fechas, Calendario y Cancelar la fecha. v0.1.1: Etapa 5.1a, Fotos de la banda. v0.1.2: Etapa 5.1b, Crear publicación para Instagram. v0.1.3: puntuación por tipo de local, Quitar publicación con bandas confirmadas y sub-zonas. v0.1.4: Así nos ven. v0.1.5: PWA instalable. v0.1.6: Backline del lugar. v0.1.7: Barrio y Dirección del local, Tipos de local administrables. v0.1.8: nombre de zona hasta 60 y Reemplazar link en 2da línea. v0.1.9: publicación automática de las reglas (v0.1.10: arreglo del token) |
+| Última versión (Release) | v0.1.10 — 2026-12-02 |
 | Se conecta con | Firebase, proyecto propio `toque-e3b8d` (Authentication + Firestore en `southamerica-east1`) |
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK; la PWA usa el Chrome del dispositivo) |
 
 ## 2. Etapa actual
-**v0.1.9 — Publicación automática de las reglas de Firestore (cerrada; falta cargar el secreto)** · Próxima: a definir (ver sección 3)
+**v0.1.10 — Arreglo de la publicación automática de reglas (cerrada; falta correrla)** · Próxima: a definir (ver sección 3)
+- La 1ra corrida de la v0.1.9 falló: `google-github-actions/auth` pedía la "IAM Service Account Credentials API" (no habilitada en el proyecto) y un rol extra. Se sacó: el flujo pide el token directo a Google con la clave del secreto (JWT firmado con openssl). No hace falta habilitar nada más.
+- **Falta (usuario)**: Actions → **Publicar reglas de Firestore** → **Run workflow** (el secreto ya está cargado).
+
+**v0.1.9 — Publicación automática de las reglas de Firestore (cerrada; secreto cargado)**
 - Hecho: flujo `.github/workflows/publicar-reglas.yml`: cada push a main que cambia `firestore.rules` las publica solo en toque-e3b8d por la API de reglas de Firebase (sin firebase-tools); también a mano con **Run workflow**. Si las reglas tienen errores, la API las rechaza y no se publica nada. Sin el secreto, la corrida avisa y no hace nada. Ya no hace falta pegarlas en la consola.
 - **Falta (usuario, una sola vez)**: crear la cuenta de servicio con el rol **Administrador de reglas de Firebase**, su clave JSON y el secreto **`FIREBASE_REGLAS_SA`** en el repo; después **Run workflow** (publica las de la v0.1.8). Pasos en `DESARROLLO-TECNICO.md` → A (v0.1.9).
 
@@ -51,7 +55,7 @@
 - Pendientes de prueba de antes (pasos en `DESARROLLO-TECNICO.md` → A): v0.0.17 (Atrás), v0.0.16 (4.1c), v0.0.15 (4.1b), v0.0.14 (4.1a), v0.0.13 (3.2), v0.0.12 (3.1), v0.0.11 (ojo: Importar está en Administración), v0.0.10, v0.0.9 (crear `admins/{tu UID}` a mano: sigue haciendo falta para el primer administrador), v0.0.8, v0.0.7, v0.0.6 y v0.0.3–v0.0.5.
 
 ## 3. Próximos pasos
-1. Cargar el secreto de la v0.1.9 y correr **Publicar reglas de Firestore** (publica las de la v0.1.8); probar la v0.1.8 (zona de 60, Reemplazar link). Probar v0.1.7 (barrio, dirección y tipos de local; reglas ya publicadas) y v0.1.6 (Backline del lugar). Probar v0.1.5 (instalar la PWA en Android y entrar con Google desde la app instalada). Probar v0.1.4 (Así nos ven; sin reglas nuevas). Publicar las reglas de la v0.1.3 y probarla (puntuación por tipo, Quitar publicación, sub-zonas). Probar v0.1.2 (Crear publicación). Las reglas de la v0.1.1 y probar v0.1.1 (Fotos), v0.1.0, v0.0.19, v0.0.18, el botón Atrás (v0.0.17) y 4.1c, 4.1b y 4.1a.
+1. Correr **Publicar reglas de Firestore** (v0.1.10; el secreto ya está) (publica las de la v0.1.8); probar la v0.1.8 (zona de 60, Reemplazar link). Probar v0.1.7 (barrio, dirección y tipos de local; reglas ya publicadas) y v0.1.6 (Backline del lugar). Probar v0.1.5 (instalar la PWA en Android y entrar con Google desde la app instalada). Probar v0.1.4 (Así nos ven; sin reglas nuevas). Publicar las reglas de la v0.1.3 y probarla (puntuación por tipo, Quitar publicación, sub-zonas). Probar v0.1.2 (Crear publicación). Las reglas de la v0.1.1 y probar v0.1.1 (Fotos), v0.1.0, v0.0.19, v0.0.18, el botón Atrás (v0.0.17) y 4.1c, 4.1b y 4.1a.
 2. Elegir el próximo pedido (ver sección 5).
 3. Después, otros pendientes de la sección 5 (reproductor embebido, reportes de bandas y fechas) y avisos fuera de la app (push/mail requieren Cloud Functions → plan Blaze).
 
@@ -117,6 +121,7 @@
 - Cómo se publica: push a main → GitHub Pages (rama main, raíz). Releases según `ESTANDAR-VERSIONES.md` del repo home (`[major]` / `[minor]` / `[patch]` / `[skip release]` en el commit). **Antes de subir con `[patch]` / `[minor]`, escribir la versión nueva en `<meta name="app-version">`** de `index.html`: si no, el Release falla (pasó en la v0.0.13).
 
 ## 7. Historial (resumido; completo en `DESARROLLO-TECNICO.md` → D)
+- v0.1.10 2026-12-02 — Publicación de reglas: token directo con la clave (sin la API IAM Credentials, que hacía fallar la 1ra corrida).
 - v0.1.9 2026-12-02 — Publicación automática de las reglas de Firestore con GitHub Actions.
 - v0.1.8 2026-12-02 — Nombre de la zona hasta 60 caracteres; Reemplazar link en la 2da línea de Tu música.
 - v0.1.7 2026-12-02 — Barrio / zona y Dirección del local (con link al mapa); Tipos de local administrables; la app pasa a bandasapps.

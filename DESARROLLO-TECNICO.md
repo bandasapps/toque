@@ -7,9 +7,16 @@
 ---
 
 ## A. Pruebas paso a paso y etapas cerradas
+**v0.1.10 — Arreglo de la publicación automática de reglas**
+- Problema (2026-12-02): la 1ra corrida (Run workflow, con el secreto ya cargado) falló en `google-github-actions/auth`: HTTP 403 SERVICE_DISABLED, "IAM Service Account Credentials API has not been used in project 1032018403940". Esa acción, con `token_format: access_token`, genera el token por esa API (y además pide el rol "Creador de tokens de cuenta de servicio" sobre la misma cuenta).
+- Arreglo: se sacó la acción. El paso **Publicar las reglas** lee el secreto (`SA`), arma un JWT (RS256, `iss` = la cuenta, `scope` cloud-platform, `aud` = `token_uri`), lo firma con `openssl dgst -sha256 -sign` y lo cambia por un token en `oauth2.googleapis.com/token` (grant `jwt-bearer`). Sin APIs ni roles nuevos.
+- Prueba automática: clave RSA de prueba y servidor simulado que verifica la firma del JWT con la clave pública, más rulesets/release: OK.
+- **Para probar (usuario)**: Actions → Publicar reglas de Firestore → Run workflow → verde con "Reglas de Firestore publicadas en toque-e3b8d (reglasVer 25)".
+
 **v0.1.9 — Publicación automática de las reglas de Firestore**
 - Pedido (2026-12-02): que las reglas se publiquen solas, sin pegarlas a mano ni gastar consumo de Claude en el navegador.
 - Hecho: `.github/workflows/publicar-reglas.yml` ("Publicar reglas de Firestore"): corre con push a main que cambie `firestore.rules` y con **Run workflow**. Pide un token con `google-github-actions/auth@v2` (clave JSON del secreto `FIREBASE_REGLAS_SA`) y llama a la API de reglas: `POST projects/toque-e3b8d/rulesets` (valida la sintaxis: si hay error, falla y no publica), `PATCH releases/cloud.firestore` con ese ruleset y `GET` para verificar. Deja en el resumen de la corrida la `reglasVer` publicada. Sin secreto: aviso y no hace nada (no falla).
+- (v0.1.10: el token ya no sale de `google-github-actions/auth`; ver arriba.)
 - **Para dejarlo andando (usuario, una sola vez)**:
   1. Google Cloud → proyecto **toque-e3b8d** → IAM y administración → **Cuentas de servicio** → **Crear cuenta de servicio**: nombre `publicar-reglas` → rol **Administrador de reglas de Firebase** (Firebase Rules Admin) → Listo.
   2. Abrir la cuenta → **Claves** → Agregar clave → Crear clave nueva → **JSON** (se descarga un archivo).
@@ -378,6 +385,7 @@
 - Look & feel elegido: **Propuesta C** — Figtree, logo "toque" en minúsculas, negro cálido con grano y resplandor naranja arriba, naranja quemado en botones (acento suave en filtros activos), ámbar en estrellas, texto crema, tarjetas con borde y sombra.
 
 ## B. Decisiones completas
+- 2026-12-02 v0.1.10: ante la falla por la API IAM Credentials, el usuario eligió (opción recomendada) sacar `google-github-actions/auth` y pedir el token directo con la clave, en lugar de habilitar esa API y sumar el rol Creador de tokens. Release Patch.
 - 2026-12-02 v0.1.9: publicación automática de reglas con la API de reglas de Firebase y una cuenta de servicio con solo el rol de reglas (no firebase-tools, que pide más permisos, ni Workload Identity Federation, más complejo de configurar). Clave JSON en el secreto del repo. Release Patch.
 - 2026-12-02 v0.1.8: nombre de la zona hasta 60 caracteres (igual que el nombre de la banda), también en las reglas (`zonaOk`) para que bandas, fechas y locales puedan usar la zona larga; el alcance sigue en 40. Reemplazar link en la 2da línea, alineado a la derecha, como pidió el usuario. Release Patch.
 - 2026-12-02 Release v0.1.7 fuera de la lista de Releases: el usuario eligió recrearla con Reemplazar versión (mismo commit y notas, opción recomendada) en lugar de iniciar sesión en GitHub en el navegador integrado y tocar "Update release". No alcanzó: queda como pendiente de GitHub. Subida de docs sin release.
@@ -425,6 +433,7 @@
 - 2026-11-30 Se descartaron las propuestas A (oscura, todo en la tarjeta) y B (clara, misma estructura que C); quedó C.
 
 ## C. Datos técnicos
+- **v0.1.10**: `publicar-reglas.yml` sin `google-github-actions/auth`; función `token()` en el script del paso (JWT RS256 firmado con openssl, `TOKEN_URI` opcional para probar). Pasos: Verificar el secreto → checkout → Publicar las reglas.
 - **v0.1.9**: flujo `publicar-reglas.yml` (env `PROYECTO` = toque-e3b8d, `ARCHIVO` = firestore.rules; `REGLAS_API` opcional para probar contra una API simulada); secreto `FIREBASE_REGLAS_SA`; release `projects/toque-e3b8d/releases/cloud.firestore` (base de datos `(default)`). La `reglasVer` del resumen se lee del `match /reglasVer/{v}` del archivo. Copia general en el repo home: `plantilla/publicar-reglas.yml`.
 - **v0.1.8**: `ZN_MAX` = 60 (junto a `zLista`) para el input del nombre en `pintarCfgZ`; `guardarCfgZ` y `aplicarConfig` cortan la zona en 60; `tl(l, n, m)` acepta largo (`an` en 60; `al` sigue en 40). CSS: `.busco u` con ellipsis; `.lkurl` en columna, `a` con `word-break:break-all`, `.lk2` con `align-self:flex-end`. Reglas: `zonaOk` hasta 60, `reglasVer` 25; mock con `reglasVer/25`. `REGLAS_VER` = 25.
 - **v0.1.7 (Barrio, Dirección y Tipos de local)**: locales con `barrio` (hasta 40) y `dir` (hasta 120), opcionales; `dirDe(d)` (limpia y pone `""` por defecto, igual que `datosLocal` en las reglas), `CAMPOS_L` y `NOM_L` los suman, `localDe` y la copia del Historial (`VERS`) usan `dirDe`. No van en `lugarDe` (ese también arma el `lugarD` viejo de las fechas, que las reglas limitan). `dirForm(x, p)` / `dirLeer(p)` (ids `eBa`/`eDi` en la hoja del local, `lBa`/`lDi` en el local nuevo al publicar), `dlBarrio()` (datalist `#dlBL` con `sugBarrio()` = `sugSZ()` + barrios de los locales), `mapaURL(l)` (Google Maps), `barrioF(f)` (título de la fecha); `filasLocal` arranca con la Dirección. **Tipos de local**: `LOCALES0` (fábrica, `[{k, n, d}]`), `LOCALES` (clave → "Nombre (detalle)"), `TL_N`/`TL_D` (nombre y detalle), `LOC_OC` (ocultos), `TL_RE`, `aplicarTL(l)` (lo llama `aplicarConfig` con `c.tiposL`; los de fábrica que falten quedan ocultos), `tipoN(k)` (nombre; "Otro tipo" si no se conoce), `tipoOk(k)` (conserva cualquier clave válida), `tiposAct()`, `optsTL(sel, largo)` (visibles + el elegido si está oculto, con "· oculto"). Ya no se usa `LOCALES[x].split(" (")`. Bloque propio **"Configuraciones → Tipos de local"** antes del de Backline: `CFGTL`, `usoTL`, `hojaCfgTL(fab)`, `leerCfgTL`/`pintarCfgTL` (`#cfgTLL`, `data-ctl`), `guardarCfgTL`, acciones `ACTS517` (solo modo real). `cfgActual()` y `guardarCfg` conservan `tiposL`. Reglas: `tipoLOk()` (clave `[a-z0-9]{1,24}`) para `locales.tipo`, `fechas.local` y `resenas.tl`; `localValido` acepta `barrio`/`dir`; `datosLocal` los incluye con `get` y `''`; `configValida` acepta `tiposL` (lista de 1 a 20). Demo: barrio y dirección de ejemplo en Bar La Rueda Loca y Sala Cósmica (`S.ej017` los agrega a demos guardadas). Mock: `reglasVer/24`, copia de 13 campos, tipos como clave y `tiposL`. `REGLAS_VER` = 24.
@@ -479,6 +488,7 @@
 - Releases: según `ESTANDAR-VERSIONES.md` del repo home (`[major]` / `[minor]` / `[patch]` / `[skip release]` en el commit). Flujos de `plantilla/` del repo home (la primera Release toma el número del HTML).
 
 ## D. Historial completo
+- v0.1.10 2026-12-02 — Publicar reglas: token directo con la clave de la cuenta de servicio (JWT + openssl); sin `google-github-actions/auth` ni la API IAM Service Account Credentials.
 - v0.1.9 2026-12-02 — Publicación automática de las reglas de Firestore con GitHub Actions (flujo Publicar reglas de Firestore; secreto FIREBASE_REGLAS_SA).
 - v0.1.8 2026-12-02 — Nombre de la zona hasta 60 caracteres (editor, configuración y reglas); Tu música: Reemplazar link en la 2da línea, a la derecha, sin desborde. Reglas: `reglasVer` 25.
 - v0.1.7 2026-12-02 — Barrio / zona y Dirección (con link a Google Maps) opcionales en los locales; Tipos de local administrables (renombrar, agregar, ordenar, ocultar) en Configuraciones; la app pasa a bandasapps.github.io/toque. Reglas: `reglasVer` 24.

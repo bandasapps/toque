@@ -8,6 +8,8 @@ name: Publicar reglas de Firestore
 #   3) verifica que quedó publicado y deja un resumen en la corrida.
 # Necesita el secreto del repo FIREBASE_REGLAS_SA = el JSON de la clave de una cuenta de servicio del proyecto
 # con el rol "Administrador de reglas de Firebase" (Firebase Rules Admin). Sin el secreto, la corrida avisa y no hace nada.
+# El token se pide directo a Google con la clave (JWT firmado con openssl): no hace falta habilitar ninguna otra API
+# (google-github-actions/auth pedía la "IAM Service Account Credentials API" y un rol extra; se sacó en la v0.1.10).
 
 on:
   push:
@@ -45,23 +47,35 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.sec.outputs.ok == 'si'
 
-      - name: Credencial de Google
-        id: auth
-        if: steps.sec.outputs.ok == 'si'
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.FIREBASE_REGLAS_SA }}
-          token_format: access_token
-          create_credentials_file: false
-
       - name: Publicar las reglas
         if: steps.sec.outputs.ok == 'si'
         env:
-          TOKEN: ${{ steps.auth.outputs.access_token }}
+          SA: ${{ secrets.FIREBASE_REGLAS_SA }}
         run: |
           python3 - <<'PY'
-          import json, os, re, sys, urllib.request, urllib.error
-          P, A, T = os.environ["PROYECTO"], os.environ["ARCHIVO"], os.environ["TOKEN"]
+          import base64, json, os, re, subprocess, sys, tempfile, time, urllib.parse, urllib.request, urllib.error
+          P, A = os.environ["PROYECTO"], os.environ["ARCHIVO"]
+          def b64(b): return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+          def token():
+              sa = json.loads(os.environ["SA"])
+              uri = os.environ.get("TOKEN_URI") or sa.get("token_uri") or "https://oauth2.googleapis.com/token"
+              ahora = int(time.time())
+              cab = b64(json.dumps({"alg": "RS256", "typ": "JWT", "kid": sa.get("private_key_id", "")}).encode())
+              dat = b64(json.dumps({"iss": sa["client_email"], "scope": "https://www.googleapis.com/auth/cloud-platform",
+                                    "aud": uri, "iat": ahora, "exp": ahora + 600}).encode())
+              with tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False) as f: f.write(sa["private_key"]); clave = f.name
+              try:
+                  firma = subprocess.run(["openssl", "dgst", "-sha256", "-sign", clave], input=f"{cab}.{dat}".encode(),
+                                         capture_output=True, check=True).stdout
+              finally:
+                  os.remove(clave)
+              cuerpo = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                                               "assertion": f"{cab}.{dat}.{b64(firma)}"}).encode()
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(uri, data=cuerpo)) as r: return json.load(r)["access_token"]
+              except urllib.error.HTTPError as e:
+                  print(f"::error::No se pudo obtener el token de Google (HTTP {e.code}): {e.read().decode(errors='replace')}"); sys.exit(1)
+          T = token()
           BASE = os.environ.get("REGLAS_API", "https://firebaserules.googleapis.com/v1")
           RES = os.environ.get("GITHUB_STEP_SUMMARY", "/dev/null")
           def api(metodo, ruta, cuerpo=None):
