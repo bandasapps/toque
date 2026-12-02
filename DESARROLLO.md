@@ -40,7 +40,8 @@
 
 ## 3. Próximos pasos
 1. Probar v0.1.5 (instalar la PWA en Android y entrar con Google desde la app instalada). Probar v0.1.4 (Así nos ven; sin reglas nuevas). Publicar las reglas de la v0.1.3 y probarla (puntuación por tipo, Quitar publicación, sub-zonas). Probar v0.1.2 (Crear publicación). Las reglas de la v0.1.1 y probar v0.1.1 (Fotos), v0.1.0, v0.0.19, v0.0.18, el botón Atrás (v0.0.17) y 4.1c, 4.1b y 4.1a.
-2. Después, otros pendientes de la sección 5 (reproductor embebido, reportes de bandas y fechas) y avisos fuera de la app (push/mail requieren Cloud Functions → plan Blaze).
+2. **Propuesta pendiente de decisión — "Backline del lugar"** (pedido 2026-12-01): hoy el local no guarda equipos; solo cada fecha tiene "Equipo en el lugar" (lista de Equipo, marcada fecha por fecha) y la nota. Propuesta: en Sumar / Editar local, marcar el backline que ofrece el local con la lista de Equipo (sumar **micrófonos con pie** y "consultar al local") + **cantidad y detalle** opcional (ej.: "batería Ludwig, sin platillos ni fierros"); verlo en la ficha del local y en "El lugar" de la fecha (antes de armarla); al crear una fecha en ese local, "Equipo en el lugar" viene ya marcado y se ajusta por fecha; editable por cualquier banda y la administración, con copia (como el resto del local); cambio de reglas (`reglasVer`). Opciones: **completa** (con cantidad y detalle, 15-25%, recomendada) o **liviana** (solo marcar equipos, 8-12%; sumar el detalle después cuesta más en total). Falta elegir opción y tipo de Release (si es Patch: v0.1.6).
+3. Después, otros pendientes de la sección 5 (reproductor embebido, reportes de bandas y fechas) y avisos fuera de la app (push/mail requieren Cloud Functions → plan Blaze).
 
 ## 4. Decisiones tomadas (las últimas; todas en `DESARROLLO-TECNICO.md` → B)
 - 2026-12-01 v0.1.5 (PWA instalable): versión completa; versión en la URL del SW; página siempre de la red y copia solo sin conexión; datos fuera del SW; aviso de instalar una vez (Ahora no = 30 días); ícono maskable; atajos Fechas y Buscar. Release Patch.
@@ -76,6 +77,7 @@
 - [ ] Puntuación por tipo (v0.1.3): ¿criterios separados (sonido, pago, trato)? ¿Ranking general además del de cada tipo? Si un local cambia de tipo, sus experiencias viejas dejan de contar (se ven marcadas).
 - [ ] Sub-zonas (v0.1.3): ¿atar el catálogo a cada Zona? ¿Filtro opcional por barrio en Buscar? Las ocultas no las ve la administración (no entran en "sin revisar").
 - [ ] PWA (v0.1.5): ¿modo sin conexión de verdad (Firestore con caché local)? Hoy sin red abre la página pero los datos no cargan. ¿Avisos push? (necesitan Cloud Functions → plan Blaze). En iPhone, el ingreso con Google desde la app instalada puede fallar (ventanas emergentes): si pasa, entrar con email o desde Safari.
+- [ ] Backline del lugar: ver sección 3, punto 2 (propuesta sin decidir). ¿Los micrófonos con pie entran como ítem nuevo de la lista de Equipo (configurable por la administración) o fijos del local?
 - [ ] Reputación: si crecen mucho, guardar promedio y cantidad en el local en lugar de leer todas las reseñas.
 - [ ] Reportes: ¿también de bandas, fechas o datos de locales? (hoy solo reseñas). Los locales ocultos se siguen pudiendo leer por la API (la app los esconde).
 - [ ] Carta: la vista previa depende de que el sitio la permita (los PDF van por el visor de Google Docs); si no, se abre en otra pestaña.
