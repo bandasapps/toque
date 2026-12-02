@@ -1,6 +1,7 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.1.7: reglasVer/24; tipos de local como clave [a-z0-9]{1,24} (locales, fechas, reseñas); barrio y dir en locales (en la copia); tiposL en config.
 // v0.1.1 (5.1a): reglasVer/21; fotos en bandas/{uid}/fotos/{f1..f4} (solo la banda; borrar también admin; con __REGLAS_VIEJAS, sin permiso) y fotoP en bandas.
 // v0.1.0: reglasVer/20; cancelada en fechas (no se descancela; con __REGLAS_VIEJAS, sin permiso) y no se postula a una cancelada.
 // v0.0.19: reglasVer/19 y genBusco en bandas (no con __REGLAS_VIEJAS).
@@ -27,7 +28,7 @@ const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) ret
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/23")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/24")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -59,19 +60,22 @@ function check(before, after, ops){
       if(!admin || typeof nv.oculto!=="boolean" || nv.ocultoPor!==uid) throw perm("ocultar local");
     } else if(col==="locales" && !sub && o.op!=="delete"){
       const keys = ['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'];
-      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN'];   // v0.1.6: backline (opcional)
+      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir'];   // v0.1.6: backline (opcional); v0.1.7: barrio y dirección
       if(keys.some(k=>!(k in nv)) || Object.keys(nv).some(k=>!keys.includes(k) && !OC.includes(k) && !BLK.includes(k))) throw perm("local campos");
       if(nv.bl!==undefined && (!Array.isArray(nv.bl) || nv.bl.length>20)) throw perm("local bl");
       if(nv.blE!==undefined && !['nc','si','no'].includes(nv.blE)) throw perm("local blE");
       if(nv.blN!==undefined && (typeof nv.blN!=="string" || nv.blN.length>300)) throw perm("local blN");
+      if(!/^[a-z0-9]{1,24}$/.test(nv.tipo) || (window.__REGLAS_VIEJAS && !['bar','club','teatro','aire'].includes(nv.tipo))) throw perm("local tipo");
+      if(nv.barrio!==undefined && (typeof nv.barrio!=="string" || nv.barrio.length>40)) throw perm("local barrio");
+      if(nv.dir!==undefined && (typeof nv.dir!=="string" || nv.dir.length>120)) throw perm("local dir");
       if((!old && OC.some(k=>k in nv)) || cambia.some(k=>OC.includes(k))) throw perm("oculto en edicion");
       if(nv.por!==uid) throw perm("local por");
       if(!old && (nv.creador!==uid || nv.ver!=="")) throw perm("local crear");
       if(old){ if(nv.ver===old.ver) throw perm("local ver"); const v = after["locales/"+id+"/versiones/"+nv.ver]; if(!v) throw perm("local sin copia");
         const ks = ['nombre','zona','tipo','ig','carta','comida','acceso','bano']; if(ks.some(k=>v.antes[k]!==old[k])) throw perm("copia distinta");
         // v0.1.6: la copia también lleva el backline, con los valores por defecto de las reglas (datosLocal)
-        const df = {bl:[], blE:'nc', blN:''}; if(Object.keys(df).some(k=>JSON.stringify(v.antes[k])!==JSON.stringify(old[k]===undefined ? df[k] : old[k]))) throw perm("copia distinta (backline)");
-        if(Object.keys(v.antes).length!==11) throw perm("copia con campos de más o de menos"); }
+        const df = {bl:[], blE:'nc', blN:'', barrio:'', dir:''}; if(Object.keys(df).some(k=>JSON.stringify(v.antes[k])!==JSON.stringify(old[k]===undefined ? df[k] : old[k]))) throw perm("copia distinta (backline)");
+        if(Object.keys(v.antes).length!==13) throw perm("copia con campos de más o de menos"); }
     }
     if(col==="locales" && o.op==="delete" && !sub) throw perm("borrar local");
     if(col==="resenas" && o.op!=="delete" && id !== nv.loc + "_" + uid) throw perm("resena id");
@@ -101,7 +105,10 @@ function check(before, after, ops){
     if(col==="config" && o.op!=="delete"){ const t = nv.ticket || {};
       if(!admin || id!=="general" || nv.por!==uid || !Number.isInteger(t.paso) || !Number.isInteger(t.min) || !Number.isInteger(t.max) || t.max<=t.min
         || !Array.isArray(nv.equipos) || !nv.equipos.length || nv.equipos.length>20 || typeof nv.eqNota!=="string" || nv.eqNota.length>600
-        || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','zonas','ocAviso','por','cuando'].includes(k))) throw perm("config"); }
+        || (nv.tiposL!==undefined && (window.__REGLAS_VIEJAS || !Array.isArray(nv.tiposL) || !nv.tiposL.length || nv.tiposL.length>20))
+        || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','zonas','ocAviso','tiposL','por','cuando'].includes(k))) throw perm("config"); }
+    if(col==="fechas" && o.op!=="delete" && nv && nv.local!==undefined && !/^[a-z0-9]{1,24}$/.test(nv.local)) throw perm("fecha local");
+    if(col==="resenas" && o.op!=="delete" && nv && nv.tl!==undefined && !/^[a-z0-9]{1,24}$/.test(nv.tl)) throw perm("resena tl");
     if(col==="usuarios" && (window.__REGLAS_VIEJAS || id!==uid || (o.op!=="delete" && (!Array.isArray(nv.buscoEn) || !nv.buscoEn.length
       || Object.keys(nv).some(k=>!['buscoEn','actualizada'].includes(k)))))) throw perm("usuarios");
     if(col==="ocultas" && (window.__REGLAS_VIEJAS || !admin || (o.op!=="delete" && (old || nv.por!==uid || !before["bandas/" + id]

@@ -56,6 +56,10 @@ rules_version = '2';
 // en config/subzonas (solo administradores lo escriben; todos lo leen). reglasVer pasa a 22.
 // v0.1.6: backline del local (opcional): bl (lista de hasta 20 {k, n, d}), blE ('nc' / 'si' / 'no') y blN (texto hasta 300).
 // Entran en la copia de cada edición (datosLocal), con valores por defecto para los locales de antes. reglasVer pasa a 23.
+// v0.1.7: tipos de local administrables: config/general.tiposL (lista de hasta 20 {k, n, d, oc}); el tipo del local, el de
+// la fecha (local) y el de la experiencia (tl) pasan a ser una clave (minúsculas y números, hasta 24) en lugar de una lista
+// fija. Local con barrio (texto hasta 40) y dir (dirección, hasta 120), opcionales y en la copia de cada edición.
+// reglasVer pasa a 24.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -117,7 +121,7 @@ service cloud.firestore {
         && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && texto(d.hora, 10) && texto(d.lugar, 80) && texto(d.nota, 200)
         && zonaOk(d.zona)
-        && d.local in ['bar','club','teatro','aire']
+        && tipoLOk(d.local)
         && d.menores is map && d.menores.keys().hasOnly(['t','h']) && d.menores.t in ['acomp','hasta','no','ne']
         && d.grilla is list && d.grilla.size() >= 1 && d.grilla.size() <= 14 && d.grilla[0] == {'id': request.auth.uid}
         && d.libres is int && d.libres >= 0 && d.libres <= 6 && ((d.libres == 0) == (d.tipo == 'cerrada'))
@@ -148,7 +152,7 @@ service cloud.firestore {
     }
 
     function configValida(d) {
-      return d.keys().hasOnly(['ticket','equipos','eqNota','zonas','ocAviso','por','cuando'])
+      return d.keys().hasOnly(['ticket','equipos','eqNota','zonas','ocAviso','tiposL','por','cuando'])
         && d.keys().hasAll(['ticket','equipos','eqNota','por','cuando'])
         && d.ticket is map
         && d.ticket.keys().hasOnly(['paso','min','max','avMin','avMax'])
@@ -161,6 +165,7 @@ service cloud.firestore {
         && texto(d.eqNota, 600)
         && (!('zonas' in d) || (d.zonas is list && d.zonas.size() >= 1 && d.zonas.size() <= 30))
         && (!('ocAviso' in d) || d.ocAviso is bool)
+        && (!('tiposL' in d) || (d.tiposL is list && d.tiposL.size() >= 1 && d.tiposL.size() <= 20))
         && d.por == request.auth.uid && d.cuando == request.time;
     }
     // v0.1.3: catálogo de sub-zonas: l = [{n, v}] (nombre y variantes), x = descartadas.
@@ -194,14 +199,20 @@ service cloud.firestore {
     function datosLocal(d) {
       return {'nombre': d.nombre, 'zona': d.zona, 'tipo': d.tipo, 'ig': d.ig, 'carta': d.carta,
               'comida': d.comida, 'acceso': d.acceso, 'bano': d.bano,
-              'bl': d.get('bl', []), 'blE': d.get('blE', 'nc'), 'blN': d.get('blN', '')};
+              'bl': d.get('bl', []), 'blE': d.get('blE', 'nc'), 'blN': d.get('blN', ''),
+              'barrio': d.get('barrio', ''), 'dir': d.get('dir', '')};
+    }
+    // v0.1.7: clave de un tipo de local (los de fábrica: bar, club, teatro, aire; los nuevos los arma la administración).
+    function tipoLOk(t) {
+      return t is string && t.matches('^[a-z0-9]{1,24}$');
     }
     function localValido(d) {
-      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN'])
+      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN','barrio','dir'])
         && d.keys().hasAll(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
         && texto(d.nombre, 80) && d.nombre.size() > 0
         && zonaOk(d.zona)
-        && d.tipo in ['bar','club','teatro','aire']
+        && tipoLOk(d.tipo)
+        && texto(d.get('barrio', ''), 40) && texto(d.get('dir', ''), 120)
         && texto(d.ig, 60) && texto(d.carta, 300) && (d.carta == '' || d.carta.matches('^https?://.+'))
         && d.comida in ['comida','bebida','nc'] && d.acceso in ['si','no','nc'] && d.bano in ['si','no','nc']
         && d.get('bl', []) is list && d.get('bl', []).size() <= 20
@@ -328,7 +339,7 @@ service cloud.firestore {
       allow read: if ingresado();
       allow create, update: if tieneBanda()
                   && request.resource.data.keys().hasOnly(['loc','banda','n','txt','f','actualizada','tl'])
-                  && request.resource.data.get('tl', 'bar') in ['bar','club','teatro','aire']
+                  && tipoLOk(request.resource.data.get('tl', 'bar'))
                   && request.resource.data.banda == request.auth.uid
                   && request.resource.data.loc is string
                   && rid == request.resource.data.loc + '_' + request.auth.uid
@@ -368,7 +379,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '23';
+      allow get: if ingresado() && v == '24';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {
