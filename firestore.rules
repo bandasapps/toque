@@ -54,6 +54,8 @@ rules_version = '2';
 // su banda (sin bandas confirmadas); un administrador borra cualquier fecha y lee y borra sus postulaciones. Sub-zonas de
 // la banda (hasta 3): subz en bandas/{uid} (visibles) y subz / subzOc en equipos/{uid} (privado). Catálogo de sub-zonas
 // en config/subzonas (solo administradores lo escriben; todos lo leen). reglasVer pasa a 22.
+// v0.1.6: backline del local (opcional): bl (lista de hasta 20 {k, n, d}), blE ('nc' / 'si' / 'no') y blN (texto hasta 300).
+// Entran en la copia de cada edición (datosLocal), con valores por defecto para los locales de antes. reglasVer pasa a 23.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -191,16 +193,19 @@ service cloud.firestore {
     }
     function datosLocal(d) {
       return {'nombre': d.nombre, 'zona': d.zona, 'tipo': d.tipo, 'ig': d.ig, 'carta': d.carta,
-              'comida': d.comida, 'acceso': d.acceso, 'bano': d.bano};
+              'comida': d.comida, 'acceso': d.acceso, 'bano': d.bano,
+              'bl': d.get('bl', []), 'blE': d.get('blE', 'nc'), 'blN': d.get('blN', '')};
     }
     function localValido(d) {
-      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando'])
+      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN'])
         && d.keys().hasAll(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
         && texto(d.nombre, 80) && d.nombre.size() > 0
         && zonaOk(d.zona)
         && d.tipo in ['bar','club','teatro','aire']
         && texto(d.ig, 60) && texto(d.carta, 300) && (d.carta == '' || d.carta.matches('^https?://.+'))
         && d.comida in ['comida','bebida','nc'] && d.acceso in ['si','no','nc'] && d.bano in ['si','no','nc']
+        && d.get('bl', []) is list && d.get('bl', []).size() <= 20
+        && d.get('blE', 'nc') in ['nc','si','no'] && texto(d.get('blN', ''), 300)
         && d.por == request.auth.uid && texto(d.ver, 40)
         && d.actualizada == request.time;
     }
@@ -363,7 +368,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '22';
+      allow get: if ingresado() && v == '23';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {
