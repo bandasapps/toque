@@ -11,7 +11,7 @@
 - Problema (2026-12-02): la 1ra corrida (Run workflow, con el secreto ya cargado) falló en `google-github-actions/auth`: HTTP 403 SERVICE_DISABLED, "IAM Service Account Credentials API has not been used in project 1032018403940". Esa acción, con `token_format: access_token`, genera el token por esa API (y además pide el rol "Creador de tokens de cuenta de servicio" sobre la misma cuenta).
 - Arreglo: se sacó la acción. El paso **Publicar las reglas** lee el secreto (`SA`), arma un JWT (RS256, `iss` = la cuenta, `scope` cloud-platform, `aud` = `token_uri`), lo firma con `openssl dgst -sha256 -sign` y lo cambia por un token en `oauth2.googleapis.com/token` (grant `jwt-bearer`). Sin APIs ni roles nuevos.
 - Prueba automática: clave RSA de prueba y servidor simulado que verifica la firma del JWT con la clave pública, más rulesets/release: OK.
-- **Para probar (usuario)**: Actions → Publicar reglas de Firestore → Run workflow → verde con "Reglas de Firestore publicadas en toque-e3b8d (reglasVer 25)".
+- **Verificado** (2026-12-02 17:08, corrida 46959946311, lanzada por Claude): verde, "Reglas de Firestore publicadas en toque-e3b8d (reglasVer 25) · ruleset f3233c30…".
 
 **v0.1.9 — Publicación automática de las reglas de Firestore**
 - Pedido (2026-12-02): que las reglas se publiquen solas, sin pegarlas a mano ni gastar consumo de Claude en el navegador.

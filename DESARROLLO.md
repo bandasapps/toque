@@ -20,15 +20,15 @@
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK; la PWA usa el Chrome del dispositivo) |
 
 ## 2. Etapa actual
-**v0.1.10 — Arreglo de la publicación automática de reglas (cerrada; falta correrla)** · Próxima: a definir (ver sección 3)
+**v0.1.10 — Arreglo de la publicación automática de reglas (cerrada y funcionando)** · Próxima: a definir (ver sección 3)
 - La 1ra corrida de la v0.1.9 falló: `google-github-actions/auth` pedía la "IAM Service Account Credentials API" (no habilitada en el proyecto) y un rol extra. Se sacó: el flujo pide el token directo a Google con la clave del secreto (JWT firmado con openssl). No hace falta habilitar nada más.
-- **Falta (usuario)**: Actions → **Publicar reglas de Firestore** → **Run workflow** (el secreto ya está cargado).
+- **Verificado** (2026-12-02 17:08): Run workflow en verde, "Reglas de Firestore publicadas en toque-e3b8d (reglasVer 25)": quedaron publicadas las de la v0.1.8. De ahora en más se publican solas al subir `firestore.rules`.
 
 **v0.1.9 — Publicación automática de las reglas de Firestore (cerrada; secreto cargado)**
 - Hecho: flujo `.github/workflows/publicar-reglas.yml`: cada push a main que cambia `firestore.rules` las publica solo en toque-e3b8d por la API de reglas de Firebase (sin firebase-tools); también a mano con **Run workflow**. Si las reglas tienen errores, la API las rechaza y no se publica nada. Sin el secreto, la corrida avisa y no hace nada. Ya no hace falta pegarlas en la consola.
 - **Falta (usuario, una sola vez)**: crear la cuenta de servicio con el rol **Administrador de reglas de Firebase**, su clave JSON y el secreto **`FIREBASE_REGLAS_SA`** en el repo; después **Run workflow** (publica las de la v0.1.8). Pasos en `DESARROLLO-TECNICO.md` → A (v0.1.9).
 
-**v0.1.8 — Nombre de zona más largo y Reemplazar link (cerrada; falta publicar las reglas y la prueba del usuario)**
+**v0.1.8 — Nombre de zona más largo y Reemplazar link (cerrada; reglas publicadas; falta la prueba del usuario)**
 - Hecho: Administración → Configuraciones → Zonas: el **nombre de la zona** admite hasta **60** caracteres (antes 40); "Busco en" corta con "…" si no entra. Mi banda → **Tu música**: **Reemplazar link** pasa a la 2da línea, alineado a la derecha, y el link largo se parte sin desbordar. Reglas: `zonaOk` hasta 60, `reglasVer` 25.
 - **Para probar (usuario)**: 1) pegar el `firestore.rules` de la v0.1.8 en la consola y **Publicar** (sin esto, la app avisa "reglas desactualizadas" y una banda no puede guardar una zona de más de 40); 2) pasos 2 y 3 en `DESARROLLO-TECNICO.md` → A (v0.1.8).
 - v0.1.7 (Barrio y Dirección del local, Tipos de local administrables) — cerrada; falta la prueba del usuario.
@@ -55,7 +55,7 @@
 - Pendientes de prueba de antes (pasos en `DESARROLLO-TECNICO.md` → A): v0.0.17 (Atrás), v0.0.16 (4.1c), v0.0.15 (4.1b), v0.0.14 (4.1a), v0.0.13 (3.2), v0.0.12 (3.1), v0.0.11 (ojo: Importar está en Administración), v0.0.10, v0.0.9 (crear `admins/{tu UID}` a mano: sigue haciendo falta para el primer administrador), v0.0.8, v0.0.7, v0.0.6 y v0.0.3–v0.0.5.
 
 ## 3. Próximos pasos
-1. Correr **Publicar reglas de Firestore** (v0.1.10; el secreto ya está) (publica las de la v0.1.8); probar la v0.1.8 (zona de 60, Reemplazar link). Probar v0.1.7 (barrio, dirección y tipos de local; reglas ya publicadas) y v0.1.6 (Backline del lugar). Probar v0.1.5 (instalar la PWA en Android y entrar con Google desde la app instalada). Probar v0.1.4 (Así nos ven; sin reglas nuevas). Publicar las reglas de la v0.1.3 y probarla (puntuación por tipo, Quitar publicación, sub-zonas). Probar v0.1.2 (Crear publicación). Las reglas de la v0.1.1 y probar v0.1.1 (Fotos), v0.1.0, v0.0.19, v0.0.18, el botón Atrás (v0.0.17) y 4.1c, 4.1b y 4.1a.
+1. Reglas de la v0.1.8 ya publicadas (v0.1.10, automático) (publica las de la v0.1.8); probar la v0.1.8 (zona de 60, Reemplazar link). Probar v0.1.7 (barrio, dirección y tipos de local; reglas ya publicadas) y v0.1.6 (Backline del lugar). Probar v0.1.5 (instalar la PWA en Android y entrar con Google desde la app instalada). Probar v0.1.4 (Así nos ven; sin reglas nuevas). Publicar las reglas de la v0.1.3 y probarla (puntuación por tipo, Quitar publicación, sub-zonas). Probar v0.1.2 (Crear publicación). Las reglas de la v0.1.1 y probar v0.1.1 (Fotos), v0.1.0, v0.0.19, v0.0.18, el botón Atrás (v0.0.17) y 4.1c, 4.1b y 4.1a.
 2. Elegir el próximo pedido (ver sección 5).
 3. Después, otros pendientes de la sección 5 (reproductor embebido, reportes de bandas y fechas) y avisos fuera de la app (push/mail requieren Cloud Functions → plan Blaze).
 
