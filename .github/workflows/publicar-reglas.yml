@@ -1,0 +1,89 @@
+name: Publicar reglas de Firestore
+
+# Publica firestore.rules en el proyecto de Firebase cada vez que el archivo cambia en main
+# (y a mano: Actions > "Publicar reglas de Firestore" > Run workflow).
+# Usa la API de reglas de Firebase (firebaserules.googleapis.com), sin firebase-tools:
+#   1) crea un "ruleset" con el contenido del archivo (si tiene errores de sintaxis, la API lo rechaza y no se publica nada);
+#   2) lo pone como reglas vigentes de Firestore (release "cloud.firestore");
+#   3) verifica que quedó publicado y deja un resumen en la corrida.
+# Necesita el secreto del repo FIREBASE_REGLAS_SA = el JSON de la clave de una cuenta de servicio del proyecto
+# con el rol "Administrador de reglas de Firebase" (Firebase Rules Admin). Sin el secreto, la corrida avisa y no hace nada.
+
+on:
+  push:
+    branches: [main]
+    paths: ["firestore.rules"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reglas-firestore
+  cancel-in-progress: false
+
+env:
+  PROYECTO: "toque-e3b8d"
+  ARCHIVO: "firestore.rules"
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar el secreto
+        id: sec
+        env:
+          SA: ${{ secrets.FIREBASE_REGLAS_SA }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::warning::Falta el secreto FIREBASE_REGLAS_SA (Settings > Secrets and variables > Actions). Las reglas NO se publicaron: pegalas a mano en la consola o cargá el secreto y corré este flujo con Run workflow."
+            echo "ok=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.sec.outputs.ok == 'si'
+
+      - name: Credencial de Google
+        id: auth
+        if: steps.sec.outputs.ok == 'si'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_REGLAS_SA }}
+          token_format: access_token
+          create_credentials_file: false
+
+      - name: Publicar las reglas
+        if: steps.sec.outputs.ok == 'si'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.request, urllib.error
+          P, A, T = os.environ["PROYECTO"], os.environ["ARCHIVO"], os.environ["TOKEN"]
+          BASE = os.environ.get("REGLAS_API", "https://firebaserules.googleapis.com/v1")
+          RES = os.environ.get("GITHUB_STEP_SUMMARY", "/dev/null")
+          def api(metodo, ruta, cuerpo=None):
+              req = urllib.request.Request(BASE + ruta, method=metodo,
+                  data=None if cuerpo is None else json.dumps(cuerpo).encode(),
+                  headers={"Authorization": "Bearer " + T, "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req) as r: return json.load(r)
+              except urllib.error.HTTPError as e:
+                  print(f"::error::{metodo} {ruta} -> HTTP {e.code}\n{e.read().decode(errors='replace')}")
+                  sys.exit(1)
+          src = open(A, encoding="utf-8").read()
+          m = re.search(r"reglasVer/\{v\}\s*\{[^}]*v\s*==\s*'([^']+)'", src)
+          ver = m.group(1) if m else "?"
+          rs = api("POST", f"/projects/{P}/rulesets", {"source": {"files": [{"name": A, "content": src}]}})
+          nombre = rs["name"]
+          rel = f"projects/{P}/releases/cloud.firestore"
+          api("PATCH", f"/{rel}", {"release": {"name": rel, "rulesetName": nombre}})
+          vig = api("GET", f"/{rel}")
+          if vig.get("rulesetName") != nombre:
+              print(f"::error::El release quedó con {vig.get('rulesetName')} en lugar de {nombre}"); sys.exit(1)
+          msg = f"Reglas de Firestore publicadas en {P} (reglasVer {ver}) · ruleset {nombre.split('/')[-1]}"
+          print(msg)
+          open(RES, "a").write(f"### ✅ {msg}\n")
+          PY
