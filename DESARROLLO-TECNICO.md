@@ -16,12 +16,13 @@
   - Los tipos se usan en: el local, publicar una fecha (local a definir), "Dónde tocan" de la banda, el filtro **Más filtros** de Buscar, el puntaje de afinidad y el ranking por tipo de Mejores locales (las experiencias siguen comparándose dentro de cada tipo).
   - De paso: la dirección de la app y del repo pasan a **bandasapps** (`PUB_URL` de Crear publicación, `REPO` del bloque de versión, README).
 - **Para probar (usuario)**:
-  1. Pegar el `firestore.rules` de la v0.1.7 en la consola de Firebase y **Publicar** (`reglasVer` 24; sin esto, guardar barrio/dirección o un tipo nuevo da error de permisos y aparece el aviso de reglas viejas).
-  2. Si todavía no se hizo: en Firebase → Authentication → Settings → **Dominios autorizados**, que esté `bandasapps.github.io` (si no, el ingreso con Google falla desde la dirección nueva).
+  1. ~~Publicar el `firestore.rules` de la v0.1.7~~ **Hecho** (2026-12-02 13:47, por Claude desde el navegador integrado: contenido idéntico al del repo, verificado con SHA-256; `reglasVer` 24).
+  2. ~~Dominios autorizados con `bandasapps.github.io`~~ **Ya estaba** (también siguen `luchorcompartidos.github.io`, `localhost` y los de Firebase).
   3. Fechas → Mejores locales → un local → **Editar datos** → Barrio "Palermo" (aparecen sugerencias) y Dirección "Thames y Gorriti" → Guardar. En el local: "CABA · Palermo · …" y **Dirección** → tocarla abre Google Maps. **Historial de cambios**: "Cambió: Barrio / zona, Dirección".
   4. **Publicar una fecha** → en Lugar, el local sale con el barrio; probar **＋ Local nuevo** con barrio y dirección.
   5. Administración → Configuraciones → **Tipos de local** → renombrar uno, **＋ Agregar tipo** (ej. "Centro cultural", "hasta 200"), **Ocultar** otro → Guardar. Ver que el nuevo aparece (y el oculto no) al editar un local, al publicar con Lugar "A definir", en Mi banda → Dónde tocan y en Buscar → Más filtros; y que un local con el tipo oculto lo sigue mostrando.
   6. Con otra cuenta (no administradora): ver los nombres nuevos al entrar.
+- Publicación: el Release v0.1.7 se creó bien con el push (la lista de Releases mostró un rato la v0.1.6: página guardada; `releases/tag/v0.1.7` decía "Latest").
 - Prueba automática: `pruebas/prueba-0.1.7.py` (33 controles; el mock controla la copia con barrio y dirección y los tipos como clave). Siguen bien prueba-backline, -3.2, -4.1c, -0.1.3, -editar, -3.1 y -2.3b2.
 
 **v0.1.6 — Backline del lugar**
