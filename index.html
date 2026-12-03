@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.10">
+<meta name="app-version" content="v0.2.11">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -232,6 +232,7 @@
   .estr{color:#e0a526;letter-spacing:1px}
   .stars{display:flex;gap:6px;margin:6px 0 4px}.stars button{border:0;background:none;font-size:36px;line-height:1;color:#ddd8cf;cursor:pointer;padding:0 2px}.stars button.on{color:#e0a526}
   textarea{width:100%;background:var(--bg);border:1px solid transparent;border-radius:12px;padding:12px 14px;font:inherit;font-size:16px;outline:none;resize:vertical}textarea:focus{border-color:var(--acc)}
+  textarea.autoal{resize:none;overflow:hidden;line-height:1.4;field-sizing:content;min-height:0;overflow-wrap:anywhere}   /* v0.2.11: crece con el texto (Nota de la fecha) */
   .rev{padding:12px 0;border-top:1px solid var(--line);font-size:15px}.rev:first-of-type{border-top:0}
   .lk2{border:0;background:none;padding:0;font-weight:500;cursor:pointer;color:var(--ink)}
   .racc{margin-top:6px;font-size:13px;color:var(--mut)}.racc .lk2{font-size:13px;color:var(--mut);font-weight:400;text-decoration:underline;text-underline-offset:3px}
@@ -247,7 +248,7 @@
   .pill.on,.chip.on{background:var(--accs);border-color:#8a4423;color:var(--acct)}
   .pill,.chip{background:transparent}
   .chip.gris{background:#3a332d;border-color:#3a332d;color:#d6cdc2}   /* v0.2.9: gris oscuro y letra blanca apagada (no figura en el Backline) */
-  #boxEqF .chip.on{background:#d46c3c;border-color:#d46c3c;color:#1a100a;font-weight:500}   /* v0.2.10: naranja lleno un poco menos brillante (v0.2.9: #e8733d) */
+  #boxEqF .chip.on{background:#d46c3c;border-color:#d46c3c;color:#1a100a;font-weight:600}   /* v0.2.10: naranja lleno un poco menos brillante (v0.2.9: #e8733d); v0.2.11: letra semi-negrita (600, antes 500) */
   #boxEqF .chip.on.fuera{background:var(--wns);border:1px dashed var(--wn);color:var(--wn);font-weight:400}
   .chip.eqbx{border-color:var(--accb);color:var(--acct)}   /* figura en el Backline, desmarcado */
   .eqbk{border-radius:14px;padding:10px 10px 2px;margin-top:12px}   /* v0.2.10: cada bloque en su recuadro */
@@ -1063,7 +1064,7 @@ function formPublicar(ed){
     <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100" value="${num(e.pub)}"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000" value="${ed ? e.ticket : ""}"></div></div>
     <div id="boxArr" ${cerr?"hidden":""}><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70" value="${num(e.arr)}"></div>
     <div id="boxEqF">${eqFechaH(selLoc, e.equipo)}</div>
-    <label class="f">Nota</label><input type="text" id="nNo" maxlength="200" placeholder="Algo más que convenga saber" value="${esc(e.nota)}">
+    <label class="f">Nota</label><textarea id="nNo" class="autoal" rows="1" maxlength="200" placeholder="Algo más que convenga saber">${esc(e.nota)}</textarea>
     <div class="acts" style="margin-top:24px"><button class="btn" data-act="back">Cancelar</button><button class="btn pri" data-act="publicarF">${ed ? "Guardar cambios" : "Publicar"}</button></div>`;
 }
 /* v0.0.18: marca "Cambió" (día, hora o lugar). La ven las bandas anotadas (en la grilla o postuladas) en la lista hasta que
@@ -4094,6 +4095,11 @@ document.addEventListener("click", e=>{
   if(c){ if(c.closest("#shin")) ATRAS.sucioH = true; else if(c.closest("#main")) ATRAS.sucioM = true; }
   ATRAS.saliendo = false; armarAtras();
 }, true);
+/* v0.2.11: campos que crecen hacia abajo al escribir (siguen siendo de una sola línea de datos: Enter no corta y los saltos pegados pasan a espacio). */
+function autoAl(el){ if(!el || !el.classList || !el.classList.contains("autoal")) return; if(/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, " "); el.style.height = "auto"; el.style.height = (el.scrollHeight + 2) + "px"; }
+document.addEventListener("input", e=>autoAl(e.target));
+document.addEventListener("focusin", e=>autoAl(e.target));
+document.addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.classList && e.target.classList.contains("autoal")) e.preventDefault(); });
 document.addEventListener("input", e=>{ const el = e.target; if(!el.closest) return; if(el.closest("#shin")) ATRAS.sucioH = true; else if(el.closest("#main")) ATRAS.sucioM = true; }, true);
 function preguntar(txt, no, si, fn){
   cerrarPreg(false);

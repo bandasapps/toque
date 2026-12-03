@@ -5,7 +5,7 @@
 # arriba y "No hay en el lugar (N)" abajo, cada una en el orden del catálogo; tocar mueve el chip de subsección y lo resalta;
 # gris = confirmar como antes; botón Marcar; local Sin datos; nada se guarda hasta Publicar. Toques: ver también prueba-0.2.6.py.
 # v0.2.10: naranja #d46c3c, títulos 16 px en negrita, cada bloque en su recuadro (Hay sólido naranja, No hay punteado gris),
-# referencias una por línea y separadas del último bloque.
+# referencias una por línea y separadas del último bloque. v0.2.11: letra de los naranjas en 600; Nota crece hacia abajo al escribir.
 import json
 from playwright.sync_api import sync_playwright
 HTML = open("/home/claude/toque/index.html", encoding="utf-8").read()
@@ -54,6 +54,10 @@ with sync_playwright() as pw:
     check("No hay en el orden del catálogo", enOrden(s1["no"]["k"]), s1["no"]["k"])
     g = s1["no"]["k"][0]
     check("gris: #3a332d con letra #d6cdc2", est(f"#boxEqF [data-fe='{g}']")==["rgb(58, 51, 45)", "rgb(214, 205, 194)"], est(f"#boxEqF [data-fe='{g}']"))
+    fw = p.eval_on_selector("#boxEqF [data-fe=monitores]", "e => getComputedStyle(e).fontWeight")
+    check("v0.2.11: letra de los naranjas en semi-negrita (600)", fw=="600", fw)
+    fw2 = p.eval_on_selector(f"#boxEqF [data-fe='{g}']", "e => getComputedStyle(e).fontWeight")
+    check("v0.2.11: los grises siguen normales (400)", fw2=="400", fw2)
     check("Hay: naranja lleno con letra oscura", est("#boxEqF [data-fe=monitores]")==["rgb(212, 108, 60)", "rgb(26, 16, 10)"], est("#boxEqF [data-fe=monitores]"))
     p.click("#boxEqF [data-fe=monitores]"); p.wait_for_timeout(300)
     s2 = sec()
@@ -88,6 +92,12 @@ with sync_playwright() as pw:
     p.click("#boxEqF [data-fe=monitores]"); p.wait_for_timeout(300)
     p.locator("#boxEqF").screenshot(path="/tmp/pt/v0.2.9.png")
     p.click("#boxEqF [data-fe=monitores]"); p.wait_for_timeout(200)
+    nn = lambda: p.eval_on_selector("#nNo", "e => [e.tagName, Math.round(e.getBoundingClientRect().height), Math.round(e.getBoundingClientRect().width), e.scrollWidth <= e.clientWidth, e.value]")
+    n0 = nn(); p.click("#nNo"); p.keyboard.type("Traer cables de repuesto y llegar temprano para la prueba de sonido con todas las bandas de la grilla")
+    n1 = nn()
+    check("v0.2.11: Nota es un campo que crece hacia abajo sin pasarse del ancho", n0[0]=="TEXTAREA" and n1[1] > n0[1] + 15 and n1[2]==n0[2] and n1[3], (n0[:4], n1[:4]))
+    p.keyboard.press("Enter"); p.keyboard.type(" fin")
+    check("v0.2.11: Enter no corta la línea", "\n" not in nn()[4] and nn()[4].endswith(" fin"), nn()[4][-20:])
     p.select_option("#nLoc", "L2"); p.wait_for_timeout(300)
     s4 = sec()
     check("Sin datos: conserva lo marcado (como antes), sin grises ni bordes naranjas", s4["hay"]["k"]==["monitores"] and p.query_selector("#boxEqF .gris, #boxEqF .eqbx") is None and len(s4["no"]["k"])==len(orden)-1, s4)

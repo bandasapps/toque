@@ -7,6 +7,12 @@
 ---
 
 ## A. Pruebas paso a paso y etapas cerradas
+**v0.2.11 — Semi-negrita en los naranjas y Nota que crece**
+- Pedido (2026-12-03): trazo un poco más grueso en la letra negra de los chips naranja, sin pasarse; y que la Nota del pie de la fecha crezca hacia abajo al escribir, respetando el ancho. Release Patch.
+- Hecho: `#boxEqF .chip.on` con `font-weight:600` (Figtree ya carga 600; los amarillos "fuera" siguen en 400). `#nNo` pasa de `<input>` a `<textarea class="autoal" rows="1">` con `field-sizing:content` (Chrome moderno) y `autoAl()` como respaldo (alto = `scrollHeight`); `overflow-wrap:anywhere` para palabras largas; sin manija de tamaño. Enter no hace nada y los saltos pegados pasan a espacio, así lo guardado sigue igual que antes (texto corrido, hasta 200).
+- Prueba: `pruebas/prueba-0.2.9.py` (26/26: peso 600 en naranjas, 400 en grises, Nota crece sin pasarse del ancho, Enter no corta), `prueba-0.2.6.py` (29/29), `prueba-editar.py` (28/28).
+- **Para probar (usuario)**: Fechas → Publicar una fecha: leer los chips naranjas; en Nota, escribir un texto largo y ver que baja de línea y el campo crece.
+
 **v0.2.10 — Ajustes visuales de "Equipos que hay en el lugar:"**
 - Pedido (2026-12-03): naranja de relleno apenas menos brillante (para leer mejor la letra negra); títulos de los 2 bloques más grandes y en negrita; bloques más claramente delimitados (pidió ideas: ¿recuadros punteados?); referencias más separadas del último bloque y una por línea. Release Patch.
 - Hecho: `#boxEqF .chip.on` `#d46c3c` con letra `#1a100a` (antes `#e8733d` / `#1f140d`); `.eqsh` 16 px, peso 600 (Figtree ya carga 600); cada bloque en `.eqbk` con 14 px de radio: **Hay** borde `var(--accb)` sólido y fondo `#221710`; **No hay** borde `#6d6358` punteado y fondo `#1d1814`; se quita la línea `.eqsep`. No hay vacío: "Están todos marcados." Referencias (`.eqley`) en columna, una por línea, 18 px debajo del último recuadro. Comportamiento igual que la v0.2.9.
@@ -551,6 +557,7 @@
 - Look & feel elegido: **Propuesta C** — Figtree, logo "toque" en minúsculas, negro cálido con grano y resplandor naranja arriba, naranja quemado en botones (acento suave en filtros activos), ámbar en estrellas, texto crema, tarjetas con borde y sombra.
 
 ## B. Decisiones completas
+- 2026-12-03 v0.2.11 (Release Patch): naranjas en 600 (no 700, para no pasarse); Nota que crece. Decidido por Claude: Nota sigue siendo de una sola línea de datos (Enter bloqueado, saltos pegados → espacio) porque el detalle de la fecha la muestra corrida.
 - 2026-12-03 v0.2.10 (Release Patch): ajustes visuales pedidos. Decidido por Claude (el usuario pidió ideas para delimitar): un recuadro por bloque con estilos distintos (Hay sólido naranja con fondo apenas teñido, No hay punteado gris), en lugar de dos recuadros iguales punteados, para que el tipo de borde también diga cuál es cuál; naranja `#d46c3c`; títulos con el color de cada bloque.
 - 2026-12-03 v0.2.9 (Release Patch): opción B abierta (subsecciones Hay / No hay siempre abiertas, con movimiento suave y resaltado) y gris 2 (`#3a332d` + `#d6cdc2`), elegidos con muestras interactivas; descartadas A (solo colores), B plegable y los grises 1 (ilegible), 3 (se confunde con el fondo) y 4 (compite con el naranja). Decidido por Claude (mostrado en la muestra): naranja lleno para los marcados del Backline y borde naranja para los del Backline desmarcados; con local Sin datos también hay subsecciones; los colores nuevos solo en este recuadro; sin movimiento con "reducir movimiento".
 - 2026-12-03 v0.2.8 (Release Patch): chips grises con relleno gris y letra blanca; el relleno es lo que los diferencia de los sin marcar que sí figuran en el Backline; los toques no cambian. Decidido por Claude: el gris es `--no` del tema (#6d6358, ya usado para "no"), sin borde punteado ni transparencia (bajaría el contraste de la letra blanca); la leyenda toma el mismo estilo.
@@ -611,6 +618,7 @@
 - 2026-11-30 Se descartaron las propuestas A (oscura, todo en la tarjeta) y B (clara, misma estructura que C); quedó C.
 
 ## C. Datos técnicos
+- **v0.2.11**: `textarea.autoal` (CSS) + `autoAl(el)` con listeners globales de `input` y `focusin` y `keydown` (Enter) antes del de "sucio" de Atrás. `publicarFecha` lee `#nNo.value` igual que antes.
 - **v0.2.10**: solo HTML/CSS de `eqFechaH`: bloques `.eqbk.hay` / `.eqbk.no` (cada uno con su `.eqsh` y `.chips`), `.eqley` como columna de `<div>` (era un `<p>` en línea). Sin cambios en `eqMover` / `pintarEqF`.
 - **v0.2.9**: `eqFechaH(lid, sel)` separa `hay` / `no` desde `eqLugar(sel)` (orden del catálogo) y pinta `.eqsh` (títulos) + `.eqsep`. `eqMover(k, on)` arma la selección nueva desde `eqSel()` y llama a `pintarEqF(lid, sel, mov)`: guarda los `getBoundingClientRect` de cada `[data-fe]`, redibuja y anima la diferencia (FLIP con `x.animate`), y pone `.eqmov` al tocado. Clic: `d.fe && d.fuera` → `eqFuera` (que ahora usa `eqMover`); `d.fe` dentro de `#boxEqF` → `eqMover`. CSS: `#boxEqF .chip.on` (naranja lleno), `#boxEqF .chip.on.fuera`, `.chip.eqbx`, `.chip.gris`. Ojo: `.blx` ya era del formulario del backline (por eso `.eqbx`).
 - **v0.2.8**: solo CSS: `.chip.gris{background:var(--no);border-color:var(--no);color:#fff}` (bloque Propuesta C). La clase sigue igual en `eqFechaH`/`eqFuera`.
@@ -678,6 +686,7 @@
 - Releases: según `ESTANDAR-VERSIONES.md` del repo home (`[major]` / `[minor]` / `[patch]` / `[skip release]` en el commit). Flujos de `plantilla/` del repo home (la primera Release toma el número del HTML).
 
 ## D. Historial completo
+- v0.2.11 2026-12-03 — Chips naranja de "Equipos que hay en el lugar:" con letra en semi-negrita (600); Nota de Publicar / Editar una fecha como campo que crece hacia abajo al escribir (Enter no corta).
 - v0.2.10 2026-12-03 — "Equipos que hay en el lugar:": cada bloque en su recuadro (Hay sólido naranja, No hay punteado gris), títulos 16 px en negrita, naranja `#d46c3c` y referencias una por línea separadas de los bloques.
 - v0.2.9 2026-12-03 — "Equipos que hay en el lugar:" en dos subsecciones (Hay en el lugar / No hay en el lugar, orden del catálogo) con movimiento suave y resaltado; naranja lleno, borde naranja y gris oscuro con letra blanca apagada.
 - v0.2.8 2026-12-03 — "Equipos que hay en el lugar:": chips que no figuran en el Backline con fondo gris y letra blanca (el relleno los separa de los sin marcar); comportamiento igual.
