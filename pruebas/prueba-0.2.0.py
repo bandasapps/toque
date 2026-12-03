@@ -98,7 +98,7 @@ with sync_playwright() as pw:
     check("guardado por la administración: blP 'a', sin blA", L1.get("blE")=="si" and L1.get("blP")=="a" and "blA" not in L1
           and L1.get("bl")==[{"k":"ampGuitarra","n":1,"d":"Fender Twin 85 W"},{"k":"bateria","n":3,"d":""},{"k":"pedal","n":0,"d":""}], L1)
     t = main()
-    check("se ve: 3 toms, aclaración y Cargado por la Administración", "3 toms" in t and "Consultar por platillos" in t and "Cargado por la Administración" in t and "[Batería componentes] Pedal de bombo" in t)
+    check("se ve: 3 toms, aclaración y Cargado por [Admin]", "3 toms" in t and "Consultar por platillos" in t and "Cargado por [Admin]" in t and "[Batería componentes] Pedal de bombo" in t)
     # ---------- 3) Una banda lo cambia ----------
     como("u2")
     p.click("[data-tab=fechas]"); p.wait_for_timeout(300); p.click("[data-segfl=locales]"); p.wait_for_timeout(800)
@@ -134,7 +134,7 @@ with sync_playwright() as pw:
     check("restaurado: originales, blP 'a', sin blA", L1.get("blN")=="Consultar por platillos" and L1.get("blP")=="a" and "blA" not in L1 and not any(i["k"]=="mics" for i in L1["bl"]) and not errs, (L1, errs[-2:]))
     vs = [k for k in db() if k.startswith("locales/L1/versiones/")]
     check("queda copia en el historial", len(vs)>=4, len(vs))
-    check("ya no hay botones de restaurar", p.query_selector("[data-act=blRestA]") is None and "Cargado por la Administración" in main())
+    check("ya no hay botones de restaurar", p.query_selector("[data-act=blRestA]") is None and "Cargado por [Admin]" in main())
     p.click("#hd [data-act=back]"); p.wait_for_timeout(300)
     # ---------- 5) Ítem viejo ----------
     p.click("[data-loc=L2]"); p.wait_for_timeout(400); t = main()
@@ -147,7 +147,7 @@ with sync_playwright() as pw:
     p.evaluate("localStorage.setItem('toque_modo','demo')"); p.reload(); p.wait_for_timeout(1200)
     p.click("[data-tab=fechas]"); p.wait_for_timeout(300); p.click("[data-segfl=locales]"); p.wait_for_timeout(300)
     p.click("[data-loc=l1]"); p.wait_for_timeout(300); t = main()
-    check("demo: ejemplo con toms, pedal y Cargado por la Administración", "2 toms" in t and "Pedal de bombo" in t and "Cargado por la Administración" in t)
+    check("demo: ejemplo con toms, pedal y Cargado por la Administración", "2 toms" in t and "Pedal de bombo" in t and "Cargado por [Admin]" in t)
     p.click("[data-act=editBL]"); p.wait_for_timeout(300); p.click("[data-blk=monitores] [data-act=blQuitar]"); p.click("[data-act=guardarLocal]"); p.wait_for_timeout(400)
     check("demo: cambio de una banda → Actualizado por una banda", "Actualizado por una banda" in main())
     check("sin errores", not errs, errs[-3:])

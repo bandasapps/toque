@@ -73,6 +73,9 @@ rules_version = '2';
 // Solo lee: bandas (y sus fotos), pre, ocultas, fechas, locales, resenas, config y la marca reglasVer. reglasVer pasa a 28.
 // Etapa B (v0.2.2): usuarios/{uid} suma "icono" (qué hace el ícono de TOQUE: menu / fechas / banda / invitar), elegido en
 // Tu cuenta → Ajustes; la app lo escribe con merge junto a buscoEn. reglasVer pasa a 29.
+// v0.2.4: "Última actualización" del backline. Locales con blU (cuenta que cambió el backline por última vez) y blT (cuándo),
+// opcionales. Si el backline cambia (blCopia distinta), blU = quien escribe y blT = request.time; si no cambia, quedan
+// igual. Al crear, si vienen, también quien escribe y request.time. No entran en la copia de cada edición. reglasVer pasa a 30.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -243,8 +246,13 @@ service cloud.firestore {
                 ? n.get('blA', null) == blCopia(a)
                 : n.get('blA', null) == a.get('blA', null)));
     }
+    // v0.2.4: blU / blT (última actualización del backline).
+    function blUOk(n, a) {
+      return (blCopia(n) == blCopia(a) && n.get('blU', null) == a.get('blU', null) && n.get('blT', null) == a.get('blT', null))
+        || (blCopia(n) != blCopia(a) && n.get('blU', '') == request.auth.uid && n.get('blT', null) == request.time);
+    }
     function localValido(d) {
-      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN','barrio','dir','blP','blA'])
+      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN','barrio','dir','blP','blA','blU','blT'])
         && d.keys().hasAll(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
         && texto(d.nombre, 80) && d.nombre.size() > 0
         && zonaOk(d.zona)
@@ -346,7 +354,9 @@ service cloud.firestore {
                     && request.resource.data.creador == request.auth.uid && request.resource.data.ver == ''
                     && request.resource.data.creado == request.time
                     && !request.resource.data.keys().hasAny(['oculto','ocultoPor','ocultoCuando','blA'])
-                    && (esAdmin() || request.resource.data.get('blP', 'b') == 'b');
+                    && (esAdmin() || request.resource.data.get('blP', 'b') == 'b')
+                    && (!('blU' in request.resource.data) || (request.resource.data.blU == request.auth.uid && request.resource.data.blT == request.time))
+                    && (!('blT' in request.resource.data) || 'blU' in request.resource.data);
       // Editar: la copia nueva (ver) tiene que existir al final del lote y guardar los datos de antes del cambio.
       allow update: if tieneBanda() && localValido(request.resource.data)
                     && request.resource.data.creador == resource.data.creador
@@ -354,6 +364,7 @@ service cloud.firestore {
                     && request.resource.data.ver != resource.data.ver
                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['oculto','ocultoPor','ocultoCuando'])
                     && (esAdmin() || blBandaOk(request.resource.data, resource.data))
+                    && blUOk(request.resource.data, resource.data)
                     && getAfter(/databases/$(database)/documents/locales/$(lid)/versiones/$(request.resource.data.ver)).data.antes == datosLocal(resource.data);
       // v0.0.12: ocultar / volver a mostrar: solo un administrador y solo esos tres campos.
       allow update: if esAdmin()
@@ -419,7 +430,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '29';
+      allow get: if verPublico() && v == '30';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {

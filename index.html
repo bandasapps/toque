@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.3">
+<meta name="app-version" content="v0.2.4">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -82,6 +82,9 @@
   .foto .facts .btn{flex:1;padding:7px 8px;font-size:13px}
   .fotoH{border-radius:var(--r);overflow:hidden;background:var(--card);aspect-ratio:4/3;margin:-6px 0 12px}
   .fotoH img{display:block;width:100%;height:100%;object-fit:cover}
+  .cuHead{display:flex;align-items:center;gap:12px}.cuHead>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+  .cuFoto{flex:0 0 auto;width:60px;height:60px;border-radius:50%;overflow:hidden;background:var(--card);box-shadow:0 0 0 1px var(--line)}
+  .cuFoto img{display:block;width:100%;height:100%;object-fit:cover}
   .sec h2{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--mut)}
   .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
   .kv:first-of-type{border-top:0}
@@ -927,7 +930,7 @@ function vLocal(l){
   const prox = S.fechas.filter(f=>f.loc===l.id && f.fecha>=hoy() && orgVis(f)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
   $("#main").innerHTML = `
     <div class="hero"><h1>${esc(l.nombre)}</h1><div class="s">${l.oculto?'<span class="sinrec" style="margin:0">oculto</span> · ':""}${esc(l.zona)}${l.barrio ? " · " + esc(l.barrio) : ""} · ${esc(tipoN(l.tipo))}</div></div>
-    <div class="match"><div style="font-size:34px;font-weight:500;line-height:1">${nC?n1(p):"–"}</div><div><div class="estr">${est(p)}</div><div class="note">${nC} experiencia${nC!==1?"s":""} como ${esc(tipoN(l.tipo))}${rk ? ` · <b>${rk.pos}.º de ${rk.de}</b> en ${esc(tipoN(l.tipo))}${esc(enTus())}` : ""}</div></div></div>
+    <div class="match"><div style="font-size:34px;font-weight:500;line-height:1;flex:0 0 auto;white-space:nowrap">${nC?n1(p):"–"}</div><div style="flex:1;min-width:0"><div class="estr">${est(p)}</div><div class="note">${nC} experiencia${nC!==1?"s":""} como ${esc(tipoN(l.tipo))}${rk ? ` · <b>${rk.pos}.º de ${rk.de}</b> en ${esc(tipoN(l.tipo))}${esc(enTus())}` : ""}</div></div></div>
     <div class="sec"><h2>El lugar</h2>${filasLocal(l)}
       <div class="acts" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" data-act="editLocal">Editar datos</button>${MODO==="real"?`<button class="btn sm" data-act="histLocal">Historial de cambios</button>`:""}${MODO==="real"&&ADMIN?`<button class="btn sm" data-act="ocultarL" data-id="${l.id}">${l.oculto?"Volver a mostrar":"Ocultar local"}</button>`:""}</div></div>
     ${blSec(l)}
@@ -1123,7 +1126,7 @@ function hoja(cual){
     ${Object.entries(ICONO_OP).filter(([k])=>MODO==="real" || k!=="invitar").map(([k,t])=>`<button class="opt ${v===k?"on":""}" data-icono="${k}"><span>${esc(t)}${k==="menu" ? ' <span class="note">(por defecto)</span>' : ""}</span><span class="ck">${v===k?"✓":""}</span></button>`).join("")}
     <p class="note" style="margin:10px 0 0">Con una sola acción fijada, el ícono la hace directo. Para volver al menú: ${MODO==="real" ? "Tu cuenta" : "Probar como…"} → Ajustes.</p>`; }   // v0.2.2 (Etapa B)
   if(cual==="cuenta"){ const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
-    h = `<h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p>
+    h = `<div class="cuHead"><div><h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p></div>${cuFoto()}</div>
     <button class="opt" data-act="invitar">Invitar bandas a TOQUE<span class="chev">›</span></button>
     <button class="opt" data-act="ajustes">Ajustes<span class="chev">›</span></button>
     ${ADMIN ? `<button class="opt" data-act="irAdmin">Administración${ADM.est==="ok" && nReps() ? ` <span class="badge b-busca" style="margin-left:6px">${nReps()} reportada${nReps()!==1?"s":""}</span>` : ""}<span class="chev">›</span></button>` : ""}
@@ -1276,11 +1279,11 @@ function vPaso(id){
     <div class="acts">${ed!=null?`<button class="btn" data-act="shCancel">Cancelar</button><button class="btn pri" data-act="shGuardar">Guardar cambios</button>`:`<button class="btn" data-act="addShow">Agregar</button>`}</div>`; }
   if(id==="equipo") h = `<h1>Equipo</h1><p class="lead">Lo ven solo las bandas que buscan en las zonas que marques y que también tocan ahí.</p>
     <div class="sec">${b.musicos.map((x,i)=>`<div class="mini"><div class="bd">${esc(eqN(x.rol))} — ${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}${EQUIPOS[x.rol]?"":`<div class="note" style="color:var(--wn)">Ya no está en la lista: quitalo y cargalo con uno de la lista.</div>`}<div class="note"><label><input type="checkbox" data-apo="${i}" ${x.ap?"checked":""}> Lo presta</label></div></div><button class="x" data-del="musicos" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
-    <label class="f">Zonas donde lo llevan</label>${chipsH(ZONAS.map(z=>[z,z]), b.equipoZonas, "ez")}
     <label class="f">Agregar equipo</label><select id="eR">${o(Object.entries(EQUIPOS),"ampGuitarra")}</select>
     <p class="note" style="margin:6px 0 0">${esc(EQ_NOTA)}</p>
     <div class="two"><div><label class="f">Marca / modelo</label><input type="text" id="eE"></div><div><label class="f">Potencia</label><input type="text" id="eP" placeholder="450 W"></div></div>
-    <div class="acts"><button class="btn" data-act="addEq">Agregar</button></div>`;
+    <div class="acts"><button class="btn" data-act="addEq">Agregar</button></div>
+    <label class="f">Zonas donde lo llevan</label>${chipsH(ZONAS.map(z=>[z,z]), b.equipoZonas, "ez")}`;   // v0.2.4: Zonas debajo de Agregar (y Listo al pie)
   if(id==="musico") h = `<h1>Anotarme como músico</h1><p class="lead">Para que te encuentren las bandas que buscan.</p>
     <label class="f">Nombre</label><input type="text" id="mN">
     <div class="two"><div><label class="f">Instrumento</label><select id="mI">${o(INSTR.map(x=>[x,x]),"")}</select></div><div><label class="f">Zona</label><select id="mZ">${o(ZONAS.map(z=>[z,z]),"")}</select></div></div>
@@ -1331,7 +1334,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov"]);   // genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "29";
+const REGLAS_VER = "30";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1714,7 +1717,7 @@ async function publicarFecha(t){
     Object.assign(ld, dirLeer("l"));   // v0.1.7
     if($("#lBL") && $("#lBL").checked) Object.assign(ld, blDeEq([...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe)));   // v0.1.6
     l = buscarLocal(nom, zona); dup = !!l;
-    if(!l && MODO!=="real"){ l = Object.assign({id:"l"+Date.now(), nombre:nom, zona, tipo:tl, res:[]}, ld); S.locales.push(l); } }
+    if(!l && MODO!=="real"){ l = Object.assign({id:"l"+Date.now(), nombre:nom, zona, tipo:tl, res:[]}, ld); blAplicar(l, blMarcasN(ld, false)); S.locales.push(l); } }
   else if(lv) l = loc(lv);
   if(l){ zona = l.zona; tl = l.tipo; nom = l.nombre; }
   const f = {id: ed ? ed.id : "f"+Date.now(), tipo, org:b.id, fecha:fe, hora:($("#nH").value.trim()||"21:00").slice(0,10), zona, local:tl, loc:l?l.id:"", lugar:nom, lugarD:null,
@@ -1736,9 +1739,9 @@ async function publicarFecha(t){
       let nuevoL = null;
       if(lv==="nuevo" && !l){   // local nuevo: se crea en el mismo lote que la fecha
         const lref = F.doc(F.collection(FB.db, "locales")), dl = Object.assign({nombre:nom, zona, tipo:tl}, ld);
-        Object.assign(dl, blMarcasN(dl, ADMIN));   // v0.2.0: quién cargó el backline
-        bt.set(lref, Object.assign({}, dl, {creador:b.id, por:b.id, ver:"", creado:F.serverTimestamp(), actualizada:F.serverTimestamp()}));
-        nuevoL = localDe(lref.id, Object.assign({creador:b.id, por:b.id}, dl)); f.loc = lref.id;
+        const mk = blMarcasN(dl, ADMIN);   // v0.2.0: quién cargó el backline (v0.2.4: + blU / blT)
+        bt.set(lref, Object.assign({}, dl, blFS(mk, F), {creador:b.id, por:b.id, ver:"", creado:F.serverTimestamp(), actualizada:F.serverTimestamp()}));
+        nuevoL = localDe(lref.id, Object.assign({creador:b.id, por:b.id}, dl)); blAplicar(nuevoL, mk); f.loc = lref.id;
       }
       CAMPOS_F.forEach(k=>d[k] = f[k]); delete d.lugarD;
       d.actualizada = F.serverTimestamp();
@@ -1898,7 +1901,7 @@ async function guardarLocal(t){
   if(igual){ cerrarHoja(); V.local = igual.id; render(); scrollTo(0,0); return toast("Ese local ya está cargado en esa zona"); }
   if(l && CAMPOS_L.every(k=>mismoC(l[k], d[k]))){ cerrarHoja(); return toast("No hubo cambios"); }
   if(MODO!=="real"){
-    if(l){ blAplicar(l, blMarcas(l, d, false)); Object.assign(l, d); } else { const n = Object.assign({id:"l"+Date.now(), res:[]}, d, blMarcasN(d, false)); S.locales.push(n); V.local = n.id; }
+    if(l){ blAplicar(l, blMarcas(l, d, false)); Object.assign(l, d); } else { const n = Object.assign({id:"l"+Date.now(), res:[]}, d); blAplicar(n, blMarcasN(d, false)); S.locales.push(n); V.local = n.id; }
     save(); cerrarHoja(); toast(l ? "Datos guardados" : "Local sumado"); render(); scrollTo(0,0); return;
   }
   if(LOCING) return; LOCING = true; t.disabled = true; t.textContent = "Guardando…";
@@ -1913,8 +1916,8 @@ async function guardarLocal(t){
       Object.assign(l, d, {por: uid, ver: vref.id}); blAplicar(l, mk);
     } else {
       const ref = F.doc(F.collection(FB.db, "locales")), mk = blMarcasN(d, ADMIN);
-      await F.setDoc(ref, Object.assign({}, d, mk, {creador: uid, por: uid, ver: "", creado: F.serverTimestamp(), actualizada: F.serverTimestamp()}));
-      S.locales.push(localDe(ref.id, Object.assign({creador: uid, por: uid}, d, mk))); V.local = ref.id;
+      await F.setDoc(ref, Object.assign({}, d, blFS(mk, F), {creador: uid, por: uid, ver: "", creado: F.serverTimestamp(), actualizada: F.serverTimestamp()}));
+      const nl = localDe(ref.id, Object.assign({creador: uid, por: uid}, d)); blAplicar(nl, mk); S.locales.push(nl); V.local = ref.id;
     }
     cerrarHoja(); toast(l ? "Datos guardados" : "Local sumado"); render(); scrollTo(0,0);
   }catch(e){ console.error(e);
@@ -2297,7 +2300,7 @@ function listaLocA(){
     .sort((a,b)=>(b.oculto-a.oculto) || a.nombre.localeCompare(b.nombre, "es")), MAX = 40;
   if(!todos.length) return `<p class="note" style="margin:0">Todavía no hay locales cargados.</p>`;
   if(!l.length) return `<p class="note" style="margin:0">Ningún local coincide con “${esc(ADM_LQ.trim())}”.</p>`;
-  return l.slice(0, MAX).map(x=>`<div class="rev"><div><b>${esc(x.nombre)}</b>${x.oculto ? ' <span class="sinrec">oculto</span>' : ""}</div><div class="note">${esc(x.zona)}${x.barrio ? " · " + esc(x.barrio) : ""} · ${esc(tipoN(x.tipo))}${LOC_OC.has(x.tipo) ? " (tipo oculto)" : ""} · ${x.res.length} exp.${x.blA ? " · BACKLINE/Técnica actualizado por una banda (hay originales)" : ""}</div>
+  return l.slice(0, MAX).map(x=>`<div class="rev"><div><b>${esc(x.nombre)}</b>${x.oculto ? ' <span class="sinrec">oculto</span>' : ""}</div><div class="note">${esc(x.zona)}${x.barrio ? " · " + esc(x.barrio) : ""} · ${esc(tipoN(x.tipo))}${LOC_OC.has(x.tipo) ? " (tipo oculto)" : ""} · ${x.res.length} exp.${x.blA ? " · BACKLINE/Técnica actualizado por una banda (hay originales)" : ""}</div>${blUlt(x) ? `<div class="note">Última actualización (BACKLINE): ${esc(blUlt(x))}</div>` : ""}
     <div class="acts" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-loc="${x.id}">Ver</button><button class="btn sm" data-act="editLocalA" data-id="${x.id}">Editar</button><button class="btn sm" data-act="ocultarL" data-id="${x.id}">${x.oculto ? "Volver a mostrar" : "Ocultar"}</button></div></div>`).join("")
     + `<p class="note" style="margin:8px 0 0">${l.length > MAX ? "Se ven " + MAX + " de " + l.length + ": buscá para encontrar el resto." : l.length + " local" + (l.length!==1 ? "es" : "") + (q ? " encontrado" + (l.length!==1 ? "s" : "") : " en total") + "."}</p>`;
 }
@@ -2910,6 +2913,13 @@ function fotoUna(bid, fid){
     .then(s=>{ const d = s.exists() ? okFoto(s.data().d) : ""; FOTO1[k] = {est:"ok", d}; pinta(d); })
     .catch(e=>{ console.warn("foto:", e && e.code); FOTO1[k] = {est:"err", d:""}; pinta(""); });
   return "";
+}
+/* v0.2.4: miniatura circular de la Principal de mi banda en Tu cuenta (a la derecha de "Tu cuenta" y el email). */
+function cuFoto(){
+  const b = S && !INV && band(S.me), P = b && fotoP(b); if(!P || b.pre) return "";
+  const k = b.id + "/" + P, d = fotoUna(b.id, P), c = FOTO1[k];
+  if(!d && c && c.est!=="cargando") return "";
+  return `<div class="cuFoto" data-fh="${k}">${d ? `<img src="${esc(d)}" alt="Foto de ${esc(b.nombre)}">` : ""}</div>`;
 }
 function fotoH(b){
   const P = fotoP(b); if(!P || b.pre) return "";
@@ -3559,11 +3569,18 @@ function blDe(d){
   return {bl, blE: BL_E[d.blE] ? d.blE : "nc", blN: typeof d.blN==="string" ? d.blN.slice(0, BL_N_MAX) : ""};
 }
 /* v0.2.0: resguardo. blMarcasDe lee blP/blA del documento; blMarcas arma lo que va al guardar (null = borrar). */
-const blMarcasDe = d => ({blP: d && (d.blP==="a" || d.blP==="b") ? d.blP : "", blA: d && d.blA && typeof d.blA==="object" ? blDe(d.blA) : null});
+const blMarcasDe = d => ({blP: d && (d.blP==="a" || d.blP==="b") ? d.blP : "", blA: d && d.blA && typeof d.blA==="object" ? blDe(d.blA) : null,
+  blU: d && typeof d.blU==="string" ? d.blU.slice(0, 128) : "", blT: d && d.blT ? (d.blT.toDate ? d.blT.toDate() : new Date(d.blT)) : null});   // v0.2.4: última actualización
+const BL_AHORA = "__ahora";   // v0.2.4: blT al guardar (serverTimestamp en Firestore; la hora del dispositivo en la demo)
 const blCopia = l => ({bl: (l.bl||[]).map(i=>({k:i.k, n:i.n, d:i.d})), blE: l.blE || "nc", blN: l.blN || ""});
 const blHay = x => (x.blE||"nc")!=="nc" || (x.bl||[]).length>0 || !!x.blN;
 const blMismo = (a, b) => ["bl","blE","blN"].every(k=>mismoC(a[k], b[k]));
 function blMarcas(l, d, adm){
+  const r = blMarcas0(l, d, adm), cambia = !l || !blMismo(blDe(l), blDe(d));
+  if(cambia && (l || blHay(d))) Object.assign(r, {blU: S.me, blT: BL_AHORA});   // v0.2.4: quién y cuándo cambió el backline
+  return r;
+}
+function blMarcas0(l, d, adm){
   const cambia = !l || !blMismo(blDe(l), blDe(d));
   if(adm){
     if(cambia) return {blP: blHay(d) ? "a" : null, blA: null};
@@ -3574,8 +3591,8 @@ function blMarcas(l, d, adm){
   return l.blP==="a" && !l.blA ? {blP:"b", blA: blCopia(l)} : {blP:"b"};
 }
 const blMarcasN = (d, adm) => Object.fromEntries(Object.entries(blMarcas(null, d, adm)).filter(([k,v])=>v!==null));   // local nuevo
-const blFS = (m, F) => Object.fromEntries(Object.entries(m).map(([k,v])=>[k, v===null ? F.deleteField() : v]));
-const blAplicar = (l, m) => Object.entries(m).forEach(([k,v])=>{ if(v===null) l[k] = k==="blA" ? null : ""; else l[k] = v; });
+const blFS = (m, F) => Object.fromEntries(Object.entries(m).map(([k,v])=>[k, v===null ? F.deleteField() : v===BL_AHORA ? F.serverTimestamp() : v]));
+const blAplicar = (l, m) => Object.entries(m).forEach(([k,v])=>{ if(v===null) l[k] = k==="blA" ? null : ""; else l[k] = v===BL_AHORA ? new Date() : v; });
 const blDeEq = ks => { const bl = [...new Set(ks)].filter(k=>BL_K[k]).slice(0, BL_MAX).map(k=>({k, n:0, d:""})); return {bl, blE: bl.length ? "si" : "nc", blN: ""}; };
 const blTxt = bl => blOrd(bl||[]).map(i=>(blCantTxt(i) ? blCantTxt(i) + " × " : "") + blNom(i.k) + (i.d ? " (" + i.d + ")" : "")).join(", ");
 function blCuerpo(l){
@@ -3586,12 +3603,19 @@ function blCuerpo(l){
   return (l.blN ? `<p style="margin:0 0 10px">${esc(l.blN)}</p>` : "") + c;
 }
 const blOrigen = l => l.blA ? `<p class="note" style="margin:10px 0 0">Actualizado por una banda. La Administración tiene guardados los datos originales.</p>`
-  : l.blP==="a" ? `<p class="note" style="margin:10px 0 0">✓ Cargado por la Administración.</p>` : "";
+  : l.blP==="a" ? `<p class="note" style="margin:10px 0 0">✓ Cargado por [Admin].</p>` : "";
+/* v0.2.4: "Última actualización: <banda> · <fecha>" del backline (blU / blT; los cambios de un administrador = [Admin]).
+   Los locales con backline de antes de la v0.2.4 no tienen el dato: no se muestra la línea. */
+function blUlt(l){
+  const t = l && l.blT ? new Date(l.blT) : null; if(!t || isNaN(t)) return "";
+  const q = l.blP==="a" ? "[Admin]" : (band(l.blU)||{}).nombre || (l.blU===S.me && me() && me().nombre) || "Una banda";
+  return q + " · " + t.toLocaleDateString("es-AR", {day:"2-digit", month:"2-digit", year:"numeric"});
+}
 const blSub = l => `<p class="bltit">${BL_TIT} del local</p>${blCuerpo(l)}`;
 /* Sección del local (vLocal) */
 function blSec(l){
   const adm = MODO==="real" && ADMIN && l.blA;
-  return `<div class="sec"><h2>${BL_TIT}</h2><p class="note" style="margin:-4px 0 10px">(${BL_SUB})</p>${blCuerpo(l)}${blOrigen(l)}
+  return `<div class="sec"><h2>${BL_TIT}</h2><p class="note" style="margin:-4px 0 10px">(${BL_SUB})</p>${blCuerpo(l)}${blOrigen(l)}${blUlt(l) ? `<p class="note" style="margin:6px 0 0">Última actualización: ${esc(blUlt(l))}</p>` : ""}
     <div class="acts" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" data-act="editBL">${(l.blE||"nc")==="nc" ? "Cargar" : "Editar"} ${BL_TIT}</button>${adm ? `<button class="btn sm" data-act="blVerA">Ver originales</button><button class="btn sm" data-act="blRestA">Restaurar originales</button>` : ""}</div></div>`;
 }
 function blFecha(lid){
@@ -3662,6 +3686,7 @@ function blPrepRest(l){
 async function blRestaurar(l){
   if(!l.blA || LOCING) return; LOCING = true;
   const F = FB.F, uid = S.me, a = blDe(l.blA), m = {blP: blHay(a) ? "a" : null, blA: null};
+  if(!blMismo(blDe(l), a)) Object.assign(m, {blU: uid, blT: BL_AHORA});   // v0.2.4
   const bt = F.writeBatch(FB.db), vref = F.doc(F.collection(FB.db, "locales", l.id, "versiones"));
   bt.set(vref, {antes: datosL(l), por: uid, cuando: F.serverTimestamp()});
   bt.update(F.doc(FB.db, "locales", l.id), Object.assign({}, a, blFS(m, F), {por: uid, ver: vref.id, actualizada: F.serverTimestamp()}));

@@ -1,6 +1,8 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.2.4: reglasVer/30; locales con blU / blT (última actualización del backline): si el backline cambia, blU = quien escribe y
+// blT = hora del servidor; si no cambia, quedan igual; al crear, si vienen, también quien escribe.
 // v0.2.1 (Etapa C): reglasVer/28; con window.__ANON (Invitad@, cuenta anónima) solo lee bandas, fotos, pre, ocultas, fechas,
 // locales, resenas y config: lo demás (equipos, aportes, intereses, postulaciones, usuarios, reportes, admins, versiones) y
 // toda escritura dan "sin permiso"; se anotan en window.__ANON_NEG.
@@ -35,7 +37,7 @@ const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) ret
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ anon(r.path); const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/28")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/30")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ anon(qr.path); if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -70,7 +72,7 @@ function check(before, after, ops){
       if(!admin || typeof nv.oculto!=="boolean" || nv.ocultoPor!==uid) throw perm("ocultar local");
     } else if(col==="locales" && !sub && o.op!=="delete"){
       const keys = ['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'];
-      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir','blP','blA'];   // v0.1.6: backline (opcional); v0.1.7: barrio y dirección; v0.2.0: blP/blA
+      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir','blP','blA','blU','blT'];   // v0.2.4: blU/blT · v0.1.6: backline (opcional); v0.1.7: barrio y dirección; v0.2.0: blP/blA
       if(keys.some(k=>!(k in nv)) || Object.keys(nv).some(k=>!keys.includes(k) && !OC.includes(k) && !BLK.includes(k))) throw perm("local campos");
       if(nv.bl!==undefined && (!Array.isArray(nv.bl) || nv.bl.length>20)) throw perm("local bl");
       if(nv.blE!==undefined && !['nc','si','no'].includes(nv.blE)) throw perm("local blE");
@@ -89,6 +91,10 @@ function check(before, after, ops){
         if(igual && (nv.blP!==old.blP || J(nv.blA)!==J(old.blA))) throw perm("blP/blA sin cambiar el backline");
         if(!igual){ if(nv.blP!=='b') throw perm("blP tiene que ser b");
           const debe = old.blP==='a' && old.blA===undefined ? cp(old) : J(old.blA); if(J(nv.blA)!==debe) throw perm("blA distinto"); } }
+      { const J = v => JSON.stringify(v===undefined ? null : v), tsOk = v => !!(v && v.__ts);   // v0.2.4: blU / blT
+        if(!old && ((nv.blU!==undefined && (nv.blU!==uid || !tsOk(nv.blT))) || (nv.blT!==undefined && nv.blU===undefined))) throw perm("local crear blU/blT");
+        if(old && cp(nv)===cp(old) && (J(nv.blU)!==J(old.blU) || J(nv.blT)!==J(old.blT))) throw perm("blU/blT sin cambiar el backline");
+        if(old && cp(nv)!==cp(old) && (nv.blU!==uid || !tsOk(nv.blT) || J(nv.blT)===J(old.blT))) throw perm("blU/blT al cambiar el backline"); }
       if(!old && (nv.creador!==uid || nv.ver!=="")) throw perm("local crear");
       if(old){ if(nv.ver===old.ver) throw perm("local ver"); const v = after["locales/"+id+"/versiones/"+nv.ver]; if(!v) throw perm("local sin copia");
         const ks = ['nombre','zona','tipo','ig','carta','comida','acceso','bano']; if(ks.some(k=>v.antes[k]!==old[k])) throw perm("copia distinta");
