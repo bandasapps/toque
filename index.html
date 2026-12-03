@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.8">
+<meta name="app-version" content="v0.2.9">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -246,7 +246,12 @@
   .chev{color:#6d6358}
   .pill.on,.chip.on{background:var(--accs);border-color:#8a4423;color:var(--acct)}
   .pill,.chip{background:transparent}
-  .chip.gris{background:var(--no);border-color:var(--no);color:#fff}   /* v0.2.8: relleno gris y letra blanca (no figura en el Backline); los sin marcar quedan sin relleno */
+  .chip.gris{background:#3a332d;border-color:#3a332d;color:#d6cdc2}   /* v0.2.9: gris oscuro y letra blanca apagada (no figura en el Backline) */
+  #boxEqF .chip.on{background:#e8733d;border-color:#e8733d;color:#1f140d;font-weight:500}   /* v0.2.9: "Hay en el lugar" = naranja lleno */
+  #boxEqF .chip.on.fuera{background:var(--wns);border:1px dashed var(--wn);color:var(--wn);font-weight:400}
+  .chip.eqbx{border-color:var(--accb);color:var(--acct)}   /* figura en el Backline, desmarcado */
+  .eqsh{font-size:13px;color:var(--mut);margin:12px 0 8px}.eqsh.hay{color:var(--acct)}.eqsep{border-top:1px solid var(--line);margin-top:2px}
+  .chip.eqmov{animation:eqMov .9s ease-out}@keyframes eqMov{from{box-shadow:0 0 0 3px var(--wn)}to{box-shadow:0 0 0 3px transparent}}
   .chip.on.fuera{background:var(--wns);border:1px dashed var(--wn);color:var(--wn)}
   .btn.eqbl{display:block;width:100%;margin:4px 0 0;border:1px solid var(--accb);border-radius:10px;color:var(--acct);font-weight:500;text-align:center}
   .eqley{margin:10px 0 0;line-height:2}.eqley .chip{padding:2px 8px;font-size:12px;cursor:default;pointer-events:none}
@@ -3726,21 +3731,44 @@ const EQF_TIT = "Equipos que hay en el lugar";
 function eqFechaH(lid, sel){
   const l = lid && lid!=="nuevo" && loc(lid), con = blConoce(l), ks = blKs(l);
   const chip = ([k,t]) => { const on = sel.includes(k), bl = !con || ks.includes(k);
-    return `<button class="chip${on ? " on" : ""}${bl ? "" : on ? " fuera" : " gris"}" data-fe="${esc(k)}"${bl ? "" : ` data-fuera="1"`}>${esc(t)}</button>`; };
+    return `<button class="chip${on ? " on" : ""}${bl ? (on || !con ? "" : " eqbx") : on ? " fuera" : " gris"}" data-fe="${esc(k)}"${bl ? "" : ` data-fuera="1"`}>${esc(t)}</button>`; };
+  const todos = Object.entries(eqLugar(sel)), hay = todos.filter(([k])=>sel.includes(k)), no = todos.filter(([k])=>!sel.includes(k));   // v0.2.9: dos subsecciones, orden del catálogo
   const camino = l ? `ir a 'Mejores Locales' → '${esc(l.nombre)}' → '${BL_TIT}'.` : "";
   return `<label class="f">${EQF_TIT}:</label>
     ${con ? `<button class="btn eqbl" data-act="usarBL">Marcar '${EQF_TIT}'</button>` : ""}
     ${l ? `<p class="note" style="margin:6px 0 10px">${con ? `'${EQF_TIT}' se ajusta según Backline. Para cambiarlo en el Local: ` : `El Local no tiene cargado su '${BL_TIT}'. Para cargarlo: `}${camino}</p>` : ""}
-    <div class="chips">${Object.entries(eqLugar(sel)).map(chip).join("")}</div>
-    ${con ? `<p class="note eqley"><span class="chip on">Naranja</span> figura en el Backline · <span class="chip gris">Gris</span> no figura (tocá para marcarlo) · <span class="chip on fuera">Amarillo</span> marcado sin figurar</p>` : ""}
+    <div class="eqsh hay">Hay en el lugar (${hay.length})</div>
+    ${hay.length ? `<div class="chips">${hay.map(chip).join("")}</div>` : `<p class="note" style="margin:0 0 8px">Tocá abajo los equipos que hay en el lugar.</p>`}
+    <div class="eqsep"></div><div class="eqsh">No hay en el lugar (${no.length})</div>
+    ${no.length ? `<div class="chips">${no.map(chip).join("")}</div>` : ""}
+    ${con ? `<p class="note eqley"><span class="chip on">Naranja</span> figura en el Backline · <span class="chip eqbx">Borde naranja</span> figura, sin marcar · <span class="chip gris">Gris</span> no figura (tocá para marcarlo) · <span class="chip on fuera">Amarillo</span> marcado sin figurar</p>` : ""}
     <p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>`;
 }
-function pintarEqF(lid, sel){ const bx = $("#boxEqF"); if(bx) bx.innerHTML = eqFechaH(lid, sel); }
+/* v0.2.9: al volver a pintar, los chips que cambian de lugar se deslizan (~0,2 s) desde donde estaban y el tocado
+   se resalta un instante (mov). Son hasta 20 botones: solo se redibuja este recuadro, sin leer ni guardar nada. */
+function pintarEqF(lid, sel, mov){
+  const bx = $("#boxEqF"); if(!bx) return;
+  const antes = {}; bx.querySelectorAll("[data-fe]").forEach(x=>{ antes[x.dataset.fe] = x.getBoundingClientRect(); });
+  bx.innerHTML = eqFechaH(lid, sel);
+  const quieto = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(!quieto) bx.querySelectorAll("[data-fe]").forEach(x=>{ const a = antes[x.dataset.fe]; if(!a || !x.animate) return;
+    const d = x.getBoundingClientRect(), dx = a.left-d.left, dy = a.top-d.top;
+    if(Math.abs(dx)+Math.abs(dy) > 1) x.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}], {duration:220, easing:"ease-out"}); });
+  if(mov){ const x = bx.querySelector(`[data-fe="${CSS.escape(mov)}"]`); if(x) x.classList.add("eqmov"); }
+}
+/* Marcar / desmarcar un equipo: pasa de "No hay en el lugar" a "Hay en el lugar" (o al revés). */
+function eqMover(k, on){
+  const s = $("#nLoc"), b = document.querySelector(`#boxEqF [data-fe="${CSS.escape(k)}"]`);
+  if(!s){ if(b) b.classList.toggle("on", on); return; }
+  const sel = eqSel().filter(x=>x!==k); if(on) sel.push(k);
+  pintarEqF(s.value, sel, k);
+}
 /* Equipo que no figura en el Backline: 1 toque = confirmar; si ya está marcado, vuelve a gris. */
 function eqFuera(t){
-  if(t.classList.contains("on")){ t.classList.remove("on", "fuera"); t.classList.add("gris"); return; }
+  const k = t.dataset.fe;
+  if(t.classList.contains("on")) return eqMover(k, false);
   preguntar(`En el Backline del Local no aparece '${t.textContent}', ¿Estás seguro de querer marcarlo como Disponible?`, "Cancelar", "Marcar como Disponible",
-    ()=>{ t.classList.remove("gris"); t.classList.add("on", "fuera"); });
+    ()=>eqMover(k, true));
 }
 function usarBL(auto){
   const s = $("#nLoc"), l = s && loc(s.value); if(!blConoce(l)) return;
@@ -3971,6 +3999,7 @@ document.addEventListener("click", e=>{
   else if(d.star){ expN=+d.star; document.querySelectorAll("[data-star]").forEach(x=>x.classList.toggle("on", +x.dataset.star<=expN)); }
   else if(d.segf){ segF=d.segf; render(); }
   else if(d.fe && d.fuera){ eqFuera(t); }   // v0.2.6
+  else if(d.fe && t.closest("#boxEqF")){ eqMover(d.fe, !t.classList.contains("on")); }   // v0.2.9: pasa de subsección
   else if(d.fg||d.fe||d.pg){ t.classList.toggle("on"); }
   else if(d.sumar && MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) sumarReal(f, d.sumar); }
   else if(d.descartar){ const f=S.fechas.find(x=>x.id===V.fecha); if(!f) return; if(MODO==="real") descartarReal(f, d.descartar); else { f.post=f.post.filter(x=>x!==d.descartar); save(); toast("Postulación descartada"); render(); } }
