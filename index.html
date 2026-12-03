@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.6">
+<meta name="app-version" content="v0.2.7">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -600,7 +600,9 @@ function estadoEn(b, fecha){
   return p ? p.mot : b.estado;
 }
 const disponible = (b,f) => ["disp","busca"].includes(estadoEn(b,f));
-const zonasDe = b => [...new Set([b.zona, ...b.shows.map(s=>s.zona).filter(z=>z!==SH_ANY)])];   // v0.2.6: "Cualquier Zona" no suma zonas
+/* v0.2.7: con una fila "Cualquier Zona", la banda toca en todas las zonas (Buscar, afinidad, fechas que encajan y
+   bandas/{uid}.zonas, que las reglas usan para dejarle ver el equipo de otras bandas). Su propio equipo sigue con sus Zonas de Equipo. */
+const zonasDe = b => [...new Set([b.zona, ...(b.shows.some(s=>s.zona===SH_ANY) ? ZONAS : b.shows.map(s=>s.zona))])];
 /* v0.2.6: una fila de Preferencias Lugares para tocar sirve para la zona y el tipo pedidos (con comodín) */
 const shOk = (s, z, l) => (!z || s.zona===z || s.zona===SH_ANY) && (!l || s.local===l || s.local===SH_ANY);
 const shZ = s => s.zona===SH_ANY ? "Cualquier Zona" : s.zona;

@@ -4,7 +4,8 @@
 # Cubre: 1) al publicar con un local con backline, los del backline vienen marcados y el resto gris; gris = confirmar
 # ("Marcar como Disponible" / "Cancelar"), marcado fuera del backline = amarillo, otro toque = gris y vuelve a preguntar;
 # botón "Marcar 'Equipos que hay en el lugar'" debajo del título, leyenda nueva con el camino; local Sin datos = normal;
-# 2) Preferencias Lugares para tocar: "Cualquier Zona" / "Cualquier Local" sin combinarse; 3) ficha de la banda con Cualquier….
+# 2) Preferencias Lugares para tocar: "Cualquier Zona" / "Cualquier Local" sin combinarse; 3) ficha de la banda con Cualquier…;
+# 4) v0.2.7: con Cualquier Zona, bandas/{uid}.zonas lleva todas las zonas.
 from playwright.sync_api import sync_playwright
 HTML = open("/home/claude/toque/index.html", encoding="utf-8").read()
 MOCK = "/tmp/pt/mock/"
@@ -114,6 +115,9 @@ with sync_playwright() as pw:
         b.click(); p.wait_for_timeout(500)
         check("ficha: Preferencias Lugares para tocar con Cualquier…", "Preferencias Lugares para tocar" in main() and "Cualquier Zona" in main() and "Cualquier Local" in main())
     else: print("    (no se encontró la ficha de u1 en Buscar)")
+    # v0.2.7: Cualquier Zona suma todas las zonas (bandas/u1.zonas) y la otra banda la ve "toca en" una zona lejana
+    z1 = db()["bandas/u1"].get("zonas", [])
+    check("v0.2.7: zonas guardadas = todas", set(["CABA","Buenos Aires","La Plata","Rosario","Funes"]) <= set(z1), z1)
     ctx.close(); br.close()
 check("sin errores de página", not errs, errs[:3])
 print(f"\n{sum(res)}/{len(res)} OK")
