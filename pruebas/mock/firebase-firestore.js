@@ -1,7 +1,10 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
-// v0.2.0 (Etapa D): reglasVer/27; locales con blP ('a'/'b') y blA ({bl, blE, blN}); una banda no admin solo puede guardar
+// v0.2.1 (Etapa C): reglasVer/28; con window.__ANON (Invitad@, cuenta anónima) solo lee bandas, fotos, pre, ocultas, fechas,
+// locales, resenas y config: lo demás (equipos, aportes, intereses, postulaciones, usuarios, reportes, admins, versiones) y
+// toda escritura dan "sin permiso"; se anotan en window.__ANON_NEG.
+// v0.2.0 (Etapa D): reglasVer/27 (desde la v0.2.1, 28); locales con blP ('a'/'b') y blA ({bl, blE, blN}); una banda no admin solo puede guardar
 // blA = lo que había si el backline era 'a' sin resguardo (y queda 'b'); si no cambia el backline, no toca blP ni blA.
 // v0.1.11: reglasVer/26 (la marca se actualizó acá en la v0.2.0).
 // v0.1.8: reglasVer/25 (nombre de la zona hasta 60).
@@ -30,20 +33,23 @@ export function query(c, ...q){ return {type:"q", path:c.path, q}; }
 const ts = v => v && v.__ts ? {toDate:()=>new Date(v.__ts), toMillis:()=>v.__ts} : v;
 const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) return ts(o); if(Array.isArray(o)) return o.map(wrap); const r = {}; for(const k in o) r[k] = wrap(o[k]); return r; };
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
-export async function getDoc(r){ const db = load();
+export async function getDoc(r){ anon(r.path); const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/27")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/28")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
-export async function getDocs(qr){ if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
+export async function getDocs(qr){ anon(qr.path); if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
   for(const c of (qr.q||[])){ if(c.k==="w") l = l.filter(([k,d])=> c.op==="==" ? d[c.f]===c.v : c.op===">=" ? d[c.f]>=c.v : true);
     if(c.k==="o") l.sort((a,b)=>{ const x=a[1][c.f], y=b[1][c.f], vx = x&&x.__ts||x, vy = y&&y.__ts||y; return (vx>vy?1:vx<vy?-1:0) * (c.d==="desc"?-1:1); });
     if(c.k==="l") l = l.slice(0, c.n); }
   const docs = l.map(([k,d])=>snap(k, d)); return {docs, size:docs.length, empty:!docs.length, forEach:f=>docs.forEach(f)}; }
 const fill = (d, now) => { const r = {}; for(const k in d) r[k] = d[k]===TS ? {__ts: now} : (d[k] && typeof d[k]==="object" && !Array.isArray(d[k]) && !d[k].__ts ? fill(d[k], now) : d[k]); return r; };
 const sinDel = o => { for(const k in o) if(o[k]===DEL) delete o[k]; return o; };
+const ANON_OK = p => /^(bandas|pre|ocultas|fechas|locales|resenas|config|reglasVer)(\/[^/]+)?$/.test(p) || /^bandas\/[^/]+\/fotos(\/[^/]+)?$/.test(p);
+function anon(p){ if(window.__ANON && !ANON_OK(p)){ (window.__ANON_NEG = window.__ANON_NEG || []).push(p); throw perm("invitado " + p); } }
 function perm(m){ const e = new Error("permission " + m); e.code = "permission-denied"; return e; }
 function check(before, after, ops){
+  if(window.__ANON){ (window.__ANON_NEG = window.__ANON_NEG || []).push("escritura " + ops.map(o=>o.path).join(",")); throw perm("invitado escribe"); }
   const uid = window.__UID, admin = !!before["admins/" + uid];
   for(const o of ops){ const [col, id, sub] = o.path.split("/");
     const nv = after[o.path], old = before[o.path];

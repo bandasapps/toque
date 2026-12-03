@@ -68,11 +68,20 @@ rules_version = '2';
 // cambia el backline lo deja 'b' y, si era de la administración sin resguardo, guarda blA con lo que había (en el mismo
 // guardado); si no cambia el backline, no toca blP ni blA. Solo un administrador pone 'a', cambia o borra blA (restaurar).
 // Al crear: sin blA y, si no es administrador, sin 'a'. No entran en la copia de cada edición (datosLocal). reglasVer pasa a 27.
+// v0.2.1 (Etapa C): Invitad@ sin registro = cuenta anónima de Firebase (invitado()). No es ingresado() (no tiene email
+// confirmado), así que no escribe nada ni lee equipos, aportes, intereses, postulaciones, usuarios, reportes ni admins.
+// Solo lee: bandas (y sus fotos), pre, ocultas, fechas, locales, resenas, config y la marca reglasVer. reglasVer pasa a 28.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function ingresado() {
       return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function invitado() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function verPublico() {
+      return ingresado() || invitado();
     }
     function esDueno(uid) {
       return ingresado() && request.auth.uid == uid;
@@ -249,7 +258,7 @@ service cloud.firestore {
     }
 
     match /bandas/{uid} {
-      allow read: if ingresado();
+      allow read: if verPublico();
       allow create: if esDueno(uid) && bandaValida(request.resource.data)
                     && request.resource.data.creada == request.time
                     && request.resource.data.get('acepto', '').size() > 0;
@@ -261,7 +270,7 @@ service cloud.firestore {
 
     // v0.1.1 (5.1a): fotos de la banda (ver arriba).
     match /bandas/{uid}/fotos/{fid} {
-      allow read: if ingresado();
+      allow read: if verPublico();
       allow create, update: if esDueno(uid) && fid in ['f1','f2','f3','f4']
         && request.resource.data.keys().hasOnly(['d','w','h','subida'])
         && request.resource.data.d is string && request.resource.data.d.size() > 0 && request.resource.data.d.size() <= 950000
@@ -301,7 +310,7 @@ service cloud.firestore {
     }
 
     match /fechas/{fid} {
-      allow read: if ingresado();
+      allow read: if verPublico();
       allow create: if ingresado() && exists(/databases/$(database)/documents/bandas/$(request.auth.uid))
                     && fechaValida(request.resource.data) && request.resource.data.creada == request.time;
       allow update: if ingresado() && resource.data.org == request.auth.uid
@@ -330,7 +339,7 @@ service cloud.firestore {
     }
 
     match /locales/{lid} {
-      allow read: if ingresado();
+      allow read: if verPublico();
       allow create: if tieneBanda() && localValido(request.resource.data)
                     && request.resource.data.creador == request.auth.uid && request.resource.data.ver == ''
                     && request.resource.data.creado == request.time
@@ -365,7 +374,7 @@ service cloud.firestore {
     }
 
     match /resenas/{rid} {
-      allow read: if ingresado();
+      allow read: if verPublico();
       allow create, update: if tieneBanda()
                   && request.resource.data.keys().hasOnly(['loc','banda','n','txt','f','actualizada','tl'])
                   && tipoLOk(request.resource.data.get('tl', 'bar'))
@@ -402,13 +411,13 @@ service cloud.firestore {
     // Administradores: cada cuenta lee el suyo (para saber si es administrador); un administrador lee la lista.
     // v0.0.12: un administrador suma a otra cuenta que tenga banda y quita a otros (nunca a sí mismo, así siempre queda uno).
     match /config/{cid} {
-      allow read: if ingresado();
+      allow read: if verPublico();
       allow create, update: if (cid == 'general' && esAdmin() && configValida(request.resource.data))
                             || (cid == 'subzonas' && esAdmin() && subzValida(request.resource.data));   // v0.1.3
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '27';
+      allow get: if verPublico() && v == '28';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {
@@ -421,7 +430,7 @@ service cloud.firestore {
 
     // v0.0.15 (4.1b): bandas ocultas por la administración. Solo un administrador las oculta o las vuelve a mostrar.
     match /ocultas/{bid} {
-      allow read: if ingresado();
+      allow read: if verPublico();
       allow create: if esAdmin()
                     && request.resource.data.keys().hasOnly(['por','cuando'])
                     && request.resource.data.por == request.auth.uid
@@ -444,7 +453,7 @@ service cloud.firestore {
     // v0.0.11 (2.4): bandas precargadas. Las lee cualquier cuenta ingresada; las escribe un administrador.
     // Las borra un administrador o quien la reclama (en el mismo lote que reclamos/{pid}).
     match /pre/{pid} {
-      allow read: if ingresado();
+      allow read: if verPublico();
       allow create: if esAdmin() && preValida(request.resource.data) && request.resource.data.creada == request.time;
       allow update: if esAdmin() && preValida(request.resource.data) && request.resource.data.creada == resource.data.creada;
       allow delete: if esAdmin() || reclamaAhora(pid);

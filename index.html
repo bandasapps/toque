@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.0">
+<meta name="app-version" content="v0.2.1">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -96,6 +96,7 @@
   .tabs button{flex:1;border:0;background:none;padding:9px 4px 7px;cursor:pointer;color:var(--mut);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
   .tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
   .tabs button.on{color:var(--ink);font-weight:500}
+  .tabs button[hidden]{display:none}
   .tabs button{position:relative}.tabs .b{position:absolute;top:3px;left:calc(50% + 6px);background:var(--acc);color:#fff;border-radius:9px;font-size:10px;padding:0 5px}
   /* hoja inferior */
   .ov{position:fixed;inset:0;background:rgba(36,35,43,.35);z-index:60;display:none}
@@ -503,6 +504,7 @@ function ejemplo(){
    MODO null = pantalla de ingreso. */
 const MODO_KEY = "toque_modo";
 let MODO = null, S = null;
+let INV = false;   // v0.2.1 (Etapa C): Invitad@ sin registro (cuenta anónima de Firebase, solo ver)
 function cargarDemo(){ let s; try{ s = JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){} if(!s || !s.bandas) s = ejemplo(); s.logged = true;
   // v0.0.14: demos guardadas con las zonas viejas
   s.bandas.forEach(normZB); (s.fechas||[]).forEach(f=>f.zona = nz(f.zona)); (s.locales||[]).forEach(l=>l.zona = nz(l.zona)); (s.musicos||[]).forEach(x=>x.zona = nz(x.zona));
@@ -696,12 +698,13 @@ function vFechas(){
   const nC = compromisos().length;
   if(segFL==="locales"){ $("#main").innerHTML = `<h1>Mejores locales</h1><p class="lead">Según la experiencia de las bandas que tocaron ahí.</p>${segH}
     <button class="btn pri" style="width:100%;margin-bottom:14px" data-act="nuevoLocal">＋ Sumar un local</button>
-    ${real && LOC.est!=="ok" ? estadoLocales() : (vLocales() || `<div class="empty">Todavía no hay locales cargados${enTus()}.<br>Sumá el primero con el botón de arriba.</div>`)}
+    ${INV ? invAviso("Estás de visita: ves los locales y las experiencias que contaron las bandas.") : ""}
+    ${real && LOC.est!=="ok" ? estadoLocales() : (vLocales() || `<div class="empty">Todavía no hay locales cargados${enTus()}.${INV ? "" : "<br>Sumá el primero con el botón de arriba."}</div>`)}
     ${real ? `<p class="proto">Locales reales de TOQUE · <a href="#" data-act="actualizarL">Actualizar</a></p>` : ""}`; return; }
   $("#main").innerHTML = `<h1>Fechas</h1><p class="lead">Lo que están armando las bandas.</p>${segH}${cajaMias()}
-    <button class="btn pri" style="width:100%;margin-bottom:14px" data-paso="publicar">＋ Publicar una fecha</button>
+    ${INV ? invAviso("Estás de visita: ves las fechas publicadas, sin postularte.") : `<button class="btn pri" style="width:100%;margin-bottom:14px" data-paso="publicar">＋ Publicar una fecha</button>`}
     <div class="pills">${nC ? `<button class="pill hot ${segF==="mias"?"on":""}" data-segf="mias">★ Mis fechas (${nC})</button>` : ""}${pill("todas","Todas")}${pill("busca","Se busca banda")}${pill("incompleta","Grilla incompleta")}${pill("cerrada","Próximo toque")}${nC ? "" : pill("mias","Mías")}</div>
-    ${real && FECH.est!=="ok" ? estadoFechas() : (l.map(tarjetaF).join("") || `<div class="empty">No hay fechas para mostrar${enTusF()}.${real && segF==="todas" ? "<br>Publicá la primera con el botón de arriba." : ""}</div>`)
+    ${real && FECH.est!=="ok" ? estadoFechas() : (l.map(tarjetaF).join("") || `<div class="empty">No hay fechas para mostrar${enTusF()}.${real && segF==="todas" && !INV ? "<br>Publicá la primera con el botón de arriba." : ""}</div>`)
       + (real ? `<p class="proto">Fechas reales de TOQUE · <a href="#" data-act="actualizarF">Actualizar</a></p>` : "")}`;
 }
 function vFecha(f){
@@ -714,7 +717,8 @@ function vFecha(f){
     ${f.cambio && !soy ? `<p class="aviso">La banda que organiza cambió ${esc(cambioTxt(f.cambio))} el ${esc(fdiaC(f.cambio.t))}</p>` : ""}
     ${puedePub(f) ? `<div class="sec"><h2>Publicación para Instagram</h2><p class="s" style="margin:0 0 10px">Armá la imagen de esta fecha con la marca TOQUE, en todos los formatos de Instagram.</p><button class="btn pri" style="width:100%" data-pubf="${f.id}" data-pde="fecha">Crear publicación</button></div>` : ""}
     ${encaja(f)?`<div class="match" style="padding:12px 18px"><div style="color:var(--ok)">✓ Encaja con tu banda: género, zona y disponibilidad.</div></div>`:""}
-    ${sv && vigente(f) ? `<p class="aviso">Sólo ver: esta fecha es de ${esc(f.zona)}, fuera de tu <b>Busco en</b>. Para ${f.tipo==="cerrada" ? "participar" : "postularte"}, sumá esa zona en Busco en.</p>` : ""}
+    ${INV && vigente(f) && !f.cancelada ? `<p class="aviso">Sólo ver: estás de visita como Invitad@. Para ${f.tipo==="cerrada" ? "participar" : "postularte"}, ingresá con la cuenta de tu banda.</p>` : ""}
+    ${sv && vigente(f) && !INV ? `<p class="aviso">Sólo ver: esta fecha es de ${esc(f.zona)}, fuera de tu <b>Busco en</b>. Para ${f.tipo==="cerrada" ? "participar" : "postularte"}, sumá esa zona en Busco en.</p>` : ""}
     <div class="sec"><h2>Grilla</h2>
       ${f.grilla.map(g=>g.id&&g.id!==m.id&&band(g.id)?`<button class="kv lk" data-det="${g.id}"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza ":""}›</b></button>`:`<div class="kv"><span>${esc(nombreG(g))}</span><b>${g.id===f.org?"organiza":""}</b></div>`).join("")}
       ${Array.from({length:f.libres},()=>`<div class="kv libre"><span>Lugar libre</span><b>¿tu banda?</b></div>`).join("")}</div>
@@ -784,10 +788,10 @@ function vCalendario(segH){
   const may = t => t.charAt(0).toUpperCase() + t.slice(1), mes = may(new Date(Y, M-1, 1).toLocaleDateString("es-AR", {month:"long", year:"numeric"}));
   const sel = CAL.dia && CAL.dia.slice(0,7)===base ? (por[CAL.dia] || []).sort((a,b)=>a.hora.localeCompare(b.hora)) : null;
   const ley = (c, t) => `<span><i class="lg ${c}"></i>${t}</span>`;
-  $("#main").innerHTML = `<h1>Fechas</h1><p class="lead">Tu calendario: dónde podés tocar y qué ya tenés.</p>${segH}
+  $("#main").innerHTML = `<h1>Fechas</h1><p class="lead">${INV ? "Las fechas publicadas, día por día (sólo ver)." : "Tu calendario: dónde podés tocar y qué ya tenés."}</p>${segH}
     <div class="cal-h"><button data-cmes="-1" aria-label="Mes anterior">‹</button><b>${esc(mes)}</b>${base!==hL.slice(0,7) ? `<button class="hoyb" data-cmes="0">Hoy</button>` : ""}<button data-cmes="1" aria-label="Mes siguiente">›</button></div>
     <div class="cal">${cel}</div>
-    <div class="ley">${ley("e-puede","Podés postularte")}${ley("e-no", VIENDO==="todo" ? "Cerrada, no encaja o sólo ver (fuera de Busco en)" : "Cerrada o no encaja")}${ley("e-postulada","Te postulaste")}${ley("e-construccion","En construcción (estás)")}${ley("e-confirmada","Confirmada (grilla completa)")}${ley("e-construccion off","Pasada o cancelada")}</div>
+    <div class="ley">${INV ? ley("e-no","Publicada (sólo ver)") + ley("e-no off","Pasada o cancelada") : ley("e-puede","Podés postularte") + `${ley("e-no", VIENDO==="todo" ? "Cerrada, no encaja o sólo ver (fuera de Busco en)" : "Cerrada o no encaja")}${ley("e-postulada","Te postulaste")}${ley("e-construccion","En construcción (estás)")}${ley("e-confirmada","Confirmada (grilla completa)")}${ley("e-construccion off","Pasada o cancelada")}`}</div>
     ${real && FECH.est!=="ok" ? estadoFechas() : sel ? `<h2 class="cal-d">${esc(may(new Date(CAL.dia+"T12:00").toLocaleDateString("es-AR", {weekday:"long", day:"numeric", month:"long"})))}</h2>` + (sel.map(f=>tarjetaF(f) + (puedePub(f) ? `<button class="btn sm pubcal" data-pubf="${f.id}" data-pde="cal">Crear publicación para Instagram</button>` : "")).join("") || `<div class="empty">No hay fechas ese día${enTusF()}.</div>`) : `<p class="proto">Tocá un día para ver sus fechas.</p>`}
     ${real ? `<p class="proto">Las fechas pasadas se ven hasta 2 meses atrás · <a href="#" data-act="actualizarF">Actualizar</a></p>` : ""}`;
 }
@@ -1005,11 +1009,17 @@ function header(){
   const ini = ((MODO==="real" ? (me().nombre || (FB&&FB.user&&FB.user.email) || "?") : me().nombre)[0]||"?").toUpperCase();
   if(V.alta && !V.zonas) h.innerHTML = `<div class="logo">${MK_WORD}</div><div class="sp"></div><button class="back" data-act="salir">Salir</button>`;
   else if(!V.zonas && (V.detalle || V.paso || V.fecha || V.local)) h.innerHTML = `<button class="back" data-act="back">‹ Volver</button><div class="sp"></div>`;
-  else h.innerHTML = `<div class="logo">${MK_WORD}</div><button id="verBtn" class="vs-ver" type="button">v—</button>${buscoH()}${MODO==="demo"?'<span class="demo">demo</span>':""}<div class="sp"></div><button class="av" data-act="quien" title="${MODO==="demo"?"Cambiar de banda (demo)":"Tu cuenta"}">${esc(ini)}</button>`;
+  else h.innerHTML = `<div class="logo">${MK_WORD}</div><button id="verBtn" class="vs-ver" type="button">v—</button>${buscoH()}${MODO==="demo"?'<span class="demo">demo</span>':""}<div class="sp"></div><button class="av" data-act="quien" title="${MODO==="demo"?"Cambiar de banda (demo)":INV?"Invitad@":"Tu cuenta"}">${esc(ini)}</button>`;
   if(window.VS && $("#verBtn")) { const b=$("#verBtn"); b.textContent=window.VS.version; b.onclick=window.VS.abrir; }
 }
 function render(){
   if(!MODO) return;
+  if(INV && !INV_TABS.includes(tab)) tab = "buscar";   // v0.2.1: Invitad@ solo ve Buscar y Fechas
+  document.querySelectorAll("#tabbar [data-tab]").forEach(b=>{ b.hidden = INV && !INV_TABS.includes(b.dataset.tab); });
+  render0();
+  if(INV) invLimpiar();
+}
+function render0(){
   ATRAS.sucioM = false;
   header();
   $("#login").classList.toggle("on", false);
@@ -1040,22 +1050,24 @@ function vBuscar(){
   const m = me(), zona = Q.zona || zonaDef();
   let lista = S.bandas.filter(b=>b.id!==m.id && bandaVis(b)).map(b=>({b, r:puntuar(b)}));
   if(Q.soloDisp) lista = lista.filter(x=>disponible(x.b, Q.fecha));
-  lista.sort((a,b)=>b.r.p-a.r.p);
+  // v0.2.1: Invitad@ no tiene afinidad: zona y géneros filtran y el orden es por nombre
+  if(INV) lista = lista.filter(x=>(!Q.zona || zonasDe(x.b).includes(Q.zona)) && (!Q.generos.length || x.b.generos.some(g=>Q.generos.includes(g))));
+  if(INV) lista.sort((a,b)=>a.b.nombre.localeCompare(b.b.nombre, "es")); else lista.sort((a,b)=>b.r.p-a.r.p);
   const masN = [Q.local,Q.pubMin,Q.precioMax].filter(Boolean).length + Q.equipo.length + (Q.soloDisp?0:1);
   $("#main").innerHTML = `
     <h1>${VIENDO==="todo" && !Q.zona ? "Bandas de todas<br>las zonas" : `Bandas para tocar<br>en ${esc(Q.zona || !BUSCO || BUSCO.length<2 ? zona : "tus " + BUSCO.length + " zonas")}`}</h1>
-    <p class="lead">${Q.fecha ? "El "+fmtF(Q.fecha) : "Cualquier fecha"} · ordenadas por afinidad con ${esc(m.nombre)}</p>
+    <p class="lead">${Q.fecha ? "El "+fmtF(Q.fecha) : "Cualquier fecha"} · ${INV ? "por nombre" : "ordenadas por afinidad con " + esc(m.nombre)}</p>
     <div class="pills">
       <button class="pill ${Q.zona?"on":""}" data-sheet="zona">Zona${Q.zona?": "+esc(Q.zona):""}</button>
       <button class="pill ${Q.fecha?"on":""}" data-sheet="fecha">Fecha${Q.fecha?": "+fmtF(Q.fecha):""}</button>
       <button class="pill ${nGen()?"on":""}" data-sheet="genero">Género${nGen()?" ("+nGen()+")":""}</button>
-      <button class="pill ${masN?"on":""}" data-sheet="mas">Más filtros${masN?" ("+masN+")":""}</button>
-    </div>
+      ${INV ? "" : `<button class="pill ${masN?"on":""}" data-sheet="mas">Más filtros${masN?" ("+masN+")":""}</button>`}
+    </div>${INV ? invAviso("Estás de visita: ves las bandas, sus datos básicos y su música.") : ""}
     ${MODO==="real" && OTRAS.est!=="ok" ? estadoOtras() : `<div class="count">${lista.length} banda${lista.length!==1?"s":""}</div>
     ${lista.map(({b,r})=>{ const e=estadoEn(b,Q.fecha); return `
       <button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}${zTag(b)}${b.pre?'<span class="sinrec">sin reclamar</span>':""}</div>
         <div class="s">${dotE(e)}${esc(b.generos.slice(0,2).join(" · "))} · ${esc(zonaB(b))}</div></div>
-        <div class="pct">${r.p}%<small>afinidad</small></div><span class="chev">›</span></button>`; }).join("")
+        ${INV ? "" : `<div class="pct">${r.p}%<small>afinidad</small></div>`}<span class="chev">›</span></button>`; }).join("")
       || (MODO==="real" && S.bandas.length<2 ? `<div class="empty">Todavía no hay otras bandas en TOQUE.<br>Cuando se sumen, aparecen acá.</div>`
         : `<div class="empty">No hay bandas con esos criterios.<br><button class="btn sm" style="margin-top:12px" data-act="limpiar">Limpiar filtros</button></div>`)}`}
     ${MODO==="real" ? `<p class="proto">Bandas reales de TOQUE · <a href="#" data-act="actualizar">Actualizar</a></p>`
@@ -1067,7 +1079,7 @@ function hoja(cual){
   const m = me(); let h = "";
   if(cual==="zona") h = `<h3>¿Dónde es el show?</h3>${[["", BUSCO && BUSCO.length>1 ? "Cualquiera de mis zonas" : "La que elegí ("+zonaDef()+")"],...(BUSCO||ZONAS).map(z=>[z,z])].map(([v,t])=>`<button class="opt ${Q.zona===v?"on":""}" data-q="zona" data-v="${esc(v)}">${esc(t)}<span class="ck">${Q.zona===v?"✓":""}</span></button>`).join("")}<p class="note" style="margin:12px 0 0"><a href="#" data-act="zonas">Cambiar mis zonas (Busco en)</a></p>`;
   if(cual==="fecha") h = `<h3>¿Para qué fecha?</h3><input type="date" id="fF" value="${Q.fecha}"><p class="note">Se muestran las bandas que no tienen vacaciones, grabación ni inactividad ese día.</p><div class="acts"><button class="btn" data-act="sinFecha">Cualquier fecha</button><button class="btn pri" data-act="okFecha">Aplicar</button></div>`;
-  if(cual==="genero") h = `<h3>Géneros</h3><p class="note" style="margin-top:-6px">Sin marcar, se usan los de tu banda (${esc(m.generos.join(", "))}).</p><div class="chips">${GENEROS.map(g=>`<button class="chip ${Q.generos.includes(g)?"on":""}" data-qg="${esc(g)}">${esc(g)}</button>`).join("")}</div><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`;
+  if(cual==="genero") h = `<h3>Géneros</h3><p class="note" style="margin-top:-6px">${INV ? "Sin marcar, se ven todos los géneros." : "Sin marcar, se usan los de tu banda (" + esc(m.generos.join(", ")) + ")."}</p><div class="chips">${GENEROS.map(g=>`<button class="chip ${Q.generos.includes(g)?"on":""}" data-qg="${esc(g)}">${esc(g)}</button>`).join("")}</div><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`;
   if(cual==="mas") h = `<h3>Más filtros</h3>
     <label class="f">Tipo de local</label><select id="fL">${[["","Cualquiera"],...optsTL(Q.local, true)].map(([v,t])=>`<option value="${v}" ${Q.local===v?"selected":""}>${esc(t)}</option>`).join("")}</select>
     <div class="two"><div><label class="f">Público mínimo</label><input type="number" id="fP" min="0" step="10" value="${Q.pubMin}" placeholder="100"></div><div><label class="f">Ticket hasta</label><input type="number" id="fT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" value="${Q.precioMax}" placeholder="Sin tope"></div></div><p class="note" style="margin:6px 0 0">Ticket de a $${TICKET.paso}; 0 = solo Entrada libre.</p>
@@ -1075,6 +1087,12 @@ function hoja(cual){
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fD" ${Q.soloDisp?"checked":""} style="width:20px;height:20px"> Solo bandas disponibles</label>
     <div class="acts"><button class="btn" data-act="limpiar">Limpiar</button><button class="btn pri" data-act="okMas">Aplicar</button></div>`;
   if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}${window.TOQUE_PWA && TOQUE_PWA.puede() ? `<button class="opt" data-pwa="instalar">Instalar la app<span class="chev">›</span></button>` : ""}<button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
+  if(cual==="inv") h = `<h3>Invitad@</h3><p class="note" style="margin-top:-6px">Visita sin registro: sólo ver Bandas, su música y “Fechas” Publicadas.</p>
+    <button class="opt" data-act="salir">Ingresar o crear la cuenta de tu banda<span class="chev">›</span></button>
+    ${window.TOQUE_PWA && TOQUE_PWA.puede() ? `<button class="opt" data-pwa="instalar">Instalar la app<span class="chev">›</span></button>` : ""}
+    <button class="opt" data-act="privacidad">Política de privacidad<span class="chev">›</span></button>
+    <button class="opt" data-act="irDemo">Probar demo<span class="chev">›</span></button>
+    <button class="opt" data-act="salir">Salir<span class="chev">›</span></button>`;   // v0.2.1 (Etapa C)
   if(cual==="cuenta"){ const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
     h = `<h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p>
     <button class="opt" data-act="invitar">Invitar bandas a TOQUE<span class="chev">›</span></button>
@@ -1101,16 +1119,17 @@ function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arri
     ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
       ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="editPre" data-id="${b.id}">Editar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
     ${MODO==="real" && ADMIN && !b.pre && !pv ? `<div class="sec"><h2>Administración</h2>${b.oculta ? '<p class="note" style="margin:0 0 8px">Banda oculta: solo la ven los administradores.</p>' : ""}<div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="ocultarB" data-id="${b.id}">${b.oculta ? "Volver a mostrar" : "Ocultar banda"}</button></div></div>` : ""}
-    ${pv ? `<div class="match"><div style="flex:1"><div style="font-weight:500">Afinidad con cada banda</div><p class="note" style="margin:4px 0 0">Acá cada banda ve su propio % de afinidad con la tuya: depende de sus géneros, su zona, la fecha que busque y el equipo que pida.</p></div></div>` : `<div class="match"><div class="ring" style="--p:${r.p}"><span>${r.p}%</span></div><div style="flex:1">
+    ${INV ? "" : pv ? `<div class="match"><div style="flex:1"><div style="font-weight:500">Afinidad con cada banda</div><p class="note" style="margin:4px 0 0">Acá cada banda ve su propio % de afinidad con la tuya: depende de sus géneros, su zona, la fecha que busque y el equipo que pida.</p></div></div>` : `<div class="match"><div class="ring" style="--p:${r.p}"><span>${r.p}%</span></div><div style="flex:1">
       <div style="font-weight:500">${yo&&el?"🤝 Hicieron match":"Afinidad con "+esc(m.nombre)}</div>
       <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>`}
     <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div>${genDetB(b).map(([t,v])=>`<div class="kv"><span>${esc(t)}</span><b>${esc(v)}</b></div>`).join("")}</div>
     ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv lkv" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="lkt">${esc(l.titulo || "Tema "+(i+1))}</span><span class="plat ${lkT(l)}">${lkN(l)} ›</span></a>`).join("")}</div>`:""}
     ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(tipoN(s.local))}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${rangoT(s)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
-    ${aporta.length || (b.id!==S.me && b.equipoZonas.length) ?`<div class="sec"><h2>Equipo que aportan</h2>${pv ? pv.zonasEq : ""}${vis && aporta.length ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
+    ${!INV && (aporta.length || (b.id!==S.me && b.equipoZonas.length)) ?`<div class="sec"><h2>Equipo que aportan</h2>${pv ? pv.zonasEq : ""}${vis && aporta.length ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
     ${b.pre ? "" : `<div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>`}
-    <div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>` + (pv ? pv.abajo : "");
+    ${INV ? `<div class="sec"><h2>Contacto</h2>${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}<p class="note" style="margin:${b.ig?"8px":"0"} 0 0">WhatsApp, email y equipo los ven las bandas registradas en TOQUE.</p></div>` : ""}
+    ${INV ? "" : `<div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>`}` + (pv ? pv.abajo : "");
   if(pv) return;
   $("#actin").innerHTML = `${b.pre ? `<button class="btn" disabled>Me interesa</button>` : `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}" ${MODO==="real"&&LIKING.has(b.id)?"disabled":""}>${yo?"✓ Te interesa":"Me interesa"}</button>`}${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
 }
@@ -1203,7 +1222,7 @@ function vPaso(id){
     <label class="f">Instagram</label><input type="text" id="bI" maxlength="60" value="${esc(b.ig)}" placeholder="sin @">
     <label class="f">Email</label><input type="email" id="bM" maxlength="120" value="${esc(b.mail)}">
     <p class="note">Con un contacto alcanza.</p>
-    ${V.alta && MODO==="real" ? `<div class="sec" style="margin-top:18px;padding:12px 14px"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="aPriv" ${V.privOk?"checked":""} style="width:20px;height:20px;flex:none;margin-top:2px"><span>Acepto la Política de privacidad. Los datos de la banda los ven las personas ingresadas en TOQUE.</span></label>
+    ${V.alta && MODO==="real" ? `<div class="sec" style="margin-top:18px;padding:12px 14px"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="aPriv" ${V.privOk?"checked":""} style="width:20px;height:20px;flex:none;margin-top:2px"><span>Acepto la Política de privacidad. Los datos de la banda los ven las personas ingresadas en TOQUE (lo básico y su música, también quien entra de visita).</span></label>
       <button class="lk2 note" data-act="privacidad" style="margin-top:8px">Leer la Política de privacidad ›</button></div>` : ""}`;
   if(id==="links"){ const L = b.links||[], ed = V.lkEdit!=null && L[V.lkEdit] ? V.lkEdit : null;
     h = `<h1>Tu música</h1><p class="lead">Temas de YouTube o Spotify. El título se completa solo y lo podés cambiar.</p>
@@ -1282,7 +1301,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov"]);   // genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "27";
+const REGLAS_VER = "28";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1320,6 +1339,8 @@ function vLogin(est, extra){
   else if(est==="inicio") h = `${invBanner()}
     <button class="btn" data-act="gIn">Entrar con Google</button>
     <button class="btn" data-act="mailForm">Entrar con email</button>
+    <button class="btn" data-act="invIn">Invitad@ <span style="font-weight:400;color:var(--mut)">[sin registro]</span></button>
+    <p class="lmut">Visita (Limitad@: sólo ver Bandas, su música y “Fechas” Publicadas)</p>
     <p class="lerr" id="lErr"></p>
     <button class="llink" data-act="irDemo">Probar demo</button>
     <p class="lmut">Con datos de ejemplo: no se guarda nada en la nube.</p>
@@ -1366,7 +1387,8 @@ async function iniciarReal(){
 
 async function alUsuario(u){
   FB.user = u;
-  if(!u){ S = null; V = {detalle:null,paso:null,fecha:null,local:null}; cerrarHoja(); REGLAS_VIEJAS = false; CONFIG = null; BUSCO = null; aplicarConfig(null); vLogin("inicio"); return; }
+  if(!u){ S = null; INV = false; V = {detalle:null,paso:null,fecha:null,local:null}; cerrarHoja(); REGLAS_VIEJAS = false; CONFIG = null; BUSCO = null; aplicarConfig(null); vLogin("inicio"); return; }
+  if(u.isAnonymous) return entrarInv(u);   // v0.2.1 (Etapa C): Invitad@
   if(!u.emailVerified){ vLogin("verificar"); return; }
   vLogin("cargando", "Abriendo tu banda…");
   try{ await cargarBanda(u); }
@@ -1435,7 +1457,7 @@ async function cargarBanda(u){
 /* Guardado en la nube: se agrupan los cambios (0,7 s) y se suben juntos.
    Si "Lo básico" quedó incompleto, no se sube (las reglas lo rechazarían). */
 function guardarNube(){
-  if(!S || !S.alta) return;
+  if(!S || !S.alta || INV) return;
   clearTimeout(tGuardar); tGuardar = 0;
   if(!basicoOk(me())){ guardado = "pendiente"; return marcaGuardado(); }
   guardado = "guardando"; marcaGuardado();
@@ -1522,14 +1544,15 @@ async function cargarOtras(forzar){
     snap.forEach(x=>{ if(x.id!==S.me) otras.push(bandaDe(x.id, x.data())); });
     if(sp) sp.forEach(x=>{ const b = bandaDe(x.id, x.data()); b.pre = true; b.estado = "disp"; b.pausas = []; otras.push(b); });
     // Equipo: solo se pide donde las reglas lo dejan ver (comparten zona); si no, queda el candado.
-    await Promise.all(otras.filter(b=>!b.pre && b.equipoZonas.some(z=>mias.includes(z))).map(async b=>{
+    // v0.2.1: Invitad@ no pide equipo (las reglas no se lo dejan leer) ni "Me interesa".
+    await Promise.all(otras.filter(b=>!INV && !b.pre && b.equipoZonas.some(z=>mias.includes(z))).map(async b=>{
       try{ const a = await F.getDoc(F.doc(FB.db, "aportes", b.id));
         if(a.exists()){ const q = a.data(); b.musicos = Array.isArray(q.musicos) ? q.musicos : []; normEquipo(b); } }
       catch(e){ /* sin permiso: no se muestra */ }
     }));
     // v0.0.7 (etapa 2.2b): "Me interesa" de y para mi banda (si falla, Buscar y Músicos siguen andando).
     const yo = me(); let intErr = "";
-    try{
+    if(!INV) try{
       const col = F.collection(FB.db, "intereses");
       const [de, para] = await Promise.all([F.getDocs(F.query(col, F.where("de", "==", S.me))), F.getDocs(F.query(col, F.where("para", "==", S.me)))]);
       const mios = [], aMi = new Set();
@@ -1571,6 +1594,7 @@ function estadoOtras(){
    fechas/{id}: la escribe solo la banda que organiza (org). El lugar va dentro de la fecha (lugarD);
    los locales con reputación llegan en la 2.3b. Postulaciones aparte, postulaciones/{fecha}_{banda}:
    la crea y la retira la banda; el organizador la ve, la suma a la grilla o la descarta. */
+const NADA = {forEach(){}};   // v0.2.1: consulta salteada (Invitad@)
 let FECH = {est:"", t:0};   // est: "" · cargando · ok · error
 const POSTING = new Set();  // fechas con un cambio en camino (botones deshabilitados)
 const CAMPOS_F = ["org","tipo","fecha","hora","zona","local","lugar","loc","lugarD","menores","grilla","libres","generos","pub","ticket","arr","equipo","nota"];
@@ -1620,8 +1644,8 @@ async function cargarFechas(forzar){
   try{
     const [fs, rec, mias] = await Promise.all([
       F.getDocs(F.query(col("fechas"), F.where("fecha", ">=", addD(-62)), F.limit(300))),   // v0.1.0: también las pasadas (calendario)
-      F.getDocs(F.query(col("postulaciones"), F.where("org", "==", S.me))),
-      F.getDocs(F.query(col("postulaciones"), F.where("banda", "==", S.me)))]);
+      INV ? NADA : F.getDocs(F.query(col("postulaciones"), F.where("org", "==", S.me))),   // v0.2.1: Invitad@ no tiene postulaciones
+      INV ? NADA : F.getDocs(F.query(col("postulaciones"), F.where("banda", "==", S.me)))]);
     const l = [], por = {}, yo = new Set();
     fs.forEach(x=>l.push(fechaDe(x.id, x.data())));
     rec.forEach(x=>{ const p = x.data(); (por[p.fecha] = por[p.fecha] || []).push(p.banda); });
@@ -1766,14 +1790,14 @@ async function cargarLocales(forzar){
   const F = FB.F, col = c => F.collection(FB.db, c);
   try{
     const [ls, rs, ad] = await Promise.all([F.getDocs(F.query(col("locales"), F.limit(500))), F.getDocs(F.query(col("resenas"), F.limit(3000))),
-      F.getDoc(F.doc(FB.db, "admins", S.me)).catch(()=>null)]);
+      INV ? null : F.getDoc(F.doc(FB.db, "admins", S.me)).catch(()=>null)]);
     const l = [], por = {};
     ls.forEach(x=>{ const o = localDe(x.id, x.data()); l.push(o); por[o.id] = o; });
     rs.forEach(x=>{ const r = x.data(), o = por[r.loc]; if(!o || typeof r.banda!=="string") return;
       o.res.push({b:r.banda, n:entre(r.n, 1, 5), txt:String(r.txt||"").slice(0,500), f:/^\d{4}-\d{2}-\d{2}$/.test(r.f) ? r.f : hoy(), tl: typeof r.tl==="string" && TL_RE.test(r.tl) ? r.tl : ""}); });
     S.locales = l; ADMIN = !!(ad && ad.exists());
     LOC = {est:"ok", t:Date.now()};
-    misReportes();   // v0.0.12: para mostrar "Ya la reportaste"
+    if(!INV) misReportes();   // v0.0.12: para mostrar "Ya la reportaste"
   }catch(e){ console.error(e); LOC = {est:"error", t:0, err:errTxt(e)}; }
   if(MODO!=="real") return;
   if(V.paso==="publicar" || V.paso==="editarF") refrescarSelLoc();
@@ -1919,7 +1943,7 @@ async function restaurarVer(l, vid, t){
    en preClave/{id} (solo administradores). Link personal: ?reclamar=<id>.<clave>. Al crear la banda con ese link,
    en el mismo lote van reclamos/{id} (con la clave: las reglas la comparan) y el borrado de pre/{id} y preClave/{id}.
    Link general: ?invita=<uid> (queda en invito de la banda nueva). Los dos se guardan hasta ingresar. */
-const PRIV_VER = "p1", PRIV_FECHA = "30/11/2026";
+const PRIV_VER = "p2", PRIV_FECHA = "02/12/2026";   // v0.2.1: p2 suma lo que ve quien entra como Invitad@
 const PRIV_MAIL = "lreccia@gmail.com";        // mail de contacto para privacidad (vacío = no se muestra)
 const INV_KEY = "toque_inv";
 const leerInv = () => { try{ return JSON.parse(localStorage.getItem(INV_KEY)||"null"); }catch(e){ return null; } };
@@ -1960,7 +1984,7 @@ function hojaPriv(){
     <div class="priv">
     <h4>Qué datos guardamos</h4><p>El email de tu cuenta y lo que cargás: los datos de tu banda (nombre, géneros, zona, contactos, links, dónde tocan, estado), tu equipo, tus “Me interesa”, las fechas, postulaciones y reseñas, y los datos de locales.</p>
     <h4>Para qué</h4><p>Solo para que las bandas se encuentren y armen fechas. No se venden ni se ceden a terceros, y no hay publicidad.</p>
-    <h4>Quién los ve</h4><p>Solo personas ingresadas en TOQUE con el email confirmado. El email de tu cuenta no se muestra, salvo que lo cargues como contacto. Tu equipo completo lo ves solo vos; el que prestás, las bandas que tocan en las zonas que marcaste. Los “Me interesa”, solo las dos bandas.</p>
+    <h4>Quién los ve</h4><p>Las personas ingresadas en TOQUE con el email confirmado. Quien entra como <b>Invitad@</b> (de visita, sin registro) ve en la app solo lo básico de cada banda: nombre, géneros, zona, estado y disponibilidad, barrios visibles, su música, dónde tocan, Instagram y la foto principal; también las fechas publicadas y los locales con sus experiencias. No ve WhatsApp, email, equipo ni “Me interesa”. El email de tu cuenta no se muestra, salvo que lo cargues como contacto. Tu equipo completo lo ves solo vos; el que prestás, las bandas que tocan en las zonas que marcaste. Los “Me interesa”, solo las dos bandas.</p>
     <h4>Dónde se guardan</h4><p>En Firebase (Google), en servidores de San Pablo, Brasil.</p>
     <h4>Bandas precargadas</h4><p>La administración puede cargar bandas con información pública (por ejemplo, sus redes) para que se las encuentre. Aparecen como “sin reclamar”: la banda puede reclamarla con su link o pedir que se borre.</p>
     <h4>Tus derechos</h4><p>Según la Ley 25.326 de Protección de Datos Personales, podés acceder a tus datos, corregirlos y pedir que se borren. Corregir: desde Mi banda. Borrar: Tu cuenta → Borrar mi cuenta (se borran tu banda, tu equipo, los “Me interesa”, tus fechas, postulaciones y reseñas; los datos de locales quedan porque son de todos). El órgano de control de esa ley es la Agencia de Acceso a la Información Pública.</p>
@@ -2615,7 +2639,8 @@ function subirBusco(uid, l){
 }
 function fijarBusco(l){
   BUSCO = l;
-  if(MODO==="real" && FB && FB.user){ fijarBuscoLocal(FB.user.uid, l); subirBusco(FB.user.uid, l); }
+  if(MODO==="real" && INV) fijarBuscoLocal("inv", l);   // v0.2.1: Invitad@, solo en este dispositivo
+  else if(MODO==="real" && FB && FB.user){ fijarBuscoLocal(FB.user.uid, l); subirBusco(FB.user.uid, l); }
   else fijarBuscoLocal("demo", l);
 }
 function buscoH(){
@@ -2670,6 +2695,9 @@ const LOGIN_ACTS = {
   gIn: t => hacer(t, async ()=>{ const A = FB.A, p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt:"select_account" }); await A.signInWithPopup(FB.auth, p, A.browserPopupRedirectResolver); }),
   mailForm: () => { lModo = "in"; vLogin("email"); },
   loginVolver: () => vLogin("inicio"),
+  invIn: t => hacer(t, async ()=>{   // v0.2.1 (Etapa C): ingreso anónimo de Firebase (sin registro)
+    try{ await FB.A.signInAnonymously(FB.auth); }
+    catch(e){ if(e && ["auth/operation-not-allowed","auth/admin-restricted-operation"].includes(e.code)) return lMsg("El ingreso como Invitad@ todavía no está habilitado. Por ahora, entrá con Google o con email (o probá la demo)."); throw e; } }),
   mailIn: t => hacer(t, async ()=>{ await FB.A.signInWithEmailAndPassword(FB.auth, $("#lE").value.trim(), $("#lP").value); }),
   mailUp: t => hacer(t, async ()=>{
     const em = $("#lE").value.trim(), p1 = $("#lP").value, p2 = $("#lP2").value;
@@ -2696,7 +2724,8 @@ const LOGIN_ACTS = {
   irDemo: () => irModo("demo"),
   salirDemo: () => irModo(""),
   salir: async t => { cerrarHoja();
-    if(tGuardar){ clearTimeout(tGuardar); tGuardar = 0; await subir(false); }
+    if(tGuardar && !INV){ clearTimeout(tGuardar); tGuardar = 0; await subir(false); }
+    if(INV && FB && FB.auth && FB.auth.currentUser){ try{ await FB.A.deleteUser(FB.auth.currentUser); }catch(e){ console.warn("invitad@:", e && e.code); } }   // v0.2.1: la cuenta anónima no se reusa
     if(FB && FB.auth) await FB.A.signOut(FB.auth); else location.reload(); },
   altaSig: () => { const b = me(); const bb = $("#bBusca"); if(bb) b.buscaInstr = bb.value; V.paso = "basico"; render(); scrollTo(0,0); },
   altaAtras: () => { leerBasico(me()); V.paso = "estado"; render(); scrollTo(0,0); },
@@ -3619,6 +3648,66 @@ const ACTS516 = {
   blVerA: () => { const l = loc(V.local); if(l) blHojaA(l); },
   blRestA: () => { const l = loc(V.local); if(l){ cerrarHoja(); blPrepRest(l); } },
 };
+/* ---------- Etapa C (v0.2.1): Invitad@ sin registro ----------
+   Tercera opción del ingreso: cuenta anónima de Firebase (signInAnonymously). Solo ver: Buscar (bandas con datos básicos
+   y su música, sin equipo, % de afinidad, WhatsApp ni email) y Fechas (fechas publicadas, Calendario y Mejores locales).
+   La "banda" de S es un lugar vacío (sin nombre de banda, géneros ni zonas): no encaja en fechas ni tiene compromisos.
+   Busco en / Viendo quedan en este dispositivo (BUSCO_KEY("inv")). Nada se guarda en la nube: las reglas solo le dejan
+   leer bandas (y sus fotos), precargadas, ocultas, fechas, locales, reseñas y config (invitado() en firestore.rules).
+   Al salir se borra la cuenta anónima. */
+const INV_TABS = ["buscar","fechas"];
+const INV_BTN = `<button class="btn pri" data-act="salir">Ingresar con tu banda</button>`;
+const invAviso = t => `<p class="note" style="margin:0 2px 12px">👀 ${esc(t)} Para participar, <a href="#" data-act="salir">ingresá con tu banda</a>.</p>`;
+async function entrarInv(u){
+  vLogin("cargando", "Entrando como Invitad@…");
+  try{ await cargarInv(u); }
+  catch(e){ console.error(e); return vLogin("error", errTxt(e)); }
+  MODO = "real"; tab = TAB_INI==="fechas" ? "fechas" : "buscar"; TAB_INI = ""; mostrarLogin(false); render(); scrollTo(0,0);
+  cargarOtras(false); cargarFechas(false);
+}
+async function cargarInv(u){
+  if(!FB.F){ FB.F = await import(FB_URL("firestore")); FB.db = FB.F.getFirestore(FB.app); }
+  const F = FB.F;
+  const [sc, sv, ssz] = await Promise.all([F.getDoc(F.doc(FB.db, "config", "general")).catch(e=>({err:e})),
+    F.getDoc(F.doc(FB.db, "reglasVer", REGLAS_VER)).catch(e=>({err:e})), F.getDoc(F.doc(FB.db, "config", "subzonas")).catch(e=>({err:e}))]);
+  aplicarSZ(!ssz.err && ssz.exists() ? ssz.data() : null);
+  REGLAS_VIEJAS = !!(sv.err && sv.err.code==="permission-denied");
+  CONFIG = sc.err || !sc.exists() ? null : sc.data(); aplicarConfig(CONFIG);
+  BUSCO = zonasOk(leerBusco("inv"));
+  const b = {id:u.uid, nombre:"Invitad@", generos:[], zona:(BUSCO||ZONAS)[0], wa:"", ig:"", mail:"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[],
+    localidad:"", genBusco:[], fotoP:"", subz:[], subzOc:false};
+  GEN_DET.forEach(([g,k])=>{ b[k] = ""; });
+  INV = true;
+  S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:true, migrar:false, reclamo:null, acepto:PRIV_VER, limpiar:[], sinCreada:false};
+  OTRAS = {est:"", t:0}; FECH = {est:"", t:0}; LOC = {est:"", t:0}; ADMIN = false; IMP = {est:"", lista:[], filas:null, txt:""};
+  ADM = {est:"", reps:[], admins:[], t:0}; REPS.clear(); OCULTAS.clear(); FOTOS = {}; FOTO1 = {};
+  V = {detalle:null, paso:null, fecha:null, local:null, alta:false, zonas:!BUSCO};
+  guardado = "ok";
+}
+/* Después de cada pantalla: saca los botones que escriben y deja "Ingresar con tu banda" abajo. */
+const INV_FUERA = ['[data-paso]','[data-like]','[data-pubf]','[data-segf="mias"]','a[href^="https://wa.me/"]'].concat(
+  ["nuevoLocal","editLocal","histLocal","editBL","exp","reportar","postular","editarF","cancelarF","borrarF","quitarFNo","quitarFA","linkPre","editPre","borrarPre"].map(a=>`[data-act="${a}"]`)).join(",");
+function invLimpiar(){
+  ["#main","#actin"].forEach(r=>{ const el = $(r); if(el) el.querySelectorAll(INV_FUERA).forEach(x=>x.remove()); });
+  document.querySelectorAll("#main .racc, #main .acts").forEach(x=>{ if(!x.querySelector("button,a")) x.remove(); });
+  if($("#actbar").hidden) return;
+  const ai = $("#actin");
+  if(V.detalle){ const b = band(V.detalle); ai.innerHTML = (b && b.ig ? `<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Instagram</a>` : "") + INV_BTN; }
+  else if(V.fecha){ const f = S.fechas.find(x=>x.id===V.fecha);
+    if(f && !vigente(f)) return;
+    ai.innerHTML = (f && f.tipo==="cerrada" ? `<button class="btn" data-act="compartirF">Compartir</button>` : `<button class="btn done" disabled>Sólo ver</button>`) + INV_BTN; }
+  else if(V.local) ai.innerHTML = INV_BTN;
+}
+/* Red de seguridad: lo que escribe o cambia datos no se ejecuta (aunque un botón quedara a la vista). */
+const INV_ACTS = new Set(["zonas","zTodas","zListo","zCancel","viendo","back","compartirF","actualizarF","actualizar","actualizarL","carta","cerrar","okFecha","sinFecha","limpiar","quien","privacidad","salir","irDemo","salirDemo","reintentar"]);
+const INV_DATOS = ["like","pubf","pfmt","pdis","paso","sumar","descartar","star","bg","bgb","ez","est","del","lkmv","lkrep","shed","stp","fg","fe","pg","asiz","quien","qe"];
+function invBloquea(d){
+  if(d.act) return !INV_ACTS.has(d.act);
+  if(d.tab) return !INV_TABS.includes(d.tab);
+  if(d.segf==="mias") return true;
+  return INV_DATOS.some(k=>d[k]!==undefined);
+}
+
 /* ---------- Eventos ---------- */
 const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
 document.addEventListener("click", e=>{
@@ -3627,6 +3716,7 @@ document.addEventListener("click", e=>{
   if(d.act && LOGIN_ACTS[d.act]){ e.preventDefault(); return LOGIN_ACTS[d.act](t); }
   if(d.segl){ lModo=d.segl; return vLogin("email"); }
   if(!S) return;
+  if(INV && MODO==="real" && invBloquea(d)){ e.preventDefault(); cerrarHoja(); return toast("Estás de visita: para eso, ingresá con la cuenta de tu banda"); }   // v0.2.1
   if(d.act && ACTS24[d.act] && MODO==="real"){ e.preventDefault(); return ACTS24[d.act](t); }
   if(d.act && ACTS31[d.act] && MODO==="real"){ e.preventDefault(); return ACTS31[d.act](t); }
   if(d.act && ACTS32[d.act] && MODO==="real"){ e.preventDefault(); return ACTS32[d.act](t); }
@@ -3702,7 +3792,7 @@ document.addEventListener("click", e=>{
     else if(a==="enviarRep"){ enviarReporte(t); }
     else if(a==="actualizarL"){ e.preventDefault(); cargarLocales(true); render(); }
     else if(a==="pubExp"){ if(!expN) return toast("Elegí de 1 a 5 estrellas"); const l=loc(V.local); l.res=l.res.filter(r=>r.b!==S.me); l.res.push({b:S.me,n:expN,txt:$("#expT").value.trim(),f:hoy(),tl:l.tipo}); save(); cerrarHoja(); toast("¡Gracias! Tu experiencia quedó publicada"); render(); }
-    else if(a==="quien") hoja(MODO==="demo" ? "quien" : "cuenta");
+    else if(a==="quien") hoja(MODO==="demo" ? "quien" : INV ? "inv" : "cuenta");
     else if(a==="actualizar"){ e.preventDefault(); cargarOtras(true); render(); }
     else if(a==="cerrar") cerrarHoja();
     else if(a==="okFecha"){ Q.fecha=$("#fF").value; cerrarHoja(); render(); }

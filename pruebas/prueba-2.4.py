@@ -40,7 +40,7 @@ with sync_playwright() as pw:
     # 1) Banda vieja: aviso de privacidad y Acepto
     check("aviso privacidad en Mi banda", "Política de privacidad" in p.inner_text("main"))
     p.click("[data-act=aceptoPriv]"); p.wait_for_timeout(500)
-    d = dbq(p)["bandas/u1"]; check("acepto guardado", d.get("acepto")=="p1"); check("aviso se va", "aceptoPriv" not in p.inner_html("main"))
+    d = dbq(p)["bandas/u1"]; check("acepto guardado", d.get("acepto")=="p2"); check("aviso se va", "aceptoPriv" not in p.inner_html("main"))
     # zonas ahora llega a bandas/{uid} (se arma antes de bt.set)
     p.click("[data-paso=basico]"); p.wait_for_timeout(300); p.fill("#bW", "5491199999999"); p.dispatch_event("#bW", "change"); p.wait_for_timeout(1200)
     d = dbq(p)["bandas/u1"]; check("zonas en bandas/u1", d.get("zonas")==["CABA"], d.get("zonas")); p.click("[data-act=back]"); p.wait_for_timeout(300)
@@ -83,7 +83,7 @@ with sync_playwright() as pw:
     check("nombre precargado", p3.input_value("#bN")=="La Nueva" and p3.input_value("#bI")=="lanueva")
     p3.click("[data-act=altaCrear]"); p3.wait_for_timeout(300); check("pide aceptar privacidad", "aceptá la Política" in p3.inner_text("#toast"))
     p3.check("#aPriv"); p3.click("[data-act=altaCrear]"); p3.wait_for_timeout(900)
-    db = dbq(p3); check("banda u3 creada con acepto", db.get("bandas/u3",{}).get("acepto")=="p1")
+    db = dbq(p3); check("banda u3 creada con acepto", db.get("bandas/u3",{}).get("acepto")=="p2")
     check("reclamo hecho y pre borrada", ("reclamos/"+nueva) in db and ("pre/"+nueva) not in db and ("preClave/"+nueva) not in db)
     check("toast reclamo", "Reclamaste La Nueva" in p3.inner_text("#toast"), p3.inner_text("#toast"))
     p3.screenshot(path="/tmp/pt/24-5-reclamada.png", full_page=True)
