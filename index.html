@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.5">
+<meta name="app-version" content="v0.2.6">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -246,6 +246,10 @@
   .chev{color:#6d6358}
   .pill.on,.chip.on{background:var(--accs);border-color:#8a4423;color:var(--acct)}
   .pill,.chip{background:transparent}
+  .chip.gris{color:var(--no);border-style:dashed;border-color:var(--line);opacity:.75}
+  .chip.on.fuera{background:var(--wns);border:1px dashed var(--wn);color:var(--wn)}
+  .btn.eqbl{display:block;width:100%;margin:4px 0 0;border:1px solid var(--accb);border-radius:10px;color:var(--acct);font-weight:500;text-align:center}
+  .eqley{margin:10px 0 0;line-height:2}.eqley .chip{padding:2px 8px;font-size:12px;cursor:default;pointer-events:none}
   .seg,.prog{background:#2c2620}
   .seg button.on{background:#302822;color:var(--acct)}
   .btn{background:var(--card)}
@@ -371,7 +375,9 @@ const ZALIAS0 = {"gba norte":"Buenos Aires","gba oeste":"Buenos Aires","gba sur"
 /* v0.0.16: ZALIAS se arma en aplicarConfig con las de arriba, los nombres anteriores (an) y las localidades del alcance (al). */
 const ZALIAS = Object.assign({}, ZALIAS0);
 const zk = z => String(z||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const nz = z => { z = String(z||"").trim(); return ZONAS.includes(z) ? z : (ZALIAS[zk(z)] || z); };
+/* v0.2.6: comodín "Cualquier Zona" / "Cualquier Local" en las Preferencias Lugares para tocar (shows de la banda). */
+const SH_ANY = "*";
+const nz = z => { z = String(z||"").trim(); return z===SH_ANY || ZONAS.includes(z) ? z : (ZALIAS[zk(z)] || z); };
 const zonaC = z => { const k = nz(z); return ZONA_C[k] || k; };   // v0.1.11: nombre corto si lo tiene
 /* Localidad de la banda (v0.0.16), solo si está en el alcance de su zona. */
 /* v0.0.19: géneros que la banda busca en sus fechas (Mi banda → Lo básico). Sin marcar, las fechas nuevas usan los de la banda. */
@@ -594,7 +600,11 @@ function estadoEn(b, fecha){
   return p ? p.mot : b.estado;
 }
 const disponible = (b,f) => ["disp","busca"].includes(estadoEn(b,f));
-const zonasDe = b => [...new Set([b.zona, ...b.shows.map(s=>s.zona)])];
+const zonasDe = b => [...new Set([b.zona, ...b.shows.map(s=>s.zona).filter(z=>z!==SH_ANY)])];   // v0.2.6: "Cualquier Zona" no suma zonas
+/* v0.2.6: una fila de Preferencias Lugares para tocar sirve para la zona y el tipo pedidos (con comodín) */
+const shOk = (s, z, l) => (!z || s.zona===z || s.zona===SH_ANY) && (!l || s.local===l || s.local===SH_ANY);
+const shZ = s => s.zona===SH_ANY ? "Cualquier Zona" : s.zona;
+const shL = s => s.local===SH_ANY ? "Cualquier Local" : tipoN(s.local);
 
 /* Visibilidad del equipo: la banda lo ofrece en esa zona Y quien busca también toca en esa zona */
 function equipoVisible(b, zona){
@@ -613,7 +623,7 @@ function puntuar(b){
   const zona = Q.zona || zonaDef();
   max += 25; if(zonasDe(b).includes(zona)){ pts += 25; why.push(["ok","toca en "+zona]); } else why.push(["no","no toca en "+zona]);
   // Tipo de local (10)
-  const sh = b.shows.filter(s=>(!Q.zona||s.zona===Q.zona) && (!Q.local||s.local===Q.local));
+  const sh = b.shows.filter(s=>shOk(s, Q.zona, Q.local));
   if(Q.local){ max += 10; if(sh.length){ pts += 10; why.push(["ok",tipoN(Q.local)]); } else why.push(["no","otro tipo de local"]); }
   // Disponibilidad (15)
   max += 15; if(disponible(b, Q.fecha)){ pts += 15; why.push(["ok", Q.fecha ? "libre el "+fmtF(Q.fecha) : "disponible"]); } else why.push(["no", ESTADOS[estadoEn(b,Q.fecha)]]);
@@ -633,7 +643,7 @@ function puntuar(b){
 function pasaFiltros(b){
   if(Q.zona && !zonasDe(b).includes(Q.zona)) return false;
   if(Q.generos.length && !b.generos.some(g=>Q.generos.includes(g))) return false;
-  const sh = b.shows.filter(s=>(!Q.zona||s.zona===Q.zona) && (!Q.local||s.local===Q.local));
+  const sh = b.shows.filter(s=>shOk(s, Q.zona, Q.local));
   if(Q.local && !sh.length) return false;
   if(Q.pubMin && !sh.some(s=>s.pub>=+Q.pubMin)) return false;
   if(Q.precioMax && !sh.some(s=>s.pmin<=+Q.precioMax)) return false;
@@ -799,7 +809,7 @@ function vFecha(f){
       ${f.ticket?`<div class="kv"><span>Ticket</span><b>${fmt$(f.ticket)}</b></div>`:""}
       ${f.arr?`<div class="kv"><span>Arreglo</span><b>${f.arr}% de la puerta</b></div>`:""}</div>`
     : `<div class="sec"><h2>Entrada</h2><div class="kv"><span>Ticket</span><b>${f.ticket?fmt$(f.ticket):"Gratis"}</b></div></div>`}
-    ${f.equipo.length?`<div class="sec"><h2>Equipo en el lugar</h2><div class="tags">${f.equipo.map(k=>`<span class="tag">${esc(eqN(k))}</span>`).join("")}</div></div>`:""}
+    ${f.equipo.length?`<div class="sec"><h2>Equipos que hay en el lugar</h2><div class="tags">${f.equipo.map(k=>`<span class="tag">${esc(eqN(k))}</span>`).join("")}</div></div>`:""}
     ${secLugar(f)}
     <div class="sec"><h2>Menores de edad</h2><p style="margin:0">${esc(menTxt(f.menores))}</p></div>
     ${f.nota?`<div class="sec"><h2>Nota</h2><p style="margin:0">${esc(f.nota)}</p></div>`:""}
@@ -1009,7 +1019,7 @@ function opcionesLoc(sel){
     + (cargando ? `<option disabled>${LOC.est==="error" ? "No se pudieron traer los locales" : "Buscando locales…"}</option>` : "")
     + `<option value="nuevo" ${sel==="nuevo"?"selected":""}>＋ Local nuevo</option>`;
 }
-function refrescarSelLoc(){ const s = $("#nLoc"); if(s){ s.innerHTML = opcionesLoc(s.dataset.ini || s.value); const bx = $("#boxBlF"); if(bx) bx.innerHTML = blFecha(s.value); } }   // ini: el lugar de la fecha que se edita, hasta que lo cambien
+function refrescarSelLoc(){ const s = $("#nLoc"); if(s){ s.innerHTML = opcionesLoc(s.dataset.ini || s.value); const bx = $("#boxBlF"); if(bx) bx.innerHTML = blFecha(s.value); pintarEqF(s.value, eqSel()); } }   // ini: el lugar de la fecha que se edita, hasta que lo cambien
 /* v0.0.18: el mismo formulario sirve para publicar (ed = null) y para editar una fecha propia (ed = la fecha). */
 function formPublicar(ed){
   const m = me(), o = (arr, sel) => arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
@@ -1043,7 +1053,7 @@ function formPublicar(ed){
     <p class="note" style="margin:8px 0 0">${ed ? "Tocá para quitar o agregar." : genBuscoB(m).length ? "Vienen de Mi banda → Lo básico → Géneros que buscás en tus fechas. Tocá para quitar o agregar." : "Vienen los de tu banda. Tocá para quitar o agregar; para que vengan otros, cargalos en Mi banda → Lo básico."}</p>
     <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100" value="${num(e.pub)}"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000" value="${ed ? e.ticket : ""}"></div></div>
     <div id="boxArr" ${cerr?"hidden":""}><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70" value="${num(e.arr)}"></div>
-    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(eqLugar(e.equipo)).map(([k,t])=>`<button class="chip ${e.equipo.includes(k)?"on":""}" data-fe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
+    <div id="boxEqF">${eqFechaH(selLoc, e.equipo)}</div>
     <label class="f">Nota</label><input type="text" id="nNo" maxlength="200" placeholder="Algo más que convenga saber" value="${esc(e.nota)}">
     <div class="acts" style="margin-top:24px"><button class="btn" data-act="back">Cancelar</button><button class="btn pri" data-act="publicarF">${ed ? "Guardar cambios" : "Publicar"}</button></div>`;
 }
@@ -1208,7 +1218,7 @@ function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arri
       <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>`}
     <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div>${genDetB(b).map(([t,v])=>`<div class="kv"><span>${esc(t)}</span><b>${esc(v)}</b></div>`).join("")}</div>
     ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv lkv" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="lkt">${esc(l.titulo || "Tema "+(i+1))}</span><span class="plat ${lkT(l)}">${lkN(l)} ›</span></a>`).join("")}</div>`:""}
-    ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(tipoN(s.local))}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${rangoT(s)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
+    ${b.shows.length?`<div class="sec"><h2>Preferencias Lugares para tocar</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(shZ(s))} · ${esc(shL(s))}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${rangoT(s)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
     ${!INV && (aporta.length || (b.id!==S.me && b.equipoZonas.length)) ?`<div class="sec"><h2>Equipo que aportan</h2>${pv ? pv.zonasEq : ""}${vis && aporta.length ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
     ${b.pre ? "" : `<div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>`}
@@ -1252,7 +1262,7 @@ const PASOS = [
   ["estado","Estado", b=>true, b=>ESTADOS[estadoEn(b)]],
   ["basico","Lo básico", b=>!!(b.nombre&&b.generos.length&&ZONAS.includes(b.zona)&&(b.wa||b.ig||b.mail)), b=>b.generos.slice(0,2).join(", ")+" · "+zonaB(b)],
   ["links","Tu música", b=>(b.links||[]).length>0, b=>(b.links||[]).length+" de 5 links"],
-  ["shows","Dónde tocan", b=>b.shows.length>0, b=>b.shows.length?b.shows.length+" zona"+(b.shows.length>1?"s":"")+" / local"+(b.shows.length>1?"es":""):"Sin cargar"],
+  ["shows","Preferencias Lugares para tocar", b=>b.shows.length>0, b=>b.shows.length?b.shows.length+" zona"+(b.shows.length>1?"s":"")+" / local"+(b.shows.length>1?"es":""):"Sin cargar"],
   ["equipo","Equipo", b=>b.musicos.length>0&&b.equipoZonas.length>0, b=>b.musicos.length?b.musicos.length+" equipo"+(b.musicos.length>1?"s":"")+" · "+(b.equipoZonas.join(", ")||"sin zona"):"Sin cargar"]
 ];
 /* Ticket desde/hasta: redondea a $100, respeta el tope y mantiene "hasta" ≥ "desde". */
@@ -1320,10 +1330,11 @@ function vPaso(id){
       : ""}`; }
   if(id==="shows"){ const ed = V.shEdit!=null && b.shows[V.shEdit] ? V.shEdit : null, s0 = ed!=null ? b.shows[ed] : {zona:b.zona, local:"bar", pub:"", arr:"", pmin:3000, pmax:5000};
     const stp = (idv, v) => `<div class="stp"><button type="button" class="stpb" data-stp="${idv}" data-dir="-1" aria-label="Bajar $${TICKET.paso}">−</button><input type="number" id="${idv}" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" value="${v}" inputmode="numeric"><button type="button" class="stpb" data-stp="${idv}" data-dir="1" aria-label="Subir $${TICKET.paso}">+</button></div><div class="note stpt" id="${idv}T">${fmtT(v)}</div>`;
-    h = `<h1>Dónde tocan</h1><p class="lead">Una fila por zona y tipo de local. Tocá una fila para editarla.</p>
-    <div class="sec">${b.shows.map((s,i)=>`<div class="mini${ed===i?" on":""}"><button class="bd lk2" data-shed="${i}" style="text-align:left;font-weight:400">${esc(s.zona)} · ${esc(tipoN(s.local))}<div class="note">~${s.pub} personas · ${rangoT(s)} · ${s.arr}% puerta</div></button><button class="x" data-shed="${i}" title="Editar" aria-label="Editar">✎</button><button class="x" data-del="shows" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
+    h = `<h1>Preferencias Lugares para tocar</h1><p class="lead">Una fila por zona y tipo de local. Tocá una fila para editarla.</p>
+    <div class="sec">${b.shows.map((s,i)=>`<div class="mini${ed===i?" on":""}"><button class="bd lk2" data-shed="${i}" style="text-align:left;font-weight:400">${esc(shZ(s))} · ${esc(shL(s))}<div class="note">~${s.pub} personas · ${rangoT(s)} · ${s.arr}% puerta</div></button><button class="x" data-shed="${i}" title="Editar" aria-label="Editar">✎</button><button class="x" data-del="shows" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
     <h2 style="margin:20px 0 0;font-size:17px;font-weight:500">${ed!=null?"Editando la fila "+(ed+1):"Agregar una fila"}</h2>
-    <div class="two"><div><label class="f">Zona</label><select id="sZ">${o(ZONAS.map(z=>[z,z]), s0.zona)}</select></div><div><label class="f">Local</label><select id="sL">${o(optsTL(s0.local),s0.local)}</select></div></div>
+    <div class="two"><div><label class="f">Zona</label><select id="sZ">${o((s0.local===SH_ANY ? [] : [[SH_ANY,"Cualquier Zona"]]).concat(ZONAS.map(z=>[z,z])), s0.zona)}</select></div><div><label class="f">Tipo de Local</label><select id="sL">${o((s0.zona===SH_ANY ? [] : [[SH_ANY,"Cualquier Local"]]).concat(optsTL(s0.local===SH_ANY ? "" : s0.local)),s0.local)}</select></div></div>
+    <p class="note" style="margin:6px 0 0">“Cualquier Zona” y “Cualquier Local” no van juntos en la misma fila.</p>
     <div class="two"><div><label class="f">Público aprox.</label><input type="number" id="sP" min="1" value="${s0.pub}" placeholder="80"></div><div><label class="f">% de la puerta</label><input type="number" id="sA" min="0" max="100" value="${s0.arr}" placeholder="70"></div></div>
     <div class="two"><div><label class="f">Ticket desde</label>${stp("sMin", redT(s0.pmin))}</div><div><label class="f">Ticket hasta</label>${stp("sMax", redT(s0.pmax))}</div></div>
     <p class="note">De a $${TICKET.paso}, de ${TICKET.min ? fmt$(TICKET.min) : "Entrada libre ($0)"} a ${fmt$(TICKET.max)}.</p>
@@ -1347,7 +1358,7 @@ function vPaso(id){
     $("#main").innerHTML = formPublicar(ed); $("#actin").innerHTML = "";
     document.querySelectorAll('[name=tipo]').forEach(r=>r.onchange=()=>{ const c=document.querySelector('[name=tipo]:checked').value==="cerrada"; $("#boxLib").hidden=c; $("#boxArr").hidden=c; });
     $("#nLoc").onchange=()=>{ const v=$("#nLoc").value; delete $("#nLoc").dataset.ini; $("#boxNuevo").hidden=v!=="nuevo"; $("#boxZona").hidden=!!v&&v!=="nuevo";
-      $("#boxBlF").innerHTML = blFecha(v); if(!ed && v && v!=="nuevo") usarBL(true); };   // v0.1.6: al publicar, el equipo viene del backline
+      $("#boxBlF").innerHTML = blFecha(v); pintarEqF(v, eqSel()); if(!ed && v && v!=="nuevo") usarBL(true); };   // v0.1.6: al publicar, el equipo viene del backline
     $("#nMe").onchange=()=>{ $("#boxHora").hidden=$("#nMe").value!=="hasta"; };
     return; }
   const pie = V.alta ? (id==="estado" ? `<button class="btn pri" data-act="altaSig">Siguiente</button>` : `<button class="btn" data-act="altaAtras">‹ Atrás</button><button class="btn pri" data-act="altaCrear">Crear mi banda</button>`)
@@ -1363,6 +1374,12 @@ function vPaso(id){
   document.querySelectorAll("[data-apo]").forEach(c=>c.onchange=()=>{ b.musicos[c.dataset.apo].ap=c.checked; save(); });
   document.querySelectorAll("[data-lktit]").forEach(c=>c.onchange=()=>{ const l=b.links[+c.dataset.lktit]; if(l){ l.titulo=c.value.trim().slice(0,100); save(); } });
   ["sMin","sMax"].forEach(k=>{ const el=$("#"+k); if(el) el.onchange=()=>fijaT(k, el.value); });
+  // v0.2.6: con "Cualquier…" elegido en un campo, el otro no ofrece su "Cualquier…"
+  { const z = $("#sZ"), l = $("#sL"); if(z && l){
+    const pon = (sel, txt, on) => { const o = [...sel.options].find(x=>x.value===SH_ANY);
+      if(on && !o){ const n = document.createElement("option"); n.value = SH_ANY; n.textContent = txt; sel.insertBefore(n, sel.firstChild); }
+      if(!on && o) o.remove(); };
+    z.onchange = l.onchange = ()=>{ pon(l, "Cualquier Local", z.value!==SH_ANY); pon(z, "Cualquier Zona", l.value!==SH_ANY); }; } }
 }
 
 /* ================== Modo real: Firebase (etapa 2.1) ================== */
@@ -1609,7 +1626,7 @@ function bandaDe(id, d){
   ["generos","shows","pausas","equipoZonas","subz"].forEach(k=>{ if(!Array.isArray(b[k])) b[k] = []; });
   b.subz = b.subz.filter(x=>typeof x==="string").slice(0, SZ_MAX);   // v0.1.3: solo las visibles llegan acá
   if(!ESTADOS[b.estado]) b.estado = "disp";
-  b.shows = b.shows.filter(s=>s && typeof s.local==="string" && TL_RE.test(s.local));   // v0.1.7: tipos administrables
+  b.shows = b.shows.filter(s=>s && typeof s.local==="string" && (TL_RE.test(s.local) || s.local===SH_ANY));   // v0.1.7: tipos administrables
   normLinks(b); normZB(b);   // v0.0.14: zonas viejas del GBA → "Buenos Aires"
   return b;
 }
@@ -2543,7 +2560,7 @@ const cfgActual = () => ({ticket: {paso:TICKET.paso, min:TICKET.min, max:TICKET.
   ...(CONFIG && Array.isArray(CONFIG.tiposL) && CONFIG.tiposL.length ? {tiposL: CONFIG.tiposL} : {})});   // v0.1.7: ni los tipos de local
 function hojaCfgT(fab){
   const t = fab ? TICKET0 : TICKET;
-  abrirHoja(`<h3>Tickets</h3><p class="note" style="margin-top:-6px">Valen para Dónde tocan, Publicar fecha y el filtro de Buscar. 0 = Entrada libre.</p>
+  abrirHoja(`<h3>Tickets</h3><p class="note" style="margin-top:-6px">Valen para Preferencias Lugares para tocar, Publicar fecha y el filtro de Buscar. 0 = Entrada libre.</p>
     <div class="two"><div><label class="f">De a ($)</label><input type="number" id="cP" min="1" step="1" value="${t.paso}"></div><div><label class="f">Mínimo ($)</label><input type="number" id="cMi" min="0" step="1" value="${t.min}"></div></div>
     <label class="f">Tope ($)</label><input type="number" id="cMa" min="1" step="1" value="${t.max}">
     <label class="f">Aviso si cargan menos del mínimo</label><input type="text" id="cAMi" maxlength="140" value="${esc(t.avMin)}">
@@ -2560,11 +2577,11 @@ function hojaCfgE(fab){
   const guard = CAT.map(x=>x.k), copia = x => Object.assign({}, x, {u: x.u ? x.u.slice() : ["", ""], cu: !!x.c, gd: true});
   CFGE = fab ? catFab(null).map(copia).concat(CAT.filter(x=>!CAT0.some(y=>y.k===x.k)).map(x=>Object.assign(copia(x), {oc:true})))
     : CAT.map(copia);
-  abrirHoja(`<h3>Catálogo de equipos</h3><p class="note" style="margin-top:-6px">Una sola lista para las bandas y los locales. <b>Banda</b>: Mi banda → Equipo y "Necesito que aporten" en Buscar. <b>Local</b>: ${BL_TIT} de los locales y "Equipo en el lugar" de las fechas. Hasta ${CAT_MAX}, en este orden.</p>
+  abrirHoja(`<h3>Catálogo de equipos</h3><p class="note" style="margin-top:-6px">Una sola lista para las bandas y los locales. <b>Banda</b>: Mi banda → Equipo y "Necesito que aporten" en Buscar. <b>Local</b>: ${BL_TIT} de los locales y "Equipos que hay en el lugar" de las fechas. Hasta ${CAT_MAX}, en este orden.</p>
     <div id="cfgEL"></div>
     <div class="acts" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" data-act="cfgAddE">＋ Agregar equipo</button></div>
     <datalist id="cfgEG">${[...new Set(CAT.map(x=>x.g).concat([BL_BAT]).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join("")}</datalist>
-    <label class="f">Aclaración general (debajo de la lista en Mi banda → Equipo y en "Equipo en el lugar")</label><textarea id="cEN" rows="3" maxlength="${EQ_NOTA_MAX}">${esc(fab ? EQ_NOTA0 : EQ_NOTA)}</textarea>
+    <label class="f">Aclaración general (debajo de la lista en Mi banda → Equipo y en "Equipos que hay en el lugar")</label><textarea id="cEN" rows="3" maxlength="${EQ_NOTA_MAX}">${esc(fab ? EQ_NOTA0 : EQ_NOTA)}</textarea>
     <p class="note" style="margin:8px 0 0">Cambiar un nombre no afecta lo cargado. Un equipo que ya se guardó no se borra: se <b>oculta</b> (lo que ya lo tiene lo conserva y lo sigue mostrando, pero no se ofrece para cargar nuevos). Lo mismo pasa si le sacás la tilde Banda o Local. La cantidad y la aclaración de cada equipo se ven en ${BL_TIT}.</p>
     <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cfgFabE">Valores de fábrica</button><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgE">Guardar</button></div>`);
   pintarCfgE();
@@ -3563,7 +3580,7 @@ const ACTS514 = {
 };
 /* ================== v0.1.7: Configuraciones → Tipos de local ==================
    config/general.tiposL = [{k, n, d, oc}] (hasta 20, en este orden). Clave fija (renombrar no cambia lo cargado); quitar uno
-   que ya se guardó = ocultarlo (oc: true): los locales, fechas, filas de "Dónde tocan" y experiencias que lo tienen lo
+   que ya se guardó = ocultarlo (oc: true): los locales, fechas, filas de "Preferencias Lugares para tocar" y experiencias que lo tienen lo
    conservan y se puede volver a mostrar; no se ofrece para cargar nuevos. Uno agregado y sin guardar se puede borrar. */
 let CFGTL = [];
 const usoTL = k => ({l: (S.locales||[]).filter(x=>x.tipo===k).length, b: (S.bandas||[]).filter(b=>!b.pre && (b.shows||[]).some(s=>s.local===k)).length,
@@ -3572,7 +3589,7 @@ function hojaCfgTL(fab){
   const guard = Object.keys(LOCALES);
   CFGTL = fab ? LOCALES0.map(x=>({k:x.k, n:x.n, d:x.d, oc:false, g:true})).concat(guard.filter(k=>!LOCALES0.some(x=>x.k===k)).map(k=>({k, n:TL_N[k], d:tlD(k), oc:true, g:true})))
     : guard.map(k=>({k, n:TL_N[k], d:tlD(k), oc:LOC_OC.has(k), g:true}));
-  abrirHoja(`<h3>Tipos de local</h3><p class="note" style="margin-top:-6px">Los que se eligen en los locales, al publicar una fecha, en "Dónde tocan" de cada banda y en el filtro de Buscar. Hasta 20, en este orden.</p>
+  abrirHoja(`<h3>Tipos de local</h3><p class="note" style="margin-top:-6px">Los que se eligen en los locales, al publicar una fecha, en "Preferencias Lugares para tocar" de cada banda y en el filtro de Buscar. Hasta 20, en este orden.</p>
     <div id="cfgTLL"></div>
     <div class="acts" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" data-act="cfgAddTL">＋ Agregar tipo</button></div>
     <p class="note" style="margin:8px 0 0">Cambiar un nombre no afecta lo cargado. Un tipo que ya se usó no se borra: se <b>oculta</b> (lo que ya lo tiene lo conserva y lo sigue mostrando, pero no se ofrece para cargar nuevos). Las experiencias de los locales se comparan dentro de cada tipo.</p>
@@ -3695,15 +3712,38 @@ function blSec(l){
 }
 function blFecha(lid){
   const l = lid && lid!=="nuevo" && loc(lid); if(!l) return "";
-  const hay = l.blE==="si" && (l.bl||[]).length;
-  return `<div class="sec" style="margin-top:10px"><p class="bltit" style="margin-top:0">${BL_TIT} de ${esc(l.nombre)}</p>${blCuerpo(l)}
-    ${hay ? `<button class="btn sm" style="margin-top:10px" data-act="usarBL">Marcar “Equipo en el lugar” según el backline</button>` : ""}
-    <p class="note" style="margin:8px 0 0">${hay ? "“Equipo en el lugar” (más abajo) se ajusta para esta fecha. " : ""}Para cambiarlo en el local: Mejores locales → ${esc(l.nombre)} → ${(l.blE||"nc")==="nc" ? "Cargar" : "Editar"} ${BL_TIT}.</p></div>`;
+  return `<div class="sec" style="margin-top:10px"><p class="bltit" style="margin-top:0">${BL_TIT} de ${esc(l.nombre)}</p>${blCuerpo(l)}</div>`;   // v0.2.6: botón y leyenda, en "Equipos que hay en el lugar:"
+}
+/* v0.2.6: "Equipos que hay en el lugar:" de la fecha según el BACKLINE/Técnica del local (si el local lo tiene cargado:
+   Ofrece / No ofrece). Los del backline vienen marcados (se pueden desmarcar); los que no figuran salen grises y marcarlos
+   pide confirmación (quedan "fuera": amarillos punteados); tocar uno de esos lo vuelve a gris. Sin local o Sin datos: normal. */
+const blConoce = l => !!l && (l.blE==="si" || l.blE==="no");
+const blKs = l => l && l.blE==="si" ? (l.bl||[]).map(i=>i.k) : [];
+const eqSel = () => [...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe);
+const EQF_TIT = "Equipos que hay en el lugar";
+function eqFechaH(lid, sel){
+  const l = lid && lid!=="nuevo" && loc(lid), con = blConoce(l), ks = blKs(l);
+  const chip = ([k,t]) => { const on = sel.includes(k), bl = !con || ks.includes(k);
+    return `<button class="chip${on ? " on" : ""}${bl ? "" : on ? " fuera" : " gris"}" data-fe="${esc(k)}"${bl ? "" : ` data-fuera="1"`}>${esc(t)}</button>`; };
+  const camino = l ? `ir a 'Mejores Locales' → '${esc(l.nombre)}' → '${BL_TIT}'.` : "";
+  return `<label class="f">${EQF_TIT}:</label>
+    ${con ? `<button class="btn eqbl" data-act="usarBL">Marcar '${EQF_TIT}'</button>` : ""}
+    ${l ? `<p class="note" style="margin:6px 0 10px">${con ? `'${EQF_TIT}' se ajusta según Backline. Para cambiarlo en el Local: ` : `El Local no tiene cargado su '${BL_TIT}'. Para cargarlo: `}${camino}</p>` : ""}
+    <div class="chips">${Object.entries(eqLugar(sel)).map(chip).join("")}</div>
+    ${con ? `<p class="note eqley"><span class="chip on">Naranja</span> figura en el Backline · <span class="chip gris">Gris</span> no figura (tocá para marcarlo) · <span class="chip on fuera">Amarillo</span> marcado sin figurar</p>` : ""}
+    <p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>`;
+}
+function pintarEqF(lid, sel){ const bx = $("#boxEqF"); if(bx) bx.innerHTML = eqFechaH(lid, sel); }
+/* Equipo que no figura en el Backline: 1 toque = confirmar; si ya está marcado, vuelve a gris. */
+function eqFuera(t){
+  if(t.classList.contains("on")){ t.classList.remove("on", "fuera"); t.classList.add("gris"); return; }
+  preguntar(`En el Backline del Local no aparece '${t.textContent}', ¿Estás seguro de querer marcarlo como Disponible?`, "Cancelar", "Marcar como Disponible",
+    ()=>{ t.classList.remove("gris"); t.classList.add("on", "fuera"); });
 }
 function usarBL(auto){
-  const s = $("#nLoc"), l = s && loc(s.value); if(!l || l.blE!=="si" || !(l.bl||[]).length) return;
-  const ks = l.bl.map(i=>i.k); document.querySelectorAll("[data-fe]").forEach(x=>x.classList.toggle("on", ks.includes(x.dataset.fe)));
-  toast(auto ? "“Equipo en el lugar” vino marcado según el backline del local: ajustalo para esta fecha" : "Equipo marcado según el backline del local");
+  const s = $("#nLoc"), l = s && loc(s.value); if(!blConoce(l)) return;
+  pintarEqF(s.value, blKs(l));
+  toast(!blKs(l).length ? `El local no ofrece equipos en su ${BL_TIT}: “${EQF_TIT}” quedó sin marcar` : auto ? `“${EQF_TIT}” vino marcado según el backline del local: ajustalo para esta fecha` : `“${EQF_TIT}” marcado según el backline del local`);
 }
 /* Formulario (hoja del local): BLF = equipos agregados; BLM = lista para agregar abierta; BLSE = estado si no hay equipos */
 let BLF = [], BL0 = [], BLM = false, BLSE = "nc";
@@ -3928,6 +3968,7 @@ document.addEventListener("click", e=>{
   else if(d.segfl){ segFL=d.segfl; render(); }
   else if(d.star){ expN=+d.star; document.querySelectorAll("[data-star]").forEach(x=>x.classList.toggle("on", +x.dataset.star<=expN)); }
   else if(d.segf){ segF=d.segf; render(); }
+  else if(d.fe && d.fuera){ eqFuera(t); }   // v0.2.6
   else if(d.fg||d.fe||d.pg){ t.classList.toggle("on"); }
   else if(d.sumar && MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) sumarReal(f, d.sumar); }
   else if(d.descartar){ const f=S.fechas.find(x=>x.id===V.fecha); if(!f) return; if(MODO==="real") descartarReal(f, d.descartar); else { f.post=f.post.filter(x=>x!==d.descartar); save(); toast("Postulación descartada"); render(); } }
@@ -3997,6 +4038,7 @@ document.addEventListener("click", e=>{
     else if(a==="lkCancel"){ V.lkEdit=null; render(); }
     else if(a==="addShow" || a==="shGuardar"){ const p=+$("#sP").value, mi=redT($("#sMin").value), mx=redT($("#sMax").value);
       if(!(p>0)) return toast("Completá el público aproximado");
+      if($("#sZ").value===SH_ANY && $("#sL").value===SH_ANY) return toast("“Cualquier Zona” y “Cualquier Local” no van juntos: elegí una zona o un tipo de local");
       const fila={zona:$("#sZ").value,local:$("#sL").value,pub:Math.round(p),pmin:Math.min(mi,mx),pmax:Math.max(mi,mx),arr:Math.min(100,Math.max(0,+$("#sA").value||0))};
       if(a==="shGuardar"){ if(!b.shows[V.shEdit]) return; b.shows[V.shEdit]=fila; V.shEdit=null; toast("Fila actualizada"); } else b.shows.push(fila);
       save(); render(); }
