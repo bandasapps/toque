@@ -63,6 +63,11 @@ rules_version = '2';
 // v0.1.8: nombre de la zona hasta 60 caracteres (zonaOk; antes 40). reglasVer pasa a 25.
 // v0.1.11: la banda puede guardar genTrib y genCov (detalle de "[Tributo] / [Homenaje]" y "[Covers]": artistas o géneros,
 // texto hasta 120, opcionales). Las zonas de config/general pueden tener c (nombre corto; sin cambio de reglas). reglasVer pasa a 26.
+// v0.2.0 (Etapa D): BACKLINE/Técnica con resguardo de la administración. Locales con blP opcional (quién cargó el backline:
+// 'a' administración, 'b' una banda) y blA opcional ({bl, blE, blN}: los originales de la administración). Una banda que
+// cambia el backline lo deja 'b' y, si era de la administración sin resguardo, guarda blA con lo que había (en el mismo
+// guardado); si no cambia el backline, no toca blP ni blA. Solo un administrador pone 'a', cambia o borra blA (restaurar).
+// Al crear: sin blA y, si no es administrador, sin 'a'. No entran en la copia de cada edición (datosLocal). reglasVer pasa a 27.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -210,8 +215,25 @@ service cloud.firestore {
     function tipoLOk(t) {
       return t is string && t.matches('^[a-z0-9]{1,24}$');
     }
+    // v0.2.0: originales de la administración (blA) y quién cargó el backline (blP).
+    function blAOk(x) {
+      return x is map && x.keys().hasOnly(['bl','blE','blN']) && x.keys().hasAll(['bl','blE','blN'])
+        && x.bl is list && x.bl.size() <= 20 && x.blE in ['nc','si','no'] && texto(x.blN, 300);
+    }
+    function blCopia(a) {
+      return {'bl': a.get('bl', []), 'blE': a.get('blE', 'nc'), 'blN': a.get('blN', '')};
+    }
+    // Una banda (no administradora) que edita el local: si el backline no cambia, blP y blA quedan igual; si cambia, queda
+    // 'b' y blA igual, salvo que el que había fuera de la administración sin resguardo: entonces blA = lo que había.
+    function blBandaOk(n, a) {
+      return (blCopia(n) == blCopia(a) && n.get('blP', '') == a.get('blP', '') && n.get('blA', null) == a.get('blA', null))
+        || (blCopia(n) != blCopia(a) && n.get('blP', '') == 'b'
+            && ((a.get('blP', '') == 'a' && a.get('blA', null) == null)
+                ? n.get('blA', null) == blCopia(a)
+                : n.get('blA', null) == a.get('blA', null)));
+    }
     function localValido(d) {
-      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN','barrio','dir'])
+      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN','barrio','dir','blP','blA'])
         && d.keys().hasAll(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
         && texto(d.nombre, 80) && d.nombre.size() > 0
         && zonaOk(d.zona)
@@ -221,6 +243,7 @@ service cloud.firestore {
         && d.comida in ['comida','bebida','nc'] && d.acceso in ['si','no','nc'] && d.bano in ['si','no','nc']
         && d.get('bl', []) is list && d.get('bl', []).size() <= 20
         && d.get('blE', 'nc') in ['nc','si','no'] && texto(d.get('blN', ''), 300)
+        && (!('blP' in d) || d.blP in ['a','b']) && (!('blA' in d) || blAOk(d.blA))
         && d.por == request.auth.uid && texto(d.ver, 40)
         && d.actualizada == request.time;
     }
@@ -311,13 +334,15 @@ service cloud.firestore {
       allow create: if tieneBanda() && localValido(request.resource.data)
                     && request.resource.data.creador == request.auth.uid && request.resource.data.ver == ''
                     && request.resource.data.creado == request.time
-                    && !request.resource.data.keys().hasAny(['oculto','ocultoPor','ocultoCuando']);
+                    && !request.resource.data.keys().hasAny(['oculto','ocultoPor','ocultoCuando','blA'])
+                    && (esAdmin() || request.resource.data.get('blP', 'b') == 'b');
       // Editar: la copia nueva (ver) tiene que existir al final del lote y guardar los datos de antes del cambio.
       allow update: if tieneBanda() && localValido(request.resource.data)
                     && request.resource.data.creador == resource.data.creador
                     && request.resource.data.creado == resource.data.creado
                     && request.resource.data.ver != resource.data.ver
                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['oculto','ocultoPor','ocultoCuando'])
+                    && (esAdmin() || blBandaOk(request.resource.data, resource.data))
                     && getAfter(/databases/$(database)/documents/locales/$(lid)/versiones/$(request.resource.data.ver)).data.antes == datosLocal(resource.data);
       // v0.0.12: ocultar / volver a mostrar: solo un administrador y solo esos tres campos.
       allow update: if esAdmin()
@@ -383,7 +408,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if ingresado() && v == '26';
+      allow get: if ingresado() && v == '27';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {

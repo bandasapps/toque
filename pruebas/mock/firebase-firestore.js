@@ -1,6 +1,9 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.2.0 (Etapa D): reglasVer/27; locales con blP ('a'/'b') y blA ({bl, blE, blN}); una banda no admin solo puede guardar
+// blA = lo que había si el backline era 'a' sin resguardo (y queda 'b'); si no cambia el backline, no toca blP ni blA.
+// v0.1.11: reglasVer/26 (la marca se actualizó acá en la v0.2.0).
 // v0.1.8: reglasVer/25 (nombre de la zona hasta 60).
 // v0.1.7: reglasVer/24; tipos de local como clave [a-z0-9]{1,24} (locales, fechas, reseñas); barrio y dir en locales (en la copia); tiposL en config.
 // v0.1.1 (5.1a): reglasVer/21; fotos en bandas/{uid}/fotos/{f1..f4} (solo la banda; borrar también admin; con __REGLAS_VIEJAS, sin permiso) y fotoP en bandas.
@@ -29,7 +32,7 @@ const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) ret
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/25")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/27")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -61,7 +64,7 @@ function check(before, after, ops){
       if(!admin || typeof nv.oculto!=="boolean" || nv.ocultoPor!==uid) throw perm("ocultar local");
     } else if(col==="locales" && !sub && o.op!=="delete"){
       const keys = ['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'];
-      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir'];   // v0.1.6: backline (opcional); v0.1.7: barrio y dirección
+      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir','blP','blA'];   // v0.1.6: backline (opcional); v0.1.7: barrio y dirección; v0.2.0: blP/blA
       if(keys.some(k=>!(k in nv)) || Object.keys(nv).some(k=>!keys.includes(k) && !OC.includes(k) && !BLK.includes(k))) throw perm("local campos");
       if(nv.bl!==undefined && (!Array.isArray(nv.bl) || nv.bl.length>20)) throw perm("local bl");
       if(nv.blE!==undefined && !['nc','si','no'].includes(nv.blE)) throw perm("local blE");
@@ -71,6 +74,15 @@ function check(before, after, ops){
       if(nv.dir!==undefined && (typeof nv.dir!=="string" || nv.dir.length>120)) throw perm("local dir");
       if((!old && OC.some(k=>k in nv)) || cambia.some(k=>OC.includes(k))) throw perm("oculto en edicion");
       if(nv.por!==uid) throw perm("local por");
+      // v0.2.0: resguardo del backline de la administración
+      if(nv.blP!==undefined && !['a','b'].includes(nv.blP)) throw perm("local blP");
+      if(nv.blA!==undefined && (typeof nv.blA!=="object" || Object.keys(nv.blA).sort().join()!=="bl,blE,blN" || !Array.isArray(nv.blA.bl))) throw perm("local blA");
+      const cp = x => JSON.stringify({bl: x.bl===undefined ? [] : x.bl, blE: x.blE===undefined ? 'nc' : x.blE, blN: x.blN===undefined ? '' : x.blN});
+      if(!old && (nv.blA!==undefined || (!admin && nv.blP==='a'))) throw perm("local crear blA/blP");
+      if(old && !admin){ const igual = cp(nv)===cp(old), J = v => JSON.stringify(v===undefined ? null : v);
+        if(igual && (nv.blP!==old.blP || J(nv.blA)!==J(old.blA))) throw perm("blP/blA sin cambiar el backline");
+        if(!igual){ if(nv.blP!=='b') throw perm("blP tiene que ser b");
+          const debe = old.blP==='a' && old.blA===undefined ? cp(old) : J(old.blA); if(J(nv.blA)!==debe) throw perm("blA distinto"); } }
       if(!old && (nv.creador!==uid || nv.ver!=="")) throw perm("local crear");
       if(old){ if(nv.ver===old.ver) throw perm("local ver"); const v = after["locales/"+id+"/versiones/"+nv.ver]; if(!v) throw perm("local sin copia");
         const ks = ['nombre','zona','tipo','ig','carta','comida','acceso','bano']; if(ks.some(k=>v.antes[k]!==old[k])) throw perm("copia distinta");
