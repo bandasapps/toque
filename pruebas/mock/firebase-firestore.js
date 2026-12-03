@@ -5,7 +5,7 @@
 // v0.1.7: reglasVer/24; tipos de local como clave [a-z0-9]{1,24} (locales, fechas, reseñas); barrio y dir en locales (en la copia); tiposL en config.
 // v0.1.1 (5.1a): reglasVer/21; fotos en bandas/{uid}/fotos/{f1..f4} (solo la banda; borrar también admin; con __REGLAS_VIEJAS, sin permiso) y fotoP en bandas.
 // v0.1.0: reglasVer/20; cancelada en fechas (no se descancela; con __REGLAS_VIEJAS, sin permiso) y no se postula a una cancelada.
-// v0.0.19: reglasVer/19 y genBusco en bandas (no con __REGLAS_VIEJAS).
+// v0.0.19: reglasVer/19 y genBusco en bandas (no con __REGLAS_VIEJAS). v0.1.11: genTrib y genCov en bandas.
 // v0.0.18: fechas con cambio; serverTimestamp también dentro de mapas; update quita los deleteField. Desde v0.0.13: deleteField, campos de bandas (bandaValida), config (solo admin) y reglasVer; window.__REGLAS_VIEJAS simula
 // Desde v0.0.14: usuarios/{uid} (solo la propia cuenta; con __REGLAS_VIEJAS, sin permiso).
 // Desde v0.0.16: reglasVer/16, localidad en bandas (no con __REGLAS_VIEJAS) y ocAviso en config.
@@ -93,8 +93,8 @@ function check(before, after, ops){
         || Object.keys(nv).some(k=>!['d','w','h','subida'].includes(k)) || typeof nv.d!=="string" || nv.d.length>950000
         || !Number.isInteger(nv.w) || !Number.isInteger(nv.h) || nv.w<1 || nv.h<1 || nv.w>1080 || nv.h>1080 || !nv.subida))) throw perm("fotos");
       continue; }
-    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP','subz'];
-      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad" || k==="genBusco" || k==="fotoP" || k==="subz")));
+    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP','subz','genTrib','genCov'];
+      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad" || k==="genBusco" || k==="fotoP" || k==="subz" || k==="genTrib" || k==="genCov")));
       if(nv.subz!==undefined && (!Array.isArray(nv.subz) || nv.subz.length > 3)) throw perm("subz");
       if(nv.fotoP!==undefined && !['f1','f2','f3','f4'].includes(nv.fotoP)) throw perm("fotoP");
       if(bad.length) throw perm("banda campos " + bad.join(","));

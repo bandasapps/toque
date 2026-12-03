@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.1.10">
+<meta name="app-version" content="v0.1.11">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -265,6 +265,8 @@
   .login .seg{margin-top:18px}
   .busco{background:none;border:0;color:var(--mut);font:inherit;font-size:14px;line-height:1.15;padding:4px 0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;display:flex;flex-direction:column;align-items:flex-start;text-align:left}
   .busco small{font-size:11px;color:var(--mut)}
+  .busco.viendo{max-width:96px}.busco.viendo u{white-space:normal;font-size:12px;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.busco.viendo.todo u{font-size:14px;font-weight:600;color:var(--acc)}
+  .ztag{color:var(--mut);font-weight:400;font-size:.85em;margin-left:6px;white-space:nowrap}
   .hd:has(.busco){gap:8px}.hd:has(.busco) .demo{padding:2px 6px;letter-spacing:.03em}
   .busco u{max-width:100%;overflow:hidden;text-overflow:ellipsis;color:var(--ink);text-decoration-color:var(--acc);text-underline-offset:3px}
   .demo{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--wn);border:1px solid #6b5020;border-radius:999px;padding:2px 8px}
@@ -344,6 +346,8 @@ const ZONAS0 = [{z:"CABA",d:"Ciudad Autónoma de Buenos Aires",al:[]},{z:"Buenos
   {z:"La Plata",d:"y alrededores",al:["Berisso","Ensenada","City Bell"]},{z:"Rosario",d:"y alrededores",al:["Granadero Baigorria","Villa Gobernador Gálvez","Pérez"]},
   {z:"Funes",d:"y alrededores",al:["Roldán"]}];
 const ZONAS = ZONAS0.map(x=>x.z), ZONA_D = Object.fromEntries(ZONAS0.map(x=>[x.z, x.d])), ZONA_AL = Object.fromEntries(ZONAS0.map(x=>[x.z, x.al.slice()]));
+/* v0.1.11: nombre corto opcional de cada zona (c en config/general.zonas): se usa en "Busco en" y en [zona] con Viendo: TODO. */
+const ZONA_C = {}, ZC_MAX = 20;
 /* Zonas de antes de la v0.0.14: las del GBA pasan a "Buenos Aires"; las que no están en la lista (ej. "Interior") quedan como
    estaban: se ven, pero no entran en ningún filtro y la banda tiene que elegir una zona nueva en "Lo básico". */
 const ZALIAS0 = {"gba norte":"Buenos Aires","gba oeste":"Buenos Aires","gba sur":"Buenos Aires","gba":"Buenos Aires"};
@@ -351,6 +355,7 @@ const ZALIAS0 = {"gba norte":"Buenos Aires","gba oeste":"Buenos Aires","gba sur"
 const ZALIAS = Object.assign({}, ZALIAS0);
 const zk = z => String(z||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const nz = z => { z = String(z||"").trim(); return ZONAS.includes(z) ? z : (ZALIAS[zk(z)] || z); };
+const zonaC = z => { const k = nz(z); return ZONA_C[k] || k; };   // v0.1.11: nombre corto si lo tiene
 /* Localidad de la banda (v0.0.16), solo si está en el alcance de su zona. */
 /* v0.0.19: géneros que la banda busca en sus fechas (Mi banda → Lo básico). Sin marcar, las fechas nuevas usan los de la banda. */
 const genBuscoB = b => ((b && b.genBusco) || []).filter(g=>GENEROS.includes(g)).slice(0,16);
@@ -366,6 +371,12 @@ function normZB(b){ const a = JSON.stringify([b.zona, b.shows, b.equipoZonas]);
 let BUSCO = null;
 const enBusco = z => !BUSCO || BUSCO.includes(z);
 const bandaEnBusco = b => !BUSCO || zonasDe(b).some(z=>BUSCO.includes(z));
+/* v0.1.11: "Viendo": misma Zona de Búsqueda (por defecto) o TODO. Con TODO se ven bandas de cualquier zona en Buscar y Músicos
+   (para conocerlas y escuchar su música); Fechas, locales y Publicar una fecha siguen usando solo "Busco en". Se recuerda en el dispositivo. */
+const VIENDO_KEY = "toque_viendo";
+let VIENDO = (()=>{ try{ return localStorage.getItem(VIENDO_KEY)==="todo" ? "todo" : "busco"; }catch(e){ return "busco"; } })();
+const bandaVis = b => VIENDO==="todo" || bandaEnBusco(b);
+const zTag = b => VIENDO==="todo" && b && b.zona ? `<span class="ztag">[${esc(zonaC(b.zona))}]</span>` : "";
 const zonaDef = () => { const m = me(); return enBusco(m.zona) ? m.zona : BUSCO[0]; };
 const enTus = () => BUSCO && BUSCO.length < ZONAS.length ? " en " + (BUSCO.length===1 ? BUSCO[0] : "tus zonas") : "";
 /* v0.1.7: tipos de local administrables (Administración → Configuraciones → Tipos de local, config/general.tiposL =
@@ -389,7 +400,15 @@ function aplicarTL(l){
   LOCALES0.forEach(x=>pon(x, true));   // los de fábrica siempre existen (ocultos si no están)
 }
 aplicarTL(null);
-const GENEROS = ["Rock","Pop","Indie","Punk","Metal","Stoner","Blues","Funk","Reggae","Ska","Cumbia","Jazz","Folk","Tango","Hip hop","Electrónica"];
+const GENEROS = ["Rock","Pop","Indie","Punk","Metal","Stoner","Blues","Funk","Reggae","Ska","Cumbia","Jazz","Folk","Tango","Hip hop","Electrónica","[Tributo] / [Homenaje]","[Covers]"];
+/* v0.1.11: Tributo / Homenaje y Covers piden detallar artistas o géneros (genTrib / genCov en la banda, hasta 120). */
+const G_TRIB = "[Tributo] / [Homenaje]", G_COV = "[Covers]", GD_MAX = 120;
+const GEN_DET = [[G_TRIB, "genTrib", "Tributo / Homenaje a…", "Artistas o géneros (ej. Soda Stereo)"], [G_COV, "genCov", "Covers de…", "Artistas o géneros (ej. rock nacional de los 80)"]];
+const genDetB = b => GEN_DET.filter(([g,k])=>b.generos.includes(g) && String(b[k]||"").trim()).map(([g,k,t])=>[t, String(b[k]).trim().slice(0,GD_MAX)]);
+function genDetH(b){
+  return GEN_DET.filter(([g])=>b.generos.includes(g)).map(([g,k,t,ph])=>`<label class="f">${esc(t)}</label><input type="text" id="bGD_${k}" data-gd="${k}" maxlength="${GD_MAX}" placeholder="${esc(ph)}" value="${esc(b[k]||"")}">`).join("");
+}
+function onGenDet(b){ document.querySelectorAll("[data-gd]").forEach(el=>el.onchange=()=>{ b[el.dataset.gd] = el.value.replace(/\s+/g," ").trim().slice(0,GD_MAX); save(); }); }
 const ESTADOS = {disp:"Disponible",vac:"De vacaciones",grab:"Grabando disco",inac:"Inactiva",busca:"Buscando músico"};
 const INSTR = ["Voz","Guitarra","Bajo","Batería","Teclados","Vientos","Percusión","DJ / Máquinas"];
 /* v0.0.5: lista de Equipo. Se guarda la clave; EQ_VIEJO traduce las claves de antes (instrumentos / PA).
@@ -589,10 +608,11 @@ function aplicarConfig(c){
   // v0.0.14 (4.1a): zonas. v0.0.16 (4.1c): con alcance (al) y nombres anteriores (an); se editan en Administración → Configuraciones.
   const tl = (l, n, m) => Array.isArray(l) ? [...new Set(l.filter(y=>typeof y==="string" && y.trim()).map(y=>y.trim().slice(0,m||40)))].slice(0,n) : [];
   const zl = c && Array.isArray(c.zonas) ? c.zonas.filter(x=>x && typeof x.z==="string" && x.z.trim()).slice(0,30)
-    .map(x=>({z:x.z.trim().slice(0,60), d: typeof x.d==="string" ? x.d.slice(0,60) : "", al: tl(x.al, ZAL_MAX), an: tl(x.an, 20, 60)})) : [];
+    .map(x=>({z:x.z.trim().slice(0,60), c: typeof x.c==="string" ? x.c.trim().slice(0,ZC_MAX) : "", d: typeof x.d==="string" ? x.d.slice(0,60) : "", al: tl(x.al, ZAL_MAX), an: tl(x.an, 20, 60)})) : [];
   const zs = zl.length ? zl : ZONAS0;
   ZONAS.splice(0, ZONAS.length, ...zs.map(x=>x.z));
   Object.keys(ZONA_D).forEach(k=>delete ZONA_D[k]); zs.forEach(x=>ZONA_D[x.z] = x.d);
+  Object.keys(ZONA_C).forEach(k=>delete ZONA_C[k]); zs.forEach(x=>{ if(x.c) ZONA_C[x.z] = x.c; });   // v0.1.11
   Object.keys(ZONA_AL).forEach(k=>delete ZONA_AL[k]); zs.forEach(x=>ZONA_AL[x.z] = (x.al||[]).filter(y=>!ZONAS.includes(y)));
   Object.keys(ZALIAS).forEach(k=>delete ZALIAS[k]); Object.assign(ZALIAS, ZALIAS0);
   zs.forEach(x=>(x.an||[]).forEach(y=>{ if(!ZONAS.includes(y)) ZALIAS[zk(y)] = x.z; }));
@@ -890,7 +910,8 @@ function vLocales(){
 
 /* Opciones del lugar al publicar: locales de la lista (los de tu zona primero), "A definir" o uno nuevo. */
 function opcionesLoc(sel){
-  const z = me().zona, ol = sel && sel!=="nuevo" && loc(sel), l = visibles().concat(ol && ol.oculto ? [ol] : []).sort((a,b)=>((b.zona===z)-(a.zona===z)) || a.nombre.localeCompare(b.nombre, "es"));
+  // v0.1.11: al publicar o editar una fecha, solo locales de "Busco en" (más el que ya tiene la fecha)
+  const z = zonaDef(), ol = sel && sel!=="nuevo" && loc(sel), l = visibles().filter(x=>enBusco(x.zona) || x.id===sel).concat(ol && ol.oculto ? [ol] : []).sort((a,b)=>((b.zona===z)-(a.zona===z)) || a.nombre.localeCompare(b.nombre, "es"));
   const cargando = MODO==="real" && LOC.est!=="ok";
   return `<option value="">A definir</option>${l.map(x=>`<option value="${x.id}" ${x.id===sel?"selected":""}>${esc(x.nombre)} · ${x.barrio ? esc(x.barrio) + ", " : ""}${esc(x.zona)}</option>`).join("")}`
     + (cargando ? `<option disabled>${LOC.est==="error" ? "No se pudieron traer los locales" : "Buscando locales…"}</option>` : "")
@@ -903,14 +924,14 @@ function formPublicar(ed){
   const sl = (obj, sel) => Object.entries(obj).map(([k,t])=>`<option value="${k}" ${k===sel?"selected":""}>${t}</option>`).join("");
   // Fecha vieja sin local en la lista (no se pasó todavía): se ofrece como local nuevo con sus datos
   const viejo = ed && !ed.loc && ed.lugar, lx = (viejo && ed.lugarD) || {ig:"", carta:"", comida:"nc", acceso:"nc", bano:"nc"};
-  const e = ed || {tipo:"busca", fecha:addD(14), hora:"21:00", zona:m.zona, local:"bar", loc:"", menores:{t:"ne", h:22}, libres:2, generos:genFechas(m), pub:0, ticket:0, arr:0, equipo:[], nota:"", grilla:[]};
+  const e = ed || {tipo:"busca", fecha:addD(14), hora:"21:00", zona:zonaDef(), local:"bar", loc:"", menores:{t:"ne", h:22}, libres:2, generos:genFechas(m), pub:0, ticket:0, arr:0, equipo:[], nota:"", grilla:[]};
   const cerr = e.tipo==="cerrada", selLoc = viejo ? "nuevo" : e.loc, conLoc = !!selLoc && selLoc!=="nuevo";
   const otras = e.grilla.slice(1).filter(g=>!g.id).map(g=>g.nombre).join(", "), sumadas = e.grilla.slice(1).filter(g=>g.id);
   const num = v => ed && v ? v : "";
   return `<h1>${ed ? "Editar la fecha" : "Publicar una fecha"}</h1><p class="lead">${ed ? "Si cambiás el día, la hora o el lugar, las bandas anotadas ven el aviso “Cambió”." : "Elegí qué tipo de anuncio es."}</p>
     ${Object.entries(TIPOS).map(([k,t])=>`<label class="opt tipo"><span><span class="badge b-${k}">${t}</span><span class="note" style="display:block">${TIPOS_D[k]}</span></span><input type="radio" name="tipo" value="${k}" ${k===e.tipo?"checked":""}></label>`).join("")}
     <div class="two"><div><label class="f">Día</label><input type="date" id="nF" value="${esc(e.fecha)}"></div><div><label class="f">Hora</label><input type="text" id="nH" value="${esc(e.hora)}"></div></div>
-    <div class="two" id="boxZona" ${conLoc?"hidden":""}><div><label class="f">Zona</label><select id="nZ">${o(ZONAS.map(z=>[z,z]),e.zona)}</select></div><div><label class="f">Tipo de local</label><select id="nL">${o(optsTL(e.local),e.local)}</select></div></div>
+    <div class="two" id="boxZona" ${conLoc?"hidden":""}><div><label class="f">Zona</label><select id="nZ">${o(ZONAS.filter(z=>enBusco(z) || z===e.zona).map(z=>[z,z]),e.zona)}</select></div><div><label class="f">Tipo de local</label><select id="nL">${o(optsTL(e.local),e.local)}</select></div></div>
     <label class="f">Lugar</label><select id="nLoc" data-ini="${esc(selLoc)}">${opcionesLoc(selLoc)}</select>
     <div id="boxBlF">${blFecha(selLoc)}</div>
     <div id="boxNuevo" ${selLoc==="nuevo"?"":"hidden"}><div class="sec" style="margin-top:12px">
@@ -1001,12 +1022,12 @@ function render(){
 /* ---------- Buscar: primer nivel sintético ---------- */
 function vBuscar(){
   const m = me(), zona = Q.zona || zonaDef();
-  let lista = S.bandas.filter(b=>b.id!==m.id && bandaEnBusco(b)).map(b=>({b, r:puntuar(b)}));
+  let lista = S.bandas.filter(b=>b.id!==m.id && bandaVis(b)).map(b=>({b, r:puntuar(b)}));
   if(Q.soloDisp) lista = lista.filter(x=>disponible(x.b, Q.fecha));
   lista.sort((a,b)=>b.r.p-a.r.p);
   const masN = [Q.local,Q.pubMin,Q.precioMax].filter(Boolean).length + Q.equipo.length + (Q.soloDisp?0:1);
   $("#main").innerHTML = `
-    <h1>Bandas para tocar<br>en ${esc(Q.zona || !BUSCO || BUSCO.length<2 ? zona : "tus " + BUSCO.length + " zonas")}</h1>
+    <h1>${VIENDO==="todo" && !Q.zona ? "Bandas de todas<br>las zonas" : `Bandas para tocar<br>en ${esc(Q.zona || !BUSCO || BUSCO.length<2 ? zona : "tus " + BUSCO.length + " zonas")}`}</h1>
     <p class="lead">${Q.fecha ? "El "+fmtF(Q.fecha) : "Cualquier fecha"} · ordenadas por afinidad con ${esc(m.nombre)}</p>
     <div class="pills">
       <button class="pill ${Q.zona?"on":""}" data-sheet="zona">Zona${Q.zona?": "+esc(Q.zona):""}</button>
@@ -1016,7 +1037,7 @@ function vBuscar(){
     </div>
     ${MODO==="real" && OTRAS.est!=="ok" ? estadoOtras() : `<div class="count">${lista.length} banda${lista.length!==1?"s":""}</div>
     ${lista.map(({b,r})=>{ const e=estadoEn(b,Q.fecha); return `
-      <button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}${b.pre?'<span class="sinrec">sin reclamar</span>':""}</div>
+      <button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}${zTag(b)}${b.pre?'<span class="sinrec">sin reclamar</span>':""}</div>
         <div class="s">${dotE(e)}${esc(b.generos.slice(0,2).join(" · "))} · ${esc(zonaB(b))}</div></div>
         <div class="pct">${r.p}%<small>afinidad</small></div><span class="chev">›</span></button>`; }).join("")
       || (MODO==="real" && S.bandas.length<2 ? `<div class="empty">Todavía no hay otras bandas en TOQUE.<br>Cuando se sumen, aparecen acá.</div>`
@@ -1067,7 +1088,7 @@ function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arri
     ${pv ? `<div class="match"><div style="flex:1"><div style="font-weight:500">Afinidad con cada banda</div><p class="note" style="margin:4px 0 0">Acá cada banda ve su propio % de afinidad con la tuya: depende de sus géneros, su zona, la fecha que busque y el equipo que pida.</p></div></div>` : `<div class="match"><div class="ring" style="--p:${r.p}"><span>${r.p}%</span></div><div style="flex:1">
       <div style="font-weight:500">${yo&&el?"🤝 Hicieron match":"Afinidad con "+esc(m.nombre)}</div>
       <details class="why"><summary>Ver por qué ›</summary><ul>${r.why.map(([c,t])=>`<li class="${c==="no"?"n":"y"}">${c==="no"?"—":"✓"} ${esc(t)}</li>`).join("")}</ul></details></div></div>`}
-    <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div></div>
+    <div class="sec"><h2>Géneros</h2><div class="tags">${b.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div>${genDetB(b).map(([t,v])=>`<div class="kv"><span>${esc(t)}</span><b>${esc(v)}</b></div>`).join("")}</div>
     ${(b.links||[]).length?`<div class="sec"><h2>Su música</h2>${b.links.map((l,i)=>`<a class="kv lkv" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="lkt">${esc(l.titulo || "Tema "+(i+1))}</span><span class="plat ${lkT(l)}">${lkN(l)} ›</span></a>`).join("")}</div>`:""}
     ${b.shows.length?`<div class="sec"><h2>Dónde tocan</h2>${b.shows.map(s=>`<details class="why kv" style="display:block"><summary style="color:var(--ink);display:flex;justify-content:space-between"><span>${esc(s.zona)} · ${esc(tipoN(s.local))}</span><b style="font-weight:500">~${s.pub} personas ›</b></summary><ul><li class="n">Ticket: ${rangoT(s)}</li><li class="n">Piden el ${s.arr}% de la puerta</li></ul></details>`).join("")}</div>`:""}
     ${aporta.length || (b.id!==S.me && b.equipoZonas.length) ?`<div class="sec"><h2>Equipo que aportan</h2>${pv ? pv.zonasEq : ""}${vis && aporta.length ? aporta.map(x=>`<div class="kv"><span>${esc(eqN(x.rol))}</span><b>${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}</b></div>`).join("")
@@ -1079,7 +1100,7 @@ function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arri
 }
 
 /* ---------- Matches ---------- */
-function filaSimple(b, extra){ const e=estadoEn(b); return `<button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}</div><div class="s">${dotE(e)}${extra||esc(b.generos.slice(0,2).join(" · ")+" · "+b.zona)}</div></div><span class="chev">›</span></button>`; }
+function filaSimple(b, extra){ const e=estadoEn(b); return `<button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}${zTag(b)}</div><div class="s">${dotE(e)}${extra||esc(b.generos.slice(0,2).join(" · ")+" · "+b.zona)}</div></div><span class="chev">›</span></button>`; }
 function vMatches(){
   const m = me(), mt = matchesDe();
   const lesInt = S.bandas.filter(b=>b.likes.includes(m.id) && !m.likes.includes(b.id));
@@ -1096,12 +1117,12 @@ function vMatches(){
 
 /* ---------- Músicos ---------- */
 function vMusicos(){
-  const buscan = S.bandas.filter(b=>estadoEn(b)==="busca" && b.id!==S.me && bandaEnBusco(b));
+  const buscan = S.bandas.filter(b=>estadoEn(b)==="busca" && b.id!==S.me && bandaVis(b));
   $("#main").innerHTML = `<h1>Músicos</h1><p class="lead">Bandas que buscan integrante y músicos libres.</p>
     <div class="seg"><button data-seg="bandas" class="${segM==="bandas"?"on":""}">Bandas que buscan</button><button data-seg="sueltos" class="${segM==="sueltos"?"on":""}">Músicos libres</button></div>
     ${MODO==="real" && segM==="bandas" && OTRAS.est!=="ok" ? estadoOtras()
       : MODO==="real" && segM==="sueltos" ? `<div class="empty">Los músicos libres llegan más adelante.<br>Por ahora, las bandas que buscan integrante están en la otra pestaña.</div>`
-      : segM==="bandas" ? (buscan.map(b=>filaSimple(b, "Buscan "+esc(b.buscaInstr||"músico")+" · "+esc(b.zona))).join("") || `<div class="empty">Ninguna banda está buscando ahora${enTus()}.</div>`)
+      : segM==="bandas" ? (buscan.map(b=>filaSimple(b, "Buscan "+esc(b.buscaInstr||"músico")+" · "+esc(b.zona))).join("") || `<div class="empty">Ninguna banda está buscando ahora${VIENDO==="todo" ? "" : enTus()}.</div>`)
       : S.musicos.filter(x=>enBusco(x.zona)).map(x=>`<details class="item" style="display:block;cursor:default"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px"><div class="bd"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.instr)} · ${esc(x.zona)}</div></div><span class="chev">›</span></summary>
           <div class="kv" style="margin-top:10px"><span>Géneros</span><b>${esc(x.generos.join(", ")||"—")}</b></div><div class="kv"><span>Equipo</span><b>${esc(x.eq)}</b></div><div class="kv"><span>Contacto</span><b>${esc(x.contacto)}</b></div></details>`).join("")
         + `<button class="btn" style="width:100%;margin-top:6px" data-paso="musico">＋ Anotarme como músico</button>`}`;
@@ -1156,6 +1177,7 @@ function vPaso(id){
   if(id==="basico") h += `<h1>Lo básico</h1><p class="lead">Lo mínimo para aparecer en las búsquedas.</p>
     <label class="f">Nombre de la banda</label><input type="text" id="bN" maxlength="60" value="${esc(b.nombre)}">
     <label class="f">Géneros</label>${chipsH(GENEROS.map(g=>[g,g]), b.generos, "bg")}
+    <div id="boxGenD">${genDetH(b)}</div>
     <label class="f">Géneros que buscás en tus fechas <span style="font-weight:400;color:var(--mut)">opcional</span></label>${chipsH(GENEROS.map(g=>[g,g]), genBuscoB(b), "bgb")}
     <p class="note">Pueden ser otros que los de tu banda. Vienen marcados al publicar una fecha y en cada fecha los podés quitar o agregar. Sin marcar, se usan los de tu banda.</p>
     <label class="f">Zona</label><select id="bZ">${o((ZONAS.includes(b.zona) ? [] : [["", b.zona ? "Elegí tu zona (antes: " + b.zona + ")" : "Elegí tu zona"]]).concat(ZONAS.map(z=>[z,zonaTxt(z)])), ZONAS.includes(b.zona) ? b.zona : "")}</select>
@@ -1218,7 +1240,7 @@ function vPaso(id){
   { const ap = $("#aPriv"); if(ap) ap.onchange = ()=>{ V.privOk = ap.checked; }; }
   ch("#bN","nombre"); ch("#bW","wa"); ch("#bI","ig"); ch("#bM","mail"); ch("#bZ","zona"); ch("#bBusca","buscaInstr");
   // v0.0.16 (4.1c): localidad del alcance de la zona elegida
-  { const z = $("#bZ"); if(z) z.onchange = ()=>{ b.zona = z.value.trim(); if(!locB(b)) b.localidad = ""; const bx = $("#boxLoc"); if(bx) bx.innerHTML = locH(b); onLoc(b); save(); }; onLoc(b); onSZ(b); }
+  { const z = $("#bZ"); if(z) z.onchange = ()=>{ b.zona = z.value.trim(); if(!locB(b)) b.localidad = ""; const bx = $("#boxLoc"); if(bx) bx.innerHTML = locH(b); onLoc(b); save(); }; onLoc(b); onSZ(b); onGenDet(b); }
   document.querySelectorAll("[data-apo]").forEach(c=>c.onchange=()=>{ b.musicos[c.dataset.apo].ap=c.checked; save(); });
   document.querySelectorAll("[data-lktit]").forEach(c=>c.onchange=()=>{ const l=b.links[+c.dataset.lktit]; if(l){ l.titulo=c.value.trim().slice(0,100); save(); } });
   ["sMin","sMax"].forEach(k=>{ const el=$("#"+k); if(el) el.onchange=()=>fijaT(k, el.value); });
@@ -1242,9 +1264,9 @@ let guardado = "ok", tGuardar = 0, nSubida = 0;
    Firestore protege por documento, no por campo. */
 const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr"];
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
-const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz"]);   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
+const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov"]);   // genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "25";
+const REGLAS_VER = "26";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1362,6 +1384,7 @@ async function cargarBanda(u){
   if(d) CAMPOS.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
   b.localidad = d && typeof d.localidad==="string" ? d.localidad : "";   // v0.0.16 (4.1c)
   b.genBusco = d && Array.isArray(d.genBusco) ? d.genBusco.filter(g=>typeof g==="string") : [];   // v0.0.19
+  GEN_DET.forEach(([g,k])=>{ b[k] = d && typeof d[k]==="string" ? d[k].slice(0,GD_MAX) : ""; });   // v0.1.11: genTrib / genCov
   b.fotoP = d && FOTO_IDS.includes(d.fotoP) ? d.fotoP : "";   // v0.1.1 (5.1a): foto Principal para publicaciones
   // v0.1.3: sub-zonas (la copia completa está en equipos/{uid}, privado; en bandas/{uid} solo si son visibles)
   { const sz = Array.isArray(q.subz) ? q.subz : d && Array.isArray(d.subz) ? d.subz : [];
@@ -1415,6 +1438,8 @@ async function subir(crear){
   if(locB(b)) pub.localidad = locB(b); else if(!crear) pub.localidad = F.deleteField();
   // v0.0.19: géneros que busca en sus fechas (vacío = los de la banda; igual que localidad, si no hay, el campo no va)
   const gb = genBuscoB(b); if(gb.length) pub.genBusco = gb; else if(!crear) pub.genBusco = F.deleteField();
+  // v0.1.11: detalle de Tributo / Homenaje y Covers (solo si el género está marcado y hay texto; si no, el campo no va)
+  GEN_DET.forEach(([g,k])=>{ const v = String(b[k]||"").trim().slice(0,GD_MAX); if(b.generos.includes(g) && v) pub[k] = v; else if(!crear) pub[k] = F.deleteField(); });
   // v0.1.1 (5.1a): foto Principal (id de bandas/{uid}/fotos; igual que localidad, si no hay, el campo no va)
   if(fotoP(b)) pub.fotoP = fotoP(b); else if(!crear) pub.fotoP = F.deleteField();
   // v0.1.3: sub-zonas. Visibles → también en bandas/{uid}.subz; ocultas → solo en equipos/{uid} (lo lee solo la banda).
@@ -1451,7 +1476,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
 /* ---------- Etapa 2.2a: las otras bandas (lectura entre cuentas) ----------
    bandas/{uid} lo lee cualquier cuenta con email confirmado. El equipo que aportan va en aportes/{uid}:
    las reglas solo lo dejan leer si la banda que busca toca en alguna de las zonas donde lo comparten. */
-const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad","fotoP","subz"];
+const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad","fotoP","subz","genTrib","genCov"];   // genTrib/genCov: v0.1.11
 let OTRAS = {est:"", t:0};   // est: "" · cargando · ok · error
 const OCULTAS = new Set();   // v0.0.15 (4.1b): bandas ocultas por la administración (ocultas/{id})
 const orgVis = f => MODO!=="real" || ADMIN || f.org===S.me || !OCULTAS.has(f.org);
@@ -2461,13 +2486,13 @@ let CFGZ = [];
 const ZN_MAX = 60;   // v0.1.8: largo del nombre de la zona (antes 40)
 const zLista = t => [...new Set(String(t||"").split(/[,;\n]/).map(x=>x.replace(/\s+/g, " ").trim().slice(0,40)).filter(Boolean))];
 function hojaCfgZ(fab){
-  const src = fab ? ZONAS0 : ZONAS.map(z=>({z, d: ZONA_D[z]||"", al: ZONA_AL[z]||[],
+  const src = fab ? ZONAS0 : ZONAS.map(z=>({z, c: ZONA_C[z]||"", d: ZONA_D[z]||"", al: ZONA_AL[z]||[],
     an: ((CONFIG && Array.isArray(CONFIG.zonas) ? CONFIG.zonas : []).find(x=>x && x.z===z) || {}).an || []}));
-  CFGZ = src.map(x=>({z: x.z, d: x.d||"", al: (x.al||[]).join(", "), an: (x.an||[]).slice(), orig: fab ? "" : x.z}));
+  CFGZ = src.map(x=>({z: x.z, c: x.c||"", d: x.d||"", al: (x.al||[]).join(", "), an: (x.an||[]).slice(), orig: fab ? "" : x.z}));
   abrirHoja(`<h3>Zonas</h3><p class="note" style="margin-top:-6px">Las que elige la banda en su registro, las de "Busco en" y las de fechas y locales. Hasta 30, en este orden.</p>
     <div id="cfgZL"></div>
     <div class="acts" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" data-act="cfgAddZ">＋ Agregar zona</button></div>
-    <p class="note" style="margin:8px 0 0"><b>Alcance</b>: localidades cercanas que suma la zona, separadas por coma (hasta ${ZAL_MAX}). La banda puede elegir una en "Lo básico" y "Busco en" las incluye. Si renombrás una zona, lo cargado con el nombre anterior sigue entrando en ella. Si la quitás, las bandas que la tenían tienen que elegir otra.</p>
+    <p class="note" style="margin:8px 0 0"><b>Nombre corto</b> (opcional, hasta ${ZC_MAX}): se usa arriba en "Busco en" y entre corchetes al lado de cada banda cuando se ve TODO; sin nombre corto, se usa el nombre de la zona. <b>Alcance</b>: localidades cercanas que suma la zona, separadas por coma (hasta ${ZAL_MAX}). La banda puede elegir una en "Lo básico" y "Busco en" las incluye. Si renombrás una zona, lo cargado con el nombre anterior sigue entrando en ella. Si la quitás, las bandas que la tenían tienen que elegir otra.</p>
     <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cfgFabZ">Valores de fábrica</button><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgZ">Guardar</button></div>`);
   pintarCfgZ();
 }
@@ -2475,7 +2500,8 @@ function leerCfgZ(){ document.querySelectorAll("#cfgZL [data-cz]").forEach(el=>{
 function pintarCfgZ(){
   const el = $("#cfgZL"); if(!el) return;
   el.innerHTML = CFGZ.map((x,i)=>`<div class="mini" style="align-items:flex-start"><div class="bd">
-      <input type="text" data-cz="${i}" data-k="z" maxlength="${ZN_MAX}" placeholder="Nombre de la zona" value="${esc(x.z)}">
+      <input type="text" data-cz="${i}" data-k="z" maxlength="${ZN_MAX}" placeholder="Nombre de la zona (obligatorio)" aria-label="Nombre de la zona" value="${esc(x.z)}">
+      <input type="text" data-cz="${i}" data-k="c" maxlength="${ZC_MAX}" placeholder="Nombre corto (opcional)" aria-label="Nombre corto" value="${esc(x.c)}" style="margin-top:6px">
       <input type="text" data-cz="${i}" data-k="d" maxlength="60" placeholder="Detalle (ej. y alrededores)" value="${esc(x.d)}" style="margin-top:6px">
       <textarea data-cz="${i}" data-k="al" rows="2" placeholder="Alcance: localidades cercanas, separadas por coma" style="margin-top:6px">${esc(x.al)}</textarea>
       ${x.orig && x.z.trim() && x.z.trim()!==x.orig ? `<div class="note">Antes: ${esc(x.orig)}</div>` : ""}</div>
@@ -2484,8 +2510,8 @@ function pintarCfgZ(){
 }
 function guardarCfgZ(t){
   leerCfgZ();
-  const l = CFGZ.map(x=>({z: x.z.replace(/\s+/g, " ").trim().slice(0,60), d: x.d.replace(/\s+/g, " ").trim().slice(0,60), al: zLista(x.al), an: x.an.slice(), orig: x.orig}))
-    .filter(x=>x.z || x.d || x.al.length);
+  const l = CFGZ.map(x=>({z: x.z.replace(/\s+/g, " ").trim().slice(0,60), c: String(x.c||"").replace(/\s+/g, " ").trim().slice(0,ZC_MAX), d: x.d.replace(/\s+/g, " ").trim().slice(0,60), al: zLista(x.al), an: x.an.slice(), orig: x.orig}))
+    .filter(x=>x.z || x.c || x.d || x.al.length);
   if(!l.length) return toast("Tiene que haber al menos una zona");
   if(l.some(x=>!x.z)) return toast("Hay una zona sin nombre");
   if(l.length > 30) return toast("Hasta 30 zonas");
@@ -2499,7 +2525,7 @@ function guardarCfgZ(t){
     vistas[zk(y)] = x.z; }
   const zonas = l.map(x=>{ let an = x.an.concat(x.orig && x.orig!==x.z ? [x.orig] : []);
     an = [...new Set(an)].filter(y=>!nom.includes(zk(y)) && !vistas[zk(y)]).slice(-20);
-    return Object.assign({z: x.z, d: x.d, al: x.al}, an.length ? {an} : {}); });
+    return Object.assign({z: x.z, d: x.d, al: x.al}, x.c ? {c: x.c} : {}, an.length ? {an} : {}); });
   const c = cfgActual(); c.zonas = zonas;
   guardarCfg(t, c);
 }
@@ -2518,7 +2544,7 @@ const ACTS41C = {
   hojaCfgZ: () => hojaCfgZ(false),
   cfgFabZ: () => hojaCfgZ(true),
   cfgAddZ: () => { leerCfgZ(); if(CFGZ.length >= 30) return toast("Hasta 30 zonas");
-    CFGZ.push({z:"", d:"", al:"", an:[], orig:""}); pintarCfgZ(); const l = document.querySelectorAll('#cfgZL [data-k="z"]'); if(l.length) l[l.length-1].focus(); },
+    CFGZ.push({z:"", c:"", d:"", al:"", an:[], orig:""}); pintarCfgZ(); const l = document.querySelectorAll('#cfgZL [data-k="z"]'); if(l.length) l[l.length-1].focus(); },
   cfgDelZ: t => { leerCfgZ(); CFGZ.splice(+t.dataset.i, 1); pintarCfgZ(); },
   cfgUpZ: t => { leerCfgZ(); const i = +t.dataset.i; if(i>0){ [CFGZ[i-1], CFGZ[i]] = [CFGZ[i], CFGZ[i-1]]; pintarCfgZ(); } },
   cfgDnZ: t => { leerCfgZ(); const i = +t.dataset.i; if(i<CFGZ.length-1){ [CFGZ[i+1], CFGZ[i]] = [CFGZ[i], CFGZ[i+1]]; pintarCfgZ(); } },
@@ -2576,13 +2602,16 @@ function fijarBusco(l){
 }
 function buscoH(){
   if(!BUSCO || V.zonas) return "";
-  return `<button class="busco" data-act="zonas" title="Cambiar las zonas donde buscás">${BUSCO.length===1 ? `<small>Busco en:</small><u>${esc(BUSCO[0])}</u>` : `<u>Zonas [${BUSCO.length}]</u>`}</button>`;
+  // v0.1.11: siempre "Busco en:" (varias = "N Zonas"; una = su nombre corto si lo tiene) y al lado "Viendo:" (misma Zona de Búsqueda ↔ TODO)
+  const v = VIENDO==="todo", z1 = BUSCO.length===1 ? BUSCO[0] : "";
+  return `<button class="busco" data-act="zonas" title="Cambiar las zonas donde buscás${z1 ? " (" + esc(z1) + ")" : ": " + esc(BUSCO.join(", "))}"><small>Busco en:</small><u>${z1 ? esc(zonaC(z1)) : BUSCO.length + " Zonas"}</u></button>`
+    + `<button class="busco viendo${v?" todo":""}" data-act="viendo" title="${v ? "Viendo bandas de todas las zonas. Tocá para ver solo las de tu Zona de Búsqueda" : "Viendo bandas de tu Zona de Búsqueda. Tocá para ver TODO"}"><small>Viendo:</small><u>${v ? "TODO" : "misma Zona de Búsqueda"}</u></button>`;
 }
 function vZonas(){
   if(!V.zSel) V.zSel = (BUSCO || []).slice();
   const sel = V.zSel, todas = ZONAS.every(z=>sel.includes(z));
   $("#main").innerHTML = `<h1>¿Dónde buscás?</h1>
-    <p class="lead">Elegí una o varias zonas. Se aplica en toda la app y lo cambiás cuando quieras desde <b>${BUSCO && BUSCO.length>1 ? "Zonas" : "Busco en"}</b>, arriba.</p>
+    <p class="lead">Elegí una o varias zonas. Se aplica en toda la app y lo cambiás cuando quieras desde <b>Busco en</b>, arriba. Para ver bandas de otras zonas, tocá <b>Viendo</b> y pasalo a TODO.</p>
     <div class="sec"><h2>Busco en:</h2>
       ${ZONAS.map(z=>`<button class="opt ${sel.includes(z)?"on":""}" data-zsel="${esc(z)}"><span>${esc(z)}${ZONA_D[z]?`<span class="note" style="display:block">${esc(ZONA_D[z])}</span>`:""}${(ZONA_AL[z]||[]).length?`<span class="note" style="display:block">Incluye: ${esc(ZONA_AL[z].join(", "))}</span>`:""}</span><span class="ck">${sel.includes(z)?"✓":""}</span></button>`).join("")}
     </div>
@@ -2600,7 +2629,9 @@ const ACTS41 = {
     if(MODO==="real" && !S.alta && !S.reclamo && (!antes || !ZONAS.includes(me().zona))) me().zona = l[0];   // banda nueva: arranca con la primera zona elegida
     render(); scrollTo(0,0);
     if(antes) toast("Buscás en " + (l.length===1 ? l[0] : l.join(", "))); },
-  zCancel: () => { V.zonas = false; V.zSel = null; render(); scrollTo(0,0); }
+  zCancel: () => { V.zonas = false; V.zSel = null; render(); scrollTo(0,0); },
+  viendo: () => { VIENDO = VIENDO==="todo" ? "busco" : "todo"; try{ localStorage.setItem(VIENDO_KEY, VIENDO); }catch(e){}
+    render(); toast(VIENDO==="todo" ? "Viendo bandas de todas las zonas" : "Viendo bandas de tu Zona de Búsqueda"); }
 };
 
 function irModo(m){ try{ m ? localStorage.setItem(MODO_KEY, m) : localStorage.removeItem(MODO_KEY); }catch(e){} location.reload(); }
@@ -3512,7 +3543,9 @@ document.addEventListener("click", e=>{
   else if(d.quien){ S.me=d.quien; save(); cerrarHoja(); toast("Ahora sos "+me().nombre); render(); }
   else if(d.like && MODO==="real"){ interes(d.like); }
   else if(d.like){ tog(b.likes,d.like); save(); if(b.likes.includes(d.like)&&band(d.like).likes.includes(b.id)) toast("🤝 ¡Match con "+band(d.like).nombre+"!"); render(); }
-  else if(d.bg){ tog(b.generos,d.bg); t.classList.toggle("on"); save(); }
+  else if(d.bg){ tog(b.generos,d.bg); t.classList.toggle("on");
+    if(GEN_DET.some(([g])=>g===d.bg)){ const bx = $("#boxGenD"); if(bx){ bx.innerHTML = genDetH(b); onGenDet(b); const n = bx.querySelector(`[data-gd="${GEN_DET.find(([g])=>g===d.bg)[1]}"]`); if(n && b.generos.includes(d.bg)) n.focus(); } }
+    save(); }
   else if(d.bgb){ b.genBusco = genBuscoB(b); tog(b.genBusco,d.bgb); t.classList.toggle("on"); save(); }   // v0.0.19
   else if(d.ez){ tog(b.equipoZonas,d.ez); t.classList.toggle("on"); save(); }
   else if(d.est){ b.estado=d.est; save(); render(); }

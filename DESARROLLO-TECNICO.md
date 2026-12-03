@@ -7,6 +7,28 @@
 ---
 
 ## A. Pruebas paso a paso y etapas cerradas
+**v0.1.11 — Etapa A: Busco en / Viendo, Nombre corto de zona, Tributo y Covers**
+- Pedido (2026-12-02, parte del pedido grande partido en etapas A → D → C → B; ver `DESARROLLO.md` → 3):
+  - Siempre "Busco en:" arriba; con varias zonas, "X Zonas". El filtro sigue en todo lo que lo usa.
+  - Nueva etiqueta **Viendo** al lado (mismo estilo de vínculo): por defecto "misma Zona de Búsqueda"; al tocarla pasa a **TODO** (sin filtro de zona para las bandas) y al volver a tocarla vuelve. Publicar una fecha considera solo "Busco en".
+  - Con TODO, al lado del nombre de la banda va **[zona]**: el Nombre corto si lo tiene; si no, el Nombre de la zona.
+  - Administración → Zonas: 2do campo **Nombre corto** (opcional); el Nombre de la zona sigue obligatorio.
+  - Géneros nuevos **"[Tributo] / [Homenaje]"** y **"[Covers]"**; al elegirlos, especificar artistas / géneros.
+- Hecho:
+  - Cabecera: `buscoH()` arma dos vínculos: **Busco en:** (1 zona = su nombre corto, si tiene; varias = "N Zonas"; el título muestra todas) y **Viendo:** ("misma Zona de Búsqueda" en dos líneas chicas / "TODO" en naranja). Entra en 360 px sin desbordar.
+  - **Viendo** (`VIENDO`, `bandaVis`, acción `viendo` en `ACTS41`): se recuerda en el dispositivo (`localStorage.toque_viendo`). Con TODO, **Buscar** y **Músicos → Bandas que buscan** muestran bandas de todas las zonas (para conocerlas y escuchar su música) y el título de Buscar dice "Bandas de todas las zonas". **Fechas, Calendario, Mejores locales y Matches no cambian** (siguen con "Busco en", como antes).
+  - **[zona]** (`zTag`) al lado del nombre en las listas de bandas (Buscar, Músicos, Matches) solo con TODO; usa `zonaC()` (nombre corto o nombre de la zona).
+  - **Publicar / Editar una fecha**: la Zona ofrece solo las de "Busco en" (más la de la fecha si se edita y ya no está) y viene la primera de "Busco en" que corresponda (`zonaDef`); la lista **Lugar** muestra solo locales de "Busco en" (más el de la fecha). Antes ofrecía todas las zonas y todos los locales.
+  - **Nombre corto** (`c` en `config/general.zonas`, hasta 20, `ZONA_C`/`ZC_MAX`): 2do campo en Configuraciones → Zonas; si una fila tiene nombre corto pero no nombre, avisa "Hay una zona sin nombre" (no la borra). Sin cambio de reglas (las zonas de la configuración no se validan por campo).
+  - **Géneros**: `GENEROS` suma "[Tributo] / [Homenaje]" y "[Covers]" (valen en todo: Lo básico, Géneros que buscás, fechas, filtro de Buscar, precargadas). En Lo básico, al marcarlos aparece "Tributo / Homenaje a…" / "Covers de…" (texto hasta 120; `GEN_DET`, `genDetH`, `onGenDet`); se guardan en `genTrib` / `genCov` solo si el género está marcado (si se desmarca, el campo se borra). La ficha de la banda (y Así nos ven) los muestra debajo de los géneros.
+  - Reglas: `genTrib` y `genCov` (texto hasta 120, opcionales) en `bandaValida`; `reglasVer` 26 (`REGLAS_VER` = "26"). Se publican solas con el flujo de Actions.
+- Prueba automática: `pruebas/prueba-0.1.11.py` (21/21). También 4.1a (34/35: la única falla es el aviso de MIME del service worker en el simulador, que ya estaba), 4.1c, géneros, editar, 0.1.8 y Así nos ven. Se actualizaron 4.1a ("2 Zonas" en lugar de "Zonas [2]") y géneros (18 chips), y el simulador acepta `genTrib`/`genCov`.
+- **Para probar (usuario)**:
+  1. Actions → **Publicar reglas de Firestore**: la corrida de este push tiene que terminar en verde con reglasVer 26 (si no, la app avisa "reglas desactualizadas" y no se puede guardar el detalle de Tributo / Covers).
+  2. Arriba se ve "Busco en: …" y "Viendo: misma Zona de Búsqueda". Tocá Viendo → TODO: en Buscar aparecen bandas de otras zonas con [zona] al lado; Publicar una fecha sigue ofreciendo solo tus zonas y sus locales. Tocá de nuevo → vuelve.
+  3. Administración → Configuraciones → Zonas: cargá un Nombre corto (ej. "BsAs") y guardá; con 1 sola zona en Busco en se ve el corto arriba, y con TODO se ve [BsAs] al lado de las bandas de esa zona.
+  4. Mi banda → Lo básico: marcá [Covers], escribí artistas, salí y entrá: queda guardado y se ve en Así nos ven.
+
 **v0.1.10 — Arreglo de la publicación automática de reglas**
 - Problema (2026-12-02): la 1ra corrida (Run workflow, con el secreto ya cargado) falló en `google-github-actions/auth`: HTTP 403 SERVICE_DISABLED, "IAM Service Account Credentials API has not been used in project 1032018403940". Esa acción, con `token_format: access_token`, genera el token por esa API (y además pide el rol "Creador de tokens de cuenta de servicio" sobre la misma cuenta).
 - Arreglo: se sacó la acción. El paso **Publicar las reglas** lee el secreto (`SA`), arma un JWT (RS256, `iss` = la cuenta, `scope` cloud-platform, `aud` = `token_uri`), lo firma con `openssl dgst -sha256 -sign` y lo cambia por un token en `oauth2.googleapis.com/token` (grant `jwt-bearer`). Sin APIs ni roles nuevos.
@@ -385,6 +407,7 @@
 - Look & feel elegido: **Propuesta C** — Figtree, logo "toque" en minúsculas, negro cálido con grano y resplandor naranja arriba, naranja quemado en botones (acento suave en filtros activos), ámbar en estrellas, texto crema, tarjetas con borde y sombra.
 
 ## B. Decisiones completas
+- 2026-12-02 v0.1.11 (Etapa A): pedido grande partido en 4 etapas (A Patch, D Minor, C Patch, B Patch) por consumo. Viendo se recuerda en el dispositivo; con TODO cambian solo las listas de bandas (Buscar y Músicos), no Fechas, Calendario ni locales; [zona] en todas las listas de bandas con TODO (en la ficha ya figura la zona); Publicar / Editar una fecha restringe Zona y Lugar a "Busco en"; Nombre corto también en "Busco en" con una sola zona; Tributo y Covers como géneros (con detalle opcional, guardado solo si el género está marcado). Release Patch.
 - 2026-12-02 v0.1.10: ante la falla por la API IAM Credentials, el usuario eligió (opción recomendada) sacar `google-github-actions/auth` y pedir el token directo con la clave, en lugar de habilitar esa API y sumar el rol Creador de tokens. Release Patch.
 - 2026-12-02 v0.1.9: publicación automática de reglas con la API de reglas de Firebase y una cuenta de servicio con solo el rol de reglas (no firebase-tools, que pide más permisos, ni Workload Identity Federation, más complejo de configurar). Clave JSON en el secreto del repo. Release Patch.
 - 2026-12-02 v0.1.8: nombre de la zona hasta 60 caracteres (igual que el nombre de la banda), también en las reglas (`zonaOk`) para que bandas, fechas y locales puedan usar la zona larga; el alcance sigue en 40. Reemplazar link en la 2da línea, alineado a la derecha, como pidió el usuario. Release Patch.
@@ -433,6 +456,7 @@
 - 2026-11-30 Se descartaron las propuestas A (oscura, todo en la tarjeta) y B (clara, misma estructura que C); quedó C.
 
 ## C. Datos técnicos
+- **v0.1.11**: `VIENDO`/`VIENDO_KEY` (`toque_viendo`), `bandaVis`, `zTag` (junto a `bandaEnBusco`); `ZONA_C`/`ZC_MAX`/`zonaC` (nombre corto; `c` en `config/general.zonas`, leído en `aplicarConfig`, editado en `hojaCfgZ`/`pintarCfgZ`/`guardarCfgZ`); `buscoH` con los dos vínculos (CSS `.busco.viendo`, `.ztag`); `GENEROS` + `G_TRIB`/`G_COV`/`GEN_DET`/`genDetB`/`genDetH`/`onGenDet`/`GD_MAX`; `genTrib`/`genCov` en `PUB`, `CAMPOS_OK`, carga de la propia banda y `subir` (deleteField si no van); `formPublicar` (zona `zonaDef()` y `enBusco`) y `opcionesLoc` (filtra por `enBusco`). Reglas `reglasVer` 26.
 - **v0.1.10**: `publicar-reglas.yml` sin `google-github-actions/auth`; función `token()` en el script del paso (JWT RS256 firmado con openssl, `TOKEN_URI` opcional para probar). Pasos: Verificar el secreto → checkout → Publicar las reglas.
 - **v0.1.9**: flujo `publicar-reglas.yml` (env `PROYECTO` = toque-e3b8d, `ARCHIVO` = firestore.rules; `REGLAS_API` opcional para probar contra una API simulada); secreto `FIREBASE_REGLAS_SA`; release `projects/toque-e3b8d/releases/cloud.firestore` (base de datos `(default)`). La `reglasVer` del resumen se lee del `match /reglasVer/{v}` del archivo. Copia general en el repo home: `plantilla/publicar-reglas.yml`.
 - **v0.1.8**: `ZN_MAX` = 60 (junto a `zLista`) para el input del nombre en `pintarCfgZ`; `guardarCfgZ` y `aplicarConfig` cortan la zona en 60; `tl(l, n, m)` acepta largo (`an` en 60; `al` sigue en 40). CSS: `.busco u` con ellipsis; `.lkurl` en columna, `a` con `word-break:break-all`, `.lk2` con `align-self:flex-end`. Reglas: `zonaOk` hasta 60, `reglasVer` 25; mock con `reglasVer/25`. `REGLAS_VER` = 25.
@@ -488,6 +512,7 @@
 - Releases: según `ESTANDAR-VERSIONES.md` del repo home (`[major]` / `[minor]` / `[patch]` / `[skip release]` en el commit). Flujos de `plantilla/` del repo home (la primera Release toma el número del HTML).
 
 ## D. Historial completo
+- v0.1.11 2026-12-02 — Etapa A: "Busco en: N Zonas" siempre visible y Viendo (misma Zona de Búsqueda ↔ TODO) con [zona] al lado de las bandas; Publicar una fecha solo con zonas y locales de Busco en; Nombre corto de zona; géneros [Tributo] / [Homenaje] y [Covers] con detalle. Reglas: `reglasVer` 26.
 - v0.1.10 2026-12-02 — Publicar reglas: token directo con la clave de la cuenta de servicio (JWT + openssl); sin `google-github-actions/auth` ni la API IAM Service Account Credentials.
 - v0.1.9 2026-12-02 — Publicación automática de las reglas de Firestore con GitHub Actions (flujo Publicar reglas de Firestore; secreto FIREBASE_REGLAS_SA).
 - v0.1.8 2026-12-02 — Nombre de la zona hasta 60 caracteres (editor, configuración y reglas); Tu música: Reemplazar link en la 2da línea, a la derecha, sin desborde. Reglas: `reglasVer` 25.

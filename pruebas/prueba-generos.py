@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     on = lambda: [x.get_attribute("data-fg") for x in p.query_selector_all("[data-fg].on")]
     # --- Mi banda → Lo básico
     tab("banda"); p.click("[data-paso=basico]"); p.wait_for_timeout(400)
-    check("Lo básico tiene Géneros que buscás en tus fechas", len(p.query_selector_all("[data-bgb]"))==16 and not p.query_selector_all("[data-bgb].on"))
+    check("Lo básico tiene Géneros que buscás en tus fechas", len(p.query_selector_all("[data-bgb]"))==18 and not p.query_selector_all("[data-bgb].on"))
     p.click("[data-bgb=Jazz]"); p.click("[data-bgb=Funk]"); p.wait_for_timeout(1300)
     b = db()["bandas/u1"]
     check("se guardan en genBusco (géneros de la banda intactos)", b.get("genBusco")==["Jazz","Funk"] and b["generos"]==["Rock"], b.get("genBusco"))
