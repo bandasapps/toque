@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.1">
+<meta name="app-version" content="v0.2.2">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -32,6 +32,10 @@
   .logo{font-weight:600;font-size:22px;letter-spacing:-.01em}
   .logo i{font-style:normal;color:var(--acc)}
   .sp{flex:1}
+  /* v0.2.2 (Etapa B): el ícono de TOQUE es un botón (menú o la acción fijada en Ajustes) */
+  .logo-b{border:0;background:none;padding:4px 0;margin:0;cursor:pointer;display:flex;align-items:center;gap:1px;border-radius:10px}
+  .logo-b .lg-v{color:var(--mut);font-size:10px;line-height:1}
+  .logo-b:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   .av{width:38px;height:38px;border-radius:50%;background:var(--accs);color:var(--acc);border:0;font-weight:600;cursor:pointer}
   .back{border:0;background:none;font-size:16px;color:var(--mut);cursor:pointer;padding:8px 0}
   main{padding-bottom:110px}
@@ -1009,7 +1013,7 @@ function header(){
   const ini = ((MODO==="real" ? (me().nombre || (FB&&FB.user&&FB.user.email) || "?") : me().nombre)[0]||"?").toUpperCase();
   if(V.alta && !V.zonas) h.innerHTML = `<div class="logo">${MK_WORD}</div><div class="sp"></div><button class="back" data-act="salir">Salir</button>`;
   else if(!V.zonas && (V.detalle || V.paso || V.fecha || V.local)) h.innerHTML = `<button class="back" data-act="back">‹ Volver</button><div class="sp"></div>`;
-  else h.innerHTML = `<div class="logo">${MK_WORD}</div><button id="verBtn" class="vs-ver" type="button">v—</button>${buscoH()}${MODO==="demo"?'<span class="demo">demo</span>':""}<div class="sp"></div><button class="av" data-act="quien" title="${MODO==="demo"?"Cambiar de banda (demo)":INV?"Invitad@":"Tu cuenta"}">${esc(ini)}</button>`;
+  else h.innerHTML = `${!INV && !V.zonas ? `<button class="logo logo-b" data-act="icono" title="${esc(iconoTit())}" aria-label="${esc(iconoTit())}">${MK_WORD}${icono()==="menu" ? '<span class="lg-v" aria-hidden="true">▾</span>' : ""}</button>` : `<div class="logo">${MK_WORD}</div>`}<button id="verBtn" class="vs-ver" type="button">v—</button>${buscoH()}${MODO==="demo"?'<span class="demo">demo</span>':""}<div class="sp"></div><button class="av" data-act="quien" title="${MODO==="demo"?"Cambiar de banda (demo)":INV?"Invitad@":"Tu cuenta"}">${esc(ini)}</button>`;
   if(window.VS && $("#verBtn")) { const b=$("#verBtn"); b.textContent=window.VS.version; b.onclick=window.VS.abrir; }
 }
 function render(){
@@ -1086,16 +1090,27 @@ function hoja(cual){
     <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fD" ${Q.soloDisp?"checked":""} style="width:20px;height:20px"> Solo bandas disponibles</label>
     <div class="acts"><button class="btn" data-act="limpiar">Limpiar</button><button class="btn pri" data-act="okMas">Aplicar</button></div>`;
-  if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}${window.TOQUE_PWA && TOQUE_PWA.puede() ? `<button class="opt" data-pwa="instalar">Instalar la app<span class="chev">›</span></button>` : ""}<button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
+  if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}${window.TOQUE_PWA && TOQUE_PWA.puede() ? `<button class="opt" data-pwa="instalar">Instalar la app<span class="chev">›</span></button>` : ""}<button class="opt" data-act="ajustes">Ajustes<span class="chev">›</span></button><button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
   if(cual==="inv") h = `<h3>Invitad@</h3><p class="note" style="margin-top:-6px">Visita sin registro: sólo ver Bandas, su música y “Fechas” Publicadas.</p>
     <button class="opt" data-act="salir">Ingresar o crear la cuenta de tu banda<span class="chev">›</span></button>
     ${window.TOQUE_PWA && TOQUE_PWA.puede() ? `<button class="opt" data-pwa="instalar">Instalar la app<span class="chev">›</span></button>` : ""}
     <button class="opt" data-act="privacidad">Política de privacidad<span class="chev">›</span></button>
     <button class="opt" data-act="irDemo">Probar demo<span class="chev">›</span></button>
     <button class="opt" data-act="salir">Salir<span class="chev">›</span></button>`;   // v0.2.1 (Etapa C)
+  if(cual==="icono") h = `<h3>TOQUE</h3>
+    <button class="opt" data-act="irFechas">Ir a Fechas<span class="chev">›</span></button>
+    <button class="opt" data-act="irBanda">Ir a Mi banda<span class="chev">›</span></button>
+    ${MODO==="real" ? `<button class="opt" data-act="invitar">Invitar bandas a TOQUE<span class="chev">›</span></button>` : ""}
+    <button class="opt" data-act="ajustes">Fijar comportamiento del ícono<span class="chev">›</span></button>`;   // v0.2.2 (Etapa B)
+  if(cual==="ajustes"){ const v = icono();
+    h = `<h3>Ajustes</h3><p class="note" style="margin-top:-6px">Tus preferencias ${MODO==="real" ? "(se guardan en tu cuenta)" : "(demo: en este navegador)"}.</p>
+    <label class="f" style="margin-top:4px">Al tocar el ícono de TOQUE (arriba a la izquierda)</label>
+    ${Object.entries(ICONO_OP).filter(([k])=>MODO==="real" || k!=="invitar").map(([k,t])=>`<button class="opt ${v===k?"on":""}" data-icono="${k}"><span>${esc(t)}${k==="menu" ? ' <span class="note">(por defecto)</span>' : ""}</span><span class="ck">${v===k?"✓":""}</span></button>`).join("")}
+    <p class="note" style="margin:10px 0 0">Con una sola acción fijada, el ícono la hace directo. Para volver al menú: ${MODO==="real" ? "Tu cuenta" : "Probar como…"} → Ajustes.</p>`; }   // v0.2.2 (Etapa B)
   if(cual==="cuenta"){ const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
     h = `<h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p>
     <button class="opt" data-act="invitar">Invitar bandas a TOQUE<span class="chev">›</span></button>
+    <button class="opt" data-act="ajustes">Ajustes<span class="chev">›</span></button>
     ${ADMIN ? `<button class="opt" data-act="irAdmin">Administración${ADM.est==="ok" && nReps() ? ` <span class="badge b-busca" style="margin-left:6px">${nReps()} reportada${nReps()!==1?"s":""}</span>` : ""}<span class="chev">›</span></button>` : ""}
     ${window.TOQUE_PWA && TOQUE_PWA.puede() ? `<button class="opt" data-pwa="instalar">Instalar la app<span class="chev">›</span></button>` : ""}
     <button class="opt" data-act="privacidad">Política de privacidad<span class="chev">›</span></button>
@@ -1301,7 +1316,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov"]);   // genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "28";
+const REGLAS_VER = "29";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1417,6 +1432,7 @@ async function cargarBanda(u){
   BUSCO = zNube || zLocal;
   if(BUSCO) fijarBuscoLocal(u.uid, BUSCO);
   if(!zNube && zLocal && !su.err) subirBusco(u.uid, zLocal);   // lo elegido antes de publicar las reglas nuevas
+  { const iN = !su.err && su.exists() ? iconoOk(su.data().icono) : null; ICONO_N = {uid: u.uid, v: iN}; if(iN) fijarIconoLocal(u.uid, iN); }   // v0.2.2 (Etapa B)
   const d = sb.exists() ? sb.data() : null, q = se.exists() ? se.data() : {};
   const b = {id:u.uid, nombre:"", generos:[], zona:ZONAS[0], wa:"", ig:"", mail:u.email||"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[]};
   if(d) CAMPOS.forEach(k=>{ if(d[k]!==undefined && d[k]!==null) b[k] = d[k]; });
@@ -2033,7 +2049,7 @@ async function borrarCuenta(t){
     const l = [...refs.values()];
     for(let i=0; i<l.length; i+=400){ const bt = F.writeBatch(db); l.slice(i, i+400).forEach(r=>bt.delete(r)); await bt.commit(); }
     fijarInv(null);
-    await F.deleteDoc(F.doc(db, "usuarios", uid)).catch(()=>{}); fijarBuscoLocal(uid, null);   // v0.0.14: "Busco en"
+    await F.deleteDoc(F.doc(db, "usuarios", uid)).catch(()=>{}); fijarBuscoLocal(uid, null); fijarIconoLocal(uid, null);   // v0.0.14: "Busco en" · v0.2.2: ícono
     await FB.A.deleteUser(u);
     cerrarHoja(); toast("Tu cuenta y tu banda se borraron");
   }catch(e){ console.error(e);
@@ -2634,7 +2650,7 @@ const leerBusco = id => { try{ return JSON.parse(localStorage.getItem(BUSCO_KEY(
 const fijarBuscoLocal = (id, l) => { try{ l ? localStorage.setItem(BUSCO_KEY(id), JSON.stringify(l)) : localStorage.removeItem(BUSCO_KEY(id)); }catch(e){} };
 function subirBusco(uid, l){
   if(!FB || !FB.F) return;
-  FB.F.setDoc(FB.F.doc(FB.db, "usuarios", uid), {buscoEn: l, actualizada: FB.F.serverTimestamp()})
+  FB.F.setDoc(FB.F.doc(FB.db, "usuarios", uid), {buscoEn: l, actualizada: FB.F.serverTimestamp()}, {merge: true})   // v0.2.2: merge (no pisa "icono")
     .catch(e=>console.warn("usuarios:", e && e.code));   // reglas viejas: queda en este navegador
 }
 function fijarBusco(l){
@@ -3708,6 +3724,60 @@ function invBloquea(d){
   return INV_DATOS.some(k=>d[k]!==undefined);
 }
 
+/* ---------- Etapa B (v0.2.2): menú del ícono de TOQUE y Ajustes ----------
+   El ícono (arriba a la izquierda) abre un menú: Ir a Fechas, Ir a Mi banda, Invitar bandas a TOQUE (solo cuentas reales)
+   y Fijar comportamiento del ícono (→ Ajustes). En Ajustes (Tu cuenta → Ajustes; en la demo, Probar como… → Ajustes) se
+   elige qué hace el ícono: el menú completo (por defecto) o una sola de las acciones, que se hace directo. Se guarda por
+   cuenta en usuarios/{uid}.icono (con merge, junto a buscoEn) y en este navegador (respaldo); en la demo, solo en el navegador.
+   Invitad@: el ícono no es botón. El círculo de perfil abre Tu cuenta igual que antes, pero de fondo pasa a Mi banda. */
+const ICONO_OP = {menu: "Menú completo", fechas: "Ir a Fechas", banda: "Ir a Mi banda", invitar: "Invitar bandas a TOQUE"};
+const ICONO_KEY = id => "toque_icono_" + id;
+const iconoOk = v => typeof v==="string" && Object.prototype.hasOwnProperty.call(ICONO_OP, v) ? v : null;
+let ICONO_N = null;   // {uid, v}: lo leído de usuarios/{uid} al entrar (v null = no tiene)
+const fijarIconoLocal = (id, v) => { try{ v ? localStorage.setItem(ICONO_KEY(id), v) : localStorage.removeItem(ICONO_KEY(id)); }catch(e){} };
+const leerIconoLocal = id => { try{ return iconoOk(localStorage.getItem(ICONO_KEY(id))); }catch(e){ return null; } };
+function icono(){
+  if(MODO==="demo"){ const v = leerIconoLocal("demo") || "menu"; return v==="invitar" ? "menu" : v; }
+  if(MODO!=="real" || INV || !FB || !FB.user) return "menu";
+  const uid = FB.user.uid;
+  return (ICONO_N && ICONO_N.uid===uid && ICONO_N.v) || leerIconoLocal(uid) || "menu";
+}
+const iconoTit = () => icono()==="menu" ? "Menú de TOQUE" : ICONO_OP[icono()] + " (se cambia en Ajustes)";
+function fijarIcono(v){
+  v = iconoOk(v) || "menu";
+  if(MODO==="demo") return fijarIconoLocal("demo", v);
+  if(MODO!=="real" || INV || !FB || !FB.user) return;
+  const uid = FB.user.uid; ICONO_N = {uid, v}; fijarIconoLocal(uid, v);
+  // buscoEn va siempre (las reglas lo piden para crear el documento); sin "Busco en" todavía, queda solo en el navegador.
+  if(FB.F && BUSCO) FB.F.setDoc(FB.F.doc(FB.db, "usuarios", uid), {buscoEn: BUSCO, icono: v, actualizada: FB.F.serverTimestamp()}, {merge: true})
+    .catch(e=>console.warn("usuarios (icono):", e && e.code));   // reglas viejas: queda en este navegador
+}
+function irTab(t){
+  cerrarHoja();
+  const otra = t!==tab, abierto = V.detalle || V.paso || V.fecha || V.local;
+  if(otra){ if(ATRAS.pila[ATRAS.pila.length-1]!==tab) ATRAS.pila.push(tab); if(ATRAS.pila.length>12) ATRAS.pila.shift(); }
+  if(!otra && !abierto) return;
+  tab = t; V = {detalle:null, paso:null, fecha:null, local:null}; render(); scrollTo(0,0);
+}
+function accIcono(){
+  const v = icono();
+  if(v==="fechas") return irTab("fechas");
+  if(v==="banda") return irTab("banda");
+  if(v==="invitar" && MODO==="real") return invitar();
+  hoja("icono");
+}
+const ACTSB = {
+  icono(){ if(INV || V.alta || V.zonas) return; accIcono(); },
+  irFechas(){ irTab("fechas"); },
+  irBanda(){ irTab("banda"); },
+  ajustes(){ if(INV) return; hoja("ajustes"); },
+  quien(){ if(!INV) irTab("banda"); hoja(MODO==="demo" ? "quien" : INV ? "inv" : "cuenta"); }
+};
+function elegirIcono(v){
+  fijarIcono(v); header(); hoja("ajustes");
+  toast(icono()==="menu" ? "El ícono abre el menú" : "El ícono ahora: " + ICONO_OP[icono()]);
+}
+
 /* ---------- Eventos ---------- */
 const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
 document.addEventListener("click", e=>{
@@ -3717,6 +3787,8 @@ document.addEventListener("click", e=>{
   if(d.segl){ lModo=d.segl; return vLogin("email"); }
   if(!S) return;
   if(INV && MODO==="real" && invBloquea(d)){ e.preventDefault(); cerrarHoja(); return toast("Estás de visita: para eso, ingresá con la cuenta de tu banda"); }   // v0.2.1
+  if(d.act && ACTSB[d.act]){ e.preventDefault(); return ACTSB[d.act](t); }   // v0.2.2 (Etapa B)
+  if(d.icono!==undefined){ e.preventDefault(); return elegirIcono(d.icono); }   // v0.2.2 (Etapa B)
   if(d.act && ACTS24[d.act] && MODO==="real"){ e.preventDefault(); return ACTS24[d.act](t); }
   if(d.act && ACTS31[d.act] && MODO==="real"){ e.preventDefault(); return ACTS31[d.act](t); }
   if(d.act && ACTS32[d.act] && MODO==="real"){ e.preventDefault(); return ACTS32[d.act](t); }

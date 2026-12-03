@@ -71,6 +71,8 @@ rules_version = '2';
 // v0.2.1 (Etapa C): Invitad@ sin registro = cuenta anónima de Firebase (invitado()). No es ingresado() (no tiene email
 // confirmado), así que no escribe nada ni lee equipos, aportes, intereses, postulaciones, usuarios, reportes ni admins.
 // Solo lee: bandas (y sus fotos), pre, ocultas, fechas, locales, resenas, config y la marca reglasVer. reglasVer pasa a 28.
+// Etapa B (v0.2.2): usuarios/{uid} suma "icono" (qué hace el ícono de TOQUE: menu / fechas / banda / invitar), elegido en
+// Tu cuenta → Ajustes; la app lo escribe con merge junto a buscoEn. reglasVer pasa a 29.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -417,14 +419,15 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '28';
+      allow get: if verPublico() && v == '29';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {
       allow read, delete: if esDueno(uid);
       allow create, update: if esDueno(uid)
-        && request.resource.data.keys().hasOnly(['buscoEn','actualizada'])
+        && request.resource.data.keys().hasOnly(['buscoEn','actualizada','icono'])
         && request.resource.data.buscoEn is list && request.resource.data.buscoEn.size() >= 1 && request.resource.data.buscoEn.size() <= 30
+        && (!('icono' in request.resource.data) || request.resource.data.icono in ['menu','fechas','banda','invitar'])
         && request.resource.data.actualizada == request.time;
     }
 

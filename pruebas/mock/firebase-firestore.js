@@ -13,7 +13,7 @@
 // v0.1.0: reglasVer/20; cancelada en fechas (no se descancela; con __REGLAS_VIEJAS, sin permiso) y no se postula a una cancelada.
 // v0.0.19: reglasVer/19 y genBusco en bandas (no con __REGLAS_VIEJAS). v0.1.11: genTrib y genCov en bandas.
 // v0.0.18: fechas con cambio; serverTimestamp también dentro de mapas; update quita los deleteField. Desde v0.0.13: deleteField, campos de bandas (bandaValida), config (solo admin) y reglasVer; window.__REGLAS_VIEJAS simula
-// Desde v0.0.14: usuarios/{uid} (solo la propia cuenta; con __REGLAS_VIEJAS, sin permiso).
+// Desde v0.0.14: usuarios/{uid} (solo la propia cuenta; con __REGLAS_VIEJAS, sin permiso). v0.2.2: también icono.
 // Desde v0.0.16: reglasVer/16, localidad en bandas (no con __REGLAS_VIEJAS) y ocAviso en config.
 // Desde v0.0.15: reglasVer/15; ocultas/{id} (solo admin, banda existente; con __REGLAS_VIEJAS, sin permiso) y eqNota hasta 600.
 // reglas anteriores a la v0.0.11 publicadas (rechaza reglasVer y "acepto" en bandas). Lo demás queda abierto. Los datos se copian al llamar a set (como Firestore).
@@ -129,7 +129,8 @@ function check(before, after, ops){
     if(col==="fechas" && o.op!=="delete" && nv && nv.local!==undefined && !/^[a-z0-9]{1,24}$/.test(nv.local)) throw perm("fecha local");
     if(col==="resenas" && o.op!=="delete" && nv && nv.tl!==undefined && !/^[a-z0-9]{1,24}$/.test(nv.tl)) throw perm("resena tl");
     if(col==="usuarios" && (window.__REGLAS_VIEJAS || id!==uid || (o.op!=="delete" && (!Array.isArray(nv.buscoEn) || !nv.buscoEn.length
-      || Object.keys(nv).some(k=>!['buscoEn','actualizada'].includes(k)))))) throw perm("usuarios");
+      || Object.keys(nv).some(k=>!['buscoEn','actualizada','icono'].includes(k))
+      || (nv.icono!==undefined && !['menu','fechas','banda','invitar'].includes(nv.icono)))))) throw perm("usuarios");   // v0.2.2: icono
     if(col==="ocultas" && (window.__REGLAS_VIEJAS || !admin || (o.op!=="delete" && (old || nv.por!==uid || !before["bandas/" + id]
       || Object.keys(nv).some(k=>!['por','cuando'].includes(k)))))) throw perm("ocultas");
     if((col==="pre" || col==="preClave") && o.op!=="delete" && !admin) throw perm(col + " sin admin");
