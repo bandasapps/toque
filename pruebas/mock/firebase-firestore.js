@@ -1,6 +1,7 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.2.5: reglasVer/31; config con cat (hasta 40) y equipos hasta 40; equipo de una fecha hasta 20.
 // v0.2.4: reglasVer/30; locales con blU / blT (última actualización del backline): si el backline cambia, blU = quien escribe y
 // blT = hora del servidor; si no cambia, quedan igual; al crear, si vienen, también quien escribe.
 // v0.2.1 (Etapa C): reglasVer/28; con window.__ANON (Invitad@, cuenta anónima) solo lee bandas, fotos, pre, ocultas, fechas,
@@ -37,7 +38,7 @@ const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) ret
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ anon(r.path); const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/30")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/31")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ anon(qr.path); if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -129,9 +130,10 @@ function check(before, after, ops){
       continue; }
     if(col==="config" && o.op!=="delete"){ const t = nv.ticket || {};
       if(!admin || id!=="general" || nv.por!==uid || !Number.isInteger(t.paso) || !Number.isInteger(t.min) || !Number.isInteger(t.max) || t.max<=t.min
-        || !Array.isArray(nv.equipos) || !nv.equipos.length || nv.equipos.length>20 || typeof nv.eqNota!=="string" || nv.eqNota.length>600
+        || !Array.isArray(nv.equipos) || !nv.equipos.length || nv.equipos.length>40 || typeof nv.eqNota!=="string" || nv.eqNota.length>600
         || (nv.tiposL!==undefined && (window.__REGLAS_VIEJAS || !Array.isArray(nv.tiposL) || !nv.tiposL.length || nv.tiposL.length>20))
-        || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','zonas','ocAviso','tiposL','por','cuando'].includes(k))) throw perm("config"); }
+        || (nv.cat!==undefined && (window.__REGLAS_VIEJAS || !Array.isArray(nv.cat) || !nv.cat.length || nv.cat.length>40))   // v0.2.5
+        || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','zonas','ocAviso','tiposL','cat','por','cuando'].includes(k))) throw perm("config"); }
     if(col==="fechas" && o.op!=="delete" && nv && nv.local!==undefined && !/^[a-z0-9]{1,24}$/.test(nv.local)) throw perm("fecha local");
     if(col==="resenas" && o.op!=="delete" && nv && nv.tl!==undefined && !/^[a-z0-9]{1,24}$/.test(nv.tl)) throw perm("resena tl");
     if(col==="usuarios" && (window.__REGLAS_VIEJAS || id!==uid || (o.op!=="delete" && (!Array.isArray(nv.buscoEn) || !nv.buscoEn.length

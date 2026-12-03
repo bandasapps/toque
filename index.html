@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.4">
+<meta name="app-version" content="v0.2.5">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -433,25 +433,78 @@ function genDetH(b){
 function onGenDet(b){ document.querySelectorAll("[data-gd]").forEach(el=>el.onchange=()=>{ b[el.dataset.gd] = el.value.replace(/\s+/g," ").trim().slice(0,GD_MAX); save(); }); }
 const ESTADOS = {disp:"Disponible",vac:"De vacaciones",grab:"Grabando disco",inac:"Inactiva",busca:"Buscando músico"};
 const INSTR = ["Voz","Guitarra","Bajo","Batería","Teclados","Vientos","Percusión","DJ / Máquinas"];
-/* v0.0.5: lista de Equipo. Se guarda la clave; EQ_VIEJO traduce las claves de antes (instrumentos / PA).
-   v0.0.13 (3.2): configurable desde Administración → Configuraciones (config/general); esta es la lista de fábrica. */
-const EQUIPOS0 = {ampGuitarra:"Amplificador de guitarra", ampBajo:"Amplificador de bajo", bateria:"Batería: cuerpos y fierros", platillos:"Batería: soportes de platillos", monitores:"Monitores", consola:"Consola"};
-const EQUIPOS = Object.assign({}, EQUIPOS0);
+/* v0.2.5: CATÁLOGO ÚNICO DE EQUIPOS (Administración → Configuraciones → Catálogo de equipos, config/general.cat).
+   Reemplaza a la lista de Equipo (v0.0.5, administrable desde la v0.0.13) y a la lista fija de BACKLINE/Técnica (BL_IT,
+   v0.2.0). Cada ítem: {k: clave fija, n: nombre, g: grupo opcional (ej. [Batería componentes]), a: aclaración opcional
+   (se ve en BACKLINE/Técnica), c: rótulo de la cantidad ("" = sin cantidad), u: [singular, plural] opcional, b: se ofrece a
+   las Bandas (Mi banda → Equipo y "Necesito que aporten"), l: se ofrece a los Locales (BACKLINE/Técnica y "Equipo en el
+   lugar" de las fechas), oc: oculto}. Hasta 40, en este orden. Las claves no cambian al renombrar: lo cargado no se migra.
+   Un ítem que ya se guardó no se borra: se oculta (lo que ya lo tiene lo conserva y lo muestra; no se ofrece para cargar).
+   Sin "cat" guardado (antes de la v0.2.5), el catálogo sale de fábrica con la tilde Banda según config/general.equipos.
+   EQ_VIEJO traduce las claves de antes de la v0.0.5 (instrumentos / PA). */
+const BL_BAT = "[Batería componentes]";
+const CAT0 = [
+  {k:"ampGuitarra", n:"Amplificador de Guitarra", a:"Consultar Marcas / Modelo / Potencia (W)", c:"Cantidad", b:true, l:true},
+  {k:"ampBajo", n:"Amplificador de Bajo", a:"Consultar Marcas / Modelo / Potencia (W)", c:"Cantidad", b:true, l:true},
+  {k:"bateria", g:BL_BAT, n:"Cuerpos y “fierros” (tambores)", a:"NO INCLUYE FIERROS PARA PLATILLOS", c:"Cantidad de TOMS", u:["tom","toms"], b:true, l:true},
+  {k:"platillos", g:BL_BAT, n:"Soportes de Platillos", a:"Consultar detalle de cantidad y tipos de fierros", b:true, l:true},
+  {k:"pedal", g:BL_BAT, n:"Pedal de bombo", l:true},
+  {k:"banqueta", g:BL_BAT, n:"Banqueta", l:true},
+  {k:"mics", n:"Micrófonos (Voces) con sus “Pies” (soportes para Mics)", c:"Cantidad", l:true},
+  {k:"monitores", n:"Monitores de piso", c:"Cantidad", b:true, l:true},
+  {k:"lineas", n:"“Líneas” para instrumentos", a:"Canales de Consola LIBRES (adicionales) para Teclados, Guitarras Acústicas, etc.", c:"Cantidad de canales", l:true},
+  {k:"proyector", n:"Proyector (visuales)", l:true},
+  {k:"consola", n:"Consola", b:true},
+];
+const CAT_MAX = 40, CAT_RE = /^[A-Za-z0-9]{1,24}$/, CAT_G_MAX = 40, CAT_A_MAX = 120, CAT_C_MAX = 40, CAT_U_MAX = 20;
+const EQ_MAX = 120, EQ_NOTA_MAX = 600;   // v0.0.15 (4.1b): antes 60 y 300 (EQ_MAX = largo del nombre)
+const CAT = [], CAT_K = {}, EQUIPOS = {};   // catálogo vigente (con ocultos), por clave, y Banda visibles (clave → nombre)
+let BL_IT = [];                              // Local visibles (BACKLINE/Técnica, "Equipo en el lugar")
+const BL_K = CAT_K;                          // (nombre de antes de la v0.2.5)
 const EQ_VIEJO = {"Guitarra":"ampGuitarra","Bajo":"ampBajo","Batería":"bateria","PA":"consola"};
 const EQ_NOTA0 = "Batería: cuerpos y fierros = tambores y sus soportes (sin los soportes de platillos, que van aparte).";
 let EQ_NOTA = EQ_NOTA0;
-const EQ_MAX = 120, EQ_NOTA_MAX = 600;   // v0.0.15 (4.1b): antes 60 y 300
 const ZAL_MAX = 30;   // v0.0.16 (4.1c): localidades por zona en el alcance
 let OC_AVISO = true;  // v0.0.16 (4.1c): aviso "Banda oculta" en Mi banda (Configuraciones)
-/* v0.1.6: Micrófonos con pie es fijo de los lugares (backline y "Equipo en el lugar" de la fecha); no entra en la lista de
-   Equipo de las bandas ni en Configuraciones. eqLugar(): la lista para lugares (micrófonos primero, después la de Equipo). */
-const EQ_LUGAR0 = {mics:"Micrófonos con pie"};
-const eqLugar = () => Object.assign({}, EQ_LUGAR0, EQUIPOS);
-const eqN = k => EQUIPOS[k] || EQ_LUGAR0[k] || k;
-const eqClave = k => EQUIPOS[k] ? k : (EQ_VIEJO[k] || k);
+const catNom = x => (x.g ? x.g + " " : "") + x.n;
+const catVis = x => !x.oc && (x.b || x.l);
+/* Limpia un ítem guardado (null si no sirve). */
+function catItem(x){
+  if(!x || !CAT_RE.test(x.k) || typeof x.n!=="string" || !x.n.trim()) return null;
+  const t = (v, m) => typeof v==="string" ? v.replace(/\s+/g, " ").trim().slice(0, m) : "";
+  const r = {k:x.k, n:t(x.n, EQ_MAX)}, g = t(x.g, CAT_G_MAX), a = t(x.a, CAT_A_MAX), c = t(x.c, CAT_C_MAX);
+  if(g) r.g = g; if(a) r.a = a; if(c) r.c = c;
+  if(c && Array.isArray(x.u) && t(x.u[0], CAT_U_MAX)) r.u = [t(x.u[0], CAT_U_MAX), t(x.u[1], CAT_U_MAX) || t(x.u[0], CAT_U_MAX)];
+  if(x.b) r.b = true; if(x.l) r.l = true; if(x.oc) r.oc = true;
+  return r;
+}
+/* Catálogo de fábrica. Con la lista de Equipo de antes (config/general.equipos), la tilde Banda sale de esa lista y sus
+   ítems propios (sumados por la administración) se agregan como de Banda. */
+function catFab(eqs){
+  const r = CAT0.map(x=>Object.assign({}, x, x.u ? {u:x.u.slice()} : {}));
+  const l = Array.isArray(eqs) ? eqs.filter(x=>x && CAT_RE.test(x.k) && typeof x.t==="string" && x.t.trim()) : [];
+  if(!l.length) return r;
+  r.forEach(x=>{ if(l.some(y=>y.k===x.k)) x.b = true; else{ delete x.b; if(!x.l) x.oc = true; } });   // quitado de la lista: queda oculto
+  l.forEach(y=>{ if(!r.some(x=>x.k===y.k)) r.push({k:y.k, n:y.t.replace(/\s+/g, " ").trim().slice(0, EQ_MAX), b:true}); });
+  return r.slice(0, CAT_MAX);
+}
+function aplicarCat(cat, eqs){
+  const v = Array.isArray(cat) ? cat.map(catItem).filter(Boolean).filter((x,i,a)=>a.findIndex(y=>y.k===x.k)===i).slice(0, CAT_MAX) : [];
+  const src = v.some(catVis) ? v : catFab(eqs);
+  CAT.splice(0, CAT.length, ...src);
+  Object.keys(CAT_K).forEach(k=>delete CAT_K[k]); CAT.forEach(x=>CAT_K[x.k] = x);
+  Object.keys(EQUIPOS).forEach(k=>delete EQUIPOS[k]); CAT.filter(x=>x.b && !x.oc).forEach(x=>EQUIPOS[x.k] = catNom(x));
+  BL_IT = CAT.filter(x=>x.l && !x.oc);
+}
+aplicarCat(null);
+/* "Equipo en el lugar" de una fecha: los de Local visibles y, al editar, también los que ya tenía (ocultos o sin tilde). */
+const eqLugar = sel => Object.fromEntries(BL_IT.map(x=>[x.k, catNom(x)]).concat((sel||[]).filter(k=>CAT_K[k] && !BL_IT.includes(CAT_K[k])).map(k=>[k, catNom(CAT_K[k])])));
+const eqN = k => CAT_K[k] ? catNom(CAT_K[k]) : k;
+const eqClave = k => CAT_K[k] ? k : (EQ_VIEJO[k] || k);
 /* Equipos viejos: traduce las claves; los que no tienen equivalente (Teclados, Vientos…) quedan como estaban, marcados "fuera de la lista". */
 const normEquipo = b => { b.musicos = (Array.isArray(b.musicos)?b.musicos:[]).map(x=>Object.assign({}, x, {rol: eqClave(x.rol)})); };
-const normEqFecha = f => { f.equipo = [...new Set((f.equipo||[]).map(eqClave).filter(k=>EQUIPOS[k] || EQ_LUGAR0[k]))]; };
+const normEqFecha = f => { f.equipo = [...new Set((f.equipo||[]).map(eqClave).filter(k=>CAT_K[k]))]; };
+const EQF_MAX = 20;   // v0.2.5: "Equipo en el lugar" de una fecha (antes 10)
 const KEY = "toque_proto_v1";
 const hoy = () => new Date().toISOString().slice(0,10);
 const addD = n => { const d=new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
@@ -636,9 +689,7 @@ function aplicarConfig(c){
   if(ok(t.paso, 1, 100000) && ok(t.min, 0, 10000000) && ok(t.max, 1, 10000000) && t.max > t.min){ TICKET.paso = t.paso; TICKET.min = t.min; TICKET.max = t.max; }
   if(typeof t.avMin==="string" && t.avMin.trim()) TICKET.avMin = t.avMin.slice(0,140);
   if(typeof t.avMax==="string" && t.avMax.trim()) TICKET.avMax = t.avMax.slice(0,140);
-  Object.keys(EQUIPOS).forEach(k=>delete EQUIPOS[k]);
-  const l = c && Array.isArray(c.equipos) ? c.equipos.filter(x=>x && /^[A-Za-z0-9]{1,24}$/.test(x.k) && typeof x.t==="string" && x.t.trim()) : [];
-  Object.assign(EQUIPOS, l.length ? Object.fromEntries(l.slice(0,20).map(x=>[x.k, x.t.slice(0,EQ_MAX)])) : EQUIPOS0);
+  aplicarCat(c && c.cat, c && c.equipos);   // v0.2.5: catálogo único de equipos
   EQ_NOTA = c && typeof c.eqNota==="string" ? c.eqNota.slice(0,EQ_NOTA_MAX) : EQ_NOTA0;
   aplicarTL(c && c.tiposL);   // v0.1.7: tipos de local
   // v0.0.14 (4.1a): zonas. v0.0.16 (4.1c): con alcance (al) y nombres anteriores (an); se editan en Administración → Configuraciones.
@@ -992,7 +1043,7 @@ function formPublicar(ed){
     <p class="note" style="margin:8px 0 0">${ed ? "Tocá para quitar o agregar." : genBuscoB(m).length ? "Vienen de Mi banda → Lo básico → Géneros que buscás en tus fechas. Tocá para quitar o agregar." : "Vienen los de tu banda. Tocá para quitar o agregar; para que vengan otros, cargalos en Mi banda → Lo básico."}</p>
     <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100" value="${num(e.pub)}"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000" value="${ed ? e.ticket : ""}"></div></div>
     <div id="boxArr" ${cerr?"hidden":""}><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70" value="${num(e.arr)}"></div>
-    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(eqLugar()).map(([k,t])=>`<button class="chip ${e.equipo.includes(k)?"on":""}" data-fe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
+    <label class="f">Equipo que hay en el lugar</label><div class="chips">${Object.entries(eqLugar(e.equipo)).map(([k,t])=>`<button class="chip ${e.equipo.includes(k)?"on":""}" data-fe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
     <label class="f">Nota</label><input type="text" id="nNo" maxlength="200" placeholder="Algo más que convenga saber" value="${esc(e.nota)}">
     <div class="acts" style="margin-top:24px"><button class="btn" data-act="back">Cancelar</button><button class="btn pri" data-act="publicarF">${ed ? "Guardar cambios" : "Publicar"}</button></div>`;
 }
@@ -1278,7 +1329,7 @@ function vPaso(id){
     <p class="note">De a $${TICKET.paso}, de ${TICKET.min ? fmt$(TICKET.min) : "Entrada libre ($0)"} a ${fmt$(TICKET.max)}.</p>
     <div class="acts">${ed!=null?`<button class="btn" data-act="shCancel">Cancelar</button><button class="btn pri" data-act="shGuardar">Guardar cambios</button>`:`<button class="btn" data-act="addShow">Agregar</button>`}</div>`; }
   if(id==="equipo") h = `<h1>Equipo</h1><p class="lead">Lo ven solo las bandas que buscan en las zonas que marques y que también tocan ahí.</p>
-    <div class="sec">${b.musicos.map((x,i)=>`<div class="mini"><div class="bd">${esc(eqN(x.rol))} — ${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}${EQUIPOS[x.rol]?"":`<div class="note" style="color:var(--wn)">Ya no está en la lista: quitalo y cargalo con uno de la lista.</div>`}<div class="note"><label><input type="checkbox" data-apo="${i}" ${x.ap?"checked":""}> Lo presta</label></div></div><button class="x" data-del="musicos" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
+    <div class="sec">${b.musicos.map((x,i)=>`<div class="mini"><div class="bd">${esc(eqN(x.rol))} — ${esc(x.eq)}${x.pot?" · "+esc(x.pot):""}${EQUIPOS[x.rol]?"":CAT_K[x.rol]?`<div class="note">Ya no se ofrece en la lista: se conserva.</div>`:`<div class="note" style="color:var(--wn)">Ya no está en la lista: quitalo y cargalo con uno de la lista.</div>`}<div class="note"><label><input type="checkbox" data-apo="${i}" ${x.ap?"checked":""}> Lo presta</label></div></div><button class="x" data-del="musicos" data-i="${i}">✕</button></div>`).join("") || `<p class="note" style="margin:0">Sin cargar.</p>`}</div>
     <label class="f">Agregar equipo</label><select id="eR">${o(Object.entries(EQUIPOS),"ampGuitarra")}</select>
     <p class="note" style="margin:6px 0 0">${esc(EQ_NOTA)}</p>
     <div class="two"><div><label class="f">Marca / modelo</label><input type="text" id="eE"></div><div><label class="f">Potencia</label><input type="text" id="eP" placeholder="450 W"></div></div>
@@ -1334,7 +1385,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov"]);   // genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "30";
+const REGLAS_VER = "31";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1709,6 +1760,7 @@ async function publicarFecha(t){
   if(otras.length>6) return toast("Hasta 6 bandas confirmadas además de la tuya");
   if(1 + sumadas.length + otras.length > 14) return toast("La grilla puede tener hasta 14 bandas");
   const gs = [...document.querySelectorAll("[data-fg].on")].map(x=>x.dataset.fg); if(!gs.length) return toast("Marcá al menos un género");
+  if(document.querySelectorAll("[data-fe].on").length > EQF_MAX) return toast("Hasta " + EQF_MAX + " equipos en el lugar");   // v0.2.5
   const lv = $("#nLoc").value; let l = null, ld = null, nom = "", zona = $("#nZ").value, tl = $("#nL").value, dup = false;
   if(lv==="nuevo"){ nom = $("#lN").value.trim().slice(0,80); if(!nom) return toast("Poné el nombre del local");
     if(MODO==="real" && LOC.est!=="ok") return toast("Esperá un momento: estoy trayendo los locales");
@@ -1723,7 +1775,7 @@ async function publicarFecha(t){
   const f = {id: ed ? ed.id : "f"+Date.now(), tipo, org:b.id, fecha:fe, hora:($("#nH").value.trim()||"21:00").slice(0,10), zona, local:tl, loc:l?l.id:"", lugar:nom, lugarD:null,
     grilla:[{id:b.id}, ...sumadas, ...otras.map(n=>({nombre:n}))], libres: tipo==="cerrada" ? 0 : entre($("#nN").value||1, 1, 6), generos:gs,
     pub:entre($("#nP").value, 0, 100000), ticket:avisoT($("#nT").value, TICKET), arr: tipo==="cerrada" ? 0 : entre($("#nA").value, 0, 100),
-    equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe), nota:$("#nNo").value.trim().slice(0,200),
+    equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe).slice(0, EQF_MAX), nota:$("#nNo").value.trim().slice(0,200),
     menores:{t:$("#nMe").value, h:entre($("#nMh").value||22, 0, 23)}, post: ed ? ed.post : [], cambio: ed ? ed.cambio : null};
   // Qué cambió para las bandas anotadas (día, hora, lugar). Un local nuevo siempre es otro lugar.
   const lugarCambio = () => (lv==="nuevo" && !dup && !l) ? !viejoMismo(ed, nom, zona) : (f.loc || ed.loc) ? f.loc!==ed.loc : !mismoNom(f.lugar, ed.lugar);
@@ -2339,10 +2391,10 @@ function pintarAdmin(){
     <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="hojaOcB">＋ Ocultar una banda</button></div>
     <p class="note" style="margin:8px 0 0">Una banda oculta no sale en Buscar, Músicos, Matches ni Fechas (tampoco sus fechas) para nadie, salvo para los administradores. La banda sigue entrando y usando la app${OC_AVISO ? " y ve un aviso en Mi banda" : " y no ve ningún aviso (Configuraciones → Aviso a la banda oculta)"}.</p></div>`;
   // v0.0.13 (3.2): Configuraciones (tickets y lista de Equipo).
-  const eqs = Object.values(EQUIPOS);
+  const catB = CAT.filter(x=>x.b && !x.oc).length, catL = BL_IT.length, catO = CAT.filter(x=>x.oc).length;   // v0.2.5
   h += `<div class="sec"><h2>Configuraciones</h2>
     <div class="mini"><div class="bd">Tickets<div class="note">De a $${TICKET.paso} · de ${esc(fmtT(TICKET.min))} a ${esc(fmt$(TICKET.max))}</div></div><button class="btn sm" data-act="hojaCfgT">Editar</button></div>
-    <div class="mini"><div class="bd">Lista de Equipo<div class="note">${eqs.length} ítem${eqs.length!==1?"s":""}: ${esc(eqs.join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgE">Editar</button></div>
+    <div class="mini"><div class="bd">Catálogo de equipos<div class="note">${CAT.length} ítem${CAT.length!==1?"s":""} · Banda: ${catB} · Local: ${catL}${catO ? " · " + catO + " oculto" + (catO!==1 ? "s" : "") : ""}</div></div><button class="btn sm" data-act="hojaCfgE">Editar</button></div>
     <div class="mini"><div class="bd">Tipos de local<div class="note">${esc(tiposAct().map(tipoN).join(" · "))}${LOC_OC.size ? " · " + LOC_OC.size + " oculto" + (LOC_OC.size!==1 ? "s" : "") : ""}</div></div><button class="btn sm" data-act="hojaCfgTL">Editar</button></div>
     <div class="mini"><div class="bd">Zonas<div class="note">${ZONAS.length} zona${ZONAS.length!==1?"s":""}: ${esc(ZONAS.map(z=>z + ((ZONA_AL[z]||[]).length ? " (+" + ZONA_AL[z].length + ")" : "")).join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgZ">Editar</button></div>
     <div class="mini"><div class="bd">Sub-zonas (barrios)<div class="note">${SUBZ.l.length} en el catálogo · ${SUBZ.x.length} descartada${SUBZ.x.length!==1?"s":""}${OTRAS.est==="ok" && sueltasSZ().length ? " · <b>" + sueltasSZ().length + " sin revisar</b>" : ""}</div></div><button class="btn sm" data-act="hojaCfgSZ">Editar</button></div>
@@ -2484,7 +2536,8 @@ async function guardarPre(t){
    Un solo documento con todo: {ticket:{paso,min,max,avMin,avMax}, equipos:[{k,t}], eqNota, por, cuando}.
    Se guarda entero (las reglas lo validan completo). Las claves del Equipo no cambian al renombrar: lo cargado sigue valiendo. */
 const cfgActual = () => ({ticket: {paso:TICKET.paso, min:TICKET.min, max:TICKET.max, avMin:TICKET.avMin, avMax:TICKET.avMax},
-  equipos: Object.entries(EQUIPOS).map(([k,t])=>({k, t})), eqNota: EQ_NOTA,
+  equipos: Object.entries(EQUIPOS).slice(0, CAT_MAX).map(([k,t])=>({k, t})), eqNota: EQ_NOTA,
+  ...(CONFIG && Array.isArray(CONFIG.cat) && CONFIG.cat.length ? {cat: CONFIG.cat} : {}),   // v0.2.5: ni el catálogo de equipos
   ...(CONFIG && Array.isArray(CONFIG.zonas) && CONFIG.zonas.length ? {zonas: CONFIG.zonas} : {}),   // v0.0.15: no pisar las zonas guardadas
   ...(CONFIG && typeof CONFIG.ocAviso==="boolean" ? {ocAviso: CONFIG.ocAviso} : {}),               // v0.0.16: ni el aviso a la banda oculta
   ...(CONFIG && Array.isArray(CONFIG.tiposL) && CONFIG.tiposL.length ? {tiposL: CONFIG.tiposL} : {})});   // v0.1.7: ni los tipos de local
@@ -2498,22 +2551,46 @@ function hojaCfgT(fab){
     <p class="note" style="margin:8px 0 0">En los avisos, {min}, {max} y {paso} se reemplazan por los valores. Los tickets ya cargados no cambian; se ajustan cuando la banda los vuelve a guardar.</p>
     <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cfgFabT">Valores de fábrica</button><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgT">Guardar</button></div>`);
 }
+/* v0.2.5: Catálogo de equipos (reemplaza a "Lista de Equipo"). CFGE = ítems en edición ({...ítem, cu: lleva cantidad,
+   gd: ya guardado}). Un ítem guardado no se borra: se oculta. Se guarda en config/general.cat y, para las versiones
+   anteriores de la app, también equipos (los de Banda visibles, {k, t}). */
 let CFGE = [];
+const usoCat = k => ({l: (S.locales||[]).filter(x=>(x.bl||[]).some(i=>i.k===k)).length, f: (S.fechas||[]).filter(f=>(f.equipo||[]).includes(k)).length});
 function hojaCfgE(fab){
-  CFGE = fab ? Object.entries(EQUIPOS0).map(([k,t])=>({k, t})) : Object.entries(EQUIPOS).map(([k,t])=>({k, t}));
-  abrirHoja(`<h3>Lista de Equipo</h3><p class="note" style="margin-top:-6px">Lo que las bandas cargan en Equipo, lo que hay en el lugar de una fecha y "Necesito que aporten" en Buscar. Hasta 20.</p>
+  const guard = CAT.map(x=>x.k), copia = x => Object.assign({}, x, {u: x.u ? x.u.slice() : ["", ""], cu: !!x.c, gd: true});
+  CFGE = fab ? catFab(null).map(copia).concat(CAT.filter(x=>!CAT0.some(y=>y.k===x.k)).map(x=>Object.assign(copia(x), {oc:true})))
+    : CAT.map(copia);
+  abrirHoja(`<h3>Catálogo de equipos</h3><p class="note" style="margin-top:-6px">Una sola lista para las bandas y los locales. <b>Banda</b>: Mi banda → Equipo y "Necesito que aporten" en Buscar. <b>Local</b>: ${BL_TIT} de los locales y "Equipo en el lugar" de las fechas. Hasta ${CAT_MAX}, en este orden.</p>
     <div id="cfgEL"></div>
-    <div class="acts" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" data-act="cfgAddE">＋ Agregar</button></div>
-    <label class="f">Aclaración (debajo de la lista)</label><textarea id="cEN" rows="3" maxlength="${EQ_NOTA_MAX}">${esc(fab ? EQ_NOTA0 : EQ_NOTA)}</textarea>
-    <p class="note" style="margin:8px 0 0">Cambiar un nombre no afecta lo cargado. Si quitás uno, las bandas que lo tenían lo ven como "Ya no está en la lista" y las fechas dejan de mostrarlo.</p>
+    <div class="acts" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" data-act="cfgAddE">＋ Agregar equipo</button></div>
+    <datalist id="cfgEG">${[...new Set(CAT.map(x=>x.g).concat([BL_BAT]).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join("")}</datalist>
+    <label class="f">Aclaración general (debajo de la lista en Mi banda → Equipo y en "Equipo en el lugar")</label><textarea id="cEN" rows="3" maxlength="${EQ_NOTA_MAX}">${esc(fab ? EQ_NOTA0 : EQ_NOTA)}</textarea>
+    <p class="note" style="margin:8px 0 0">Cambiar un nombre no afecta lo cargado. Un equipo que ya se guardó no se borra: se <b>oculta</b> (lo que ya lo tiene lo conserva y lo sigue mostrando, pero no se ofrece para cargar nuevos). Lo mismo pasa si le sacás la tilde Banda o Local. La cantidad y la aclaración de cada equipo se ven en ${BL_TIT}.</p>
     <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cfgFabE">Valores de fábrica</button><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgE">Guardar</button></div>`);
   pintarCfgE();
 }
-function leerCfgE(){ document.querySelectorAll("#cfgEL [data-ce]").forEach(el=>{ const x = CFGE[+el.dataset.ce]; if(x) x.t = el.value; }); }
+function leerCfgE(){
+  document.querySelectorAll("#cfgEL [data-ce]").forEach(el=>{ const x = CFGE[+el.dataset.ce], k = el.dataset.k; if(!x) return;
+    if(el.type==="checkbox") x[k] = el.checked; else if(k==="u0" || k==="u1") x.u[+k[1]] = el.value; else x[k] = el.value; });
+}
 function pintarCfgE(){
   const el = $("#cfgEL"); if(!el) return;
-  el.innerHTML = CFGE.map((x,i)=>`<div class="mini"><div class="bd"><textarea data-ce="${i}" rows="2" maxlength="${EQ_MAX}" placeholder="Nombre o descripción del equipo">${esc(x.t)}</textarea></div><button class="x" data-act="cfgDelE" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div>`).join("")
-    || `<p class="note">La lista está vacía: agregá al menos uno.</p>`;
+  const ck = (i, k, t, v) => `<label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="checkbox" data-ce="${i}" data-k="${k}" ${v ? "checked" : ""} style="width:18px;height:18px"> ${t}</label>`;
+  el.innerHTML = CFGE.map((x,i)=>{ const u = x.gd && S ? usoCat(x.k) : null, uso = u ? [u.l ? u.l + " local" + (u.l!==1 ? "es" : "") : "", u.f ? u.f + " fecha" + (u.f!==1 ? "s" : "") : ""].filter(Boolean).join(" · ") : "";
+    return `<div class="mini" data-ek="${esc(x.k)}" style="align-items:flex-start${x.oc ? ";opacity:.6" : ""}"><div class="bd">
+      <input type="text" data-ce="${i}" data-k="n" maxlength="${EQ_MAX}" placeholder="Nombre (ej. Amplificador de Guitarra)" value="${esc(x.n)}">
+      <input type="text" data-ce="${i}" data-k="g" maxlength="${CAT_G_MAX}" list="cfgEG" placeholder="Grupo (opcional)" title="Ej. ${esc(BL_BAT)}" value="${esc(x.g||"")}" style="margin-top:6px">
+      <input type="text" data-ce="${i}" data-k="a" maxlength="${CAT_A_MAX}" placeholder="Aclaración (opcional)" value="${esc(x.a||"")}" style="margin-top:6px">
+      <div style="margin-top:8px">${ck(i, "b", "Banda", x.b)}${ck(i, "l", "Local", x.l)}${ck(i, "cu", "Lleva cantidad", x.cu)}</div>
+      ${x.cu ? `<input type="text" data-ce="${i}" data-k="c" maxlength="${CAT_C_MAX}" placeholder="Rótulo de la cantidad (ej. Cantidad de TOMS)" value="${esc(x.c||"")}" aria-label="Rótulo de la cantidad" style="margin-top:6px">
+        <div class="two" style="margin-top:6px"><input type="text" data-ce="${i}" data-k="u0" maxlength="${CAT_U_MAX}" placeholder="Unidad (ej. tom)" value="${esc(x.u[0]||"")}" aria-label="Unidad en singular"><input type="text" data-ce="${i}" data-k="u1" maxlength="${CAT_U_MAX}" placeholder="Plural (toms)" value="${esc(x.u[1]||"")}" aria-label="Unidad en plural"></div>` : ""}
+      <div class="note">${x.oc ? "<b>Oculto</b>: no se ofrece para cargar nuevos. " : !x.b && !x.l ? "<b>Sin tildar</b>: no se ofrece. " : ""}${x.gd ? (uso ? "En uso: " + esc(uso) : "") : "Nuevo (sin guardar)"}</div></div>
+    <div style="display:flex;flex-direction:column;gap:4px"><button class="x" data-act="cfgUpE" data-i="${i}" title="Subir" aria-label="Subir" ${i?"":"disabled"}>↑</button><button class="x" data-act="cfgDnE" data-i="${i}" title="Bajar" aria-label="Bajar" ${i<CFGE.length-1?"":"disabled"}>↓</button>${x.gd
+      ? `<button class="btn sm" data-act="cfgOcE" data-i="${i}">${x.oc ? "Mostrar" : "Ocultar"}</button>`
+      : `<button class="x" data-act="cfgDelE" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button>`}</div></div>`; }).join("")
+    || `<p class="note">El catálogo está vacío: agregá al menos uno.</p>`;
+  el.querySelectorAll('[data-k="cu"],[data-k="b"],[data-k="l"]').forEach(c=>c.onchange = ()=>{ leerCfgE(); const x = CFGE[+c.dataset.ce];
+    if(x && x.cu && !x.c) x.c = "Cantidad"; pintarCfgE(); });
 }
 async function guardarCfg(t, c){
   const F = FB.F; t.disabled = true; t.textContent = "Guardando…";
@@ -2523,6 +2600,7 @@ async function guardarCfg(t, c){
   CONFIG = {ticket: c.ticket, equipos: c.equipos, eqNota: c.eqNota}; if(c.zonas) CONFIG.zonas = c.zonas;
   if(typeof c.ocAviso==="boolean") CONFIG.ocAviso = c.ocAviso;
   if(Array.isArray(c.tiposL)) CONFIG.tiposL = c.tiposL;   // v0.1.7
+  if(Array.isArray(c.cat)) CONFIG.cat = c.cat;   // v0.2.5
   aplicarConfig(CONFIG); if(S && S.bandas) S.bandas.forEach(normZB);
   cerrarHoja(); toast("Configuración guardada"); render();
 }
@@ -2538,11 +2616,17 @@ function guardarCfgT(t){
 }
 function guardarCfgE(t){
   leerCfgE();
-  const l = CFGE.map(x=>({k:x.k, t:x.t.replace(/\s+/g, " ").trim().slice(0,EQ_MAX)})).filter(x=>x.t);
-  if(!l.length) return toast("La lista tiene que tener al menos un equipo");
-  if(l.length > 20) return toast("Hasta 20 equipos");
-  if(new Set(l.map(x=>sinTilde(x.t))).size !== l.length) return toast("Hay dos equipos con el mismo nombre");
-  const c = cfgActual(); c.equipos = l; c.eqNota = $("#cEN").value.replace(/\s+/g, " ").trim().slice(0,EQ_NOTA_MAX);
+  const l = CFGE.map(x=>Object.assign({}, x, {n: limpT(x.n, EQ_MAX), g: limpT(x.g, CAT_G_MAX), a: limpT(x.a, CAT_A_MAX), c: x.cu ? limpT(x.c, CAT_C_MAX) || "Cantidad" : "",
+    u: x.cu ? [limpT(x.u[0], CAT_U_MAX), limpT(x.u[1], CAT_U_MAX)] : ["", ""]})).filter(x=>x.gd || x.n || x.g || x.a);
+  if(l.some(x=>!x.n)) return toast("Hay un equipo sin nombre");
+  if(l.length > CAT_MAX) return toast("Hasta " + CAT_MAX + " equipos (contando los ocultos)");
+  if(new Set(l.map(x=>sinTilde(catNom(x)))).size !== l.length) return toast("Hay dos equipos con el mismo nombre (y grupo)");
+  const sin = l.find(x=>!x.oc && !x.b && !x.l); if(sin) return toast(`“${catNom(sin)}” no tiene la tilde Banda ni Local: tildá una u ocultalo`);
+  if(!l.some(x=>!x.oc && x.b)) return toast("Tiene que quedar al menos un equipo visible para Banda");
+  if(!l.some(x=>!x.oc && x.l)) return toast("Tiene que quedar al menos un equipo visible para Local");
+  const cat = l.map(x=>catItem(Object.assign({}, x, {u: x.u[0] ? x.u : null})));
+  const c = cfgActual(); c.cat = cat; c.eqNota = $("#cEN").value.replace(/\s+/g, " ").trim().slice(0,EQ_NOTA_MAX);
+  c.equipos = cat.filter(x=>x.b && !x.oc).map(x=>({k:x.k, t:catNom(x).slice(0, EQ_MAX)}));   // para las versiones anteriores de la app
   guardarCfg(t, c);
 }
 /* ---------- Etapa 4.1c (v0.0.16): Configuraciones → Zonas (con alcance) y Aviso a la banda oculta ----------
@@ -2634,9 +2718,13 @@ const ACTS32 = {
   hojaCfgE: () => hojaCfgE(false),
   cfgFabT: () => hojaCfgT(true),
   cfgFabE: () => hojaCfgE(true),
-  cfgAddE: () => { leerCfgE(); if(CFGE.length >= 20) return toast("Hasta 20 equipos");
-    CFGE.push({k: "e" + Date.now().toString(36), t: ""}); pintarCfgE(); const l = document.querySelectorAll("#cfgEL [data-ce]"); if(l.length) l[l.length-1].focus(); },
+  cfgAddE: () => { leerCfgE(); if(CFGE.length >= CAT_MAX) return toast("Hasta " + CAT_MAX + " equipos (contando los ocultos)");
+    CFGE.push({k: "e" + Date.now().toString(36), n:"", g:"", a:"", c:"", u:["", ""], b:true, l:true, cu:false, gd:false}); pintarCfgE();
+    const l = document.querySelectorAll('#cfgEL [data-k="n"]'); if(l.length) l[l.length-1].focus(); },
   cfgDelE: t => { leerCfgE(); CFGE.splice(+t.dataset.i, 1); pintarCfgE(); },
+  cfgOcE: t => { leerCfgE(); const x = CFGE[+t.dataset.i]; if(x){ x.oc = !x.oc; pintarCfgE(); } },
+  cfgUpE: t => { leerCfgE(); const i = +t.dataset.i; if(i>0){ [CFGE[i-1], CFGE[i]] = [CFGE[i], CFGE[i-1]]; pintarCfgE(); } },
+  cfgDnE: t => { leerCfgE(); const i = +t.dataset.i; if(i<CFGE.length-1){ [CFGE[i+1], CFGE[i]] = [CFGE[i], CFGE[i+1]]; pintarCfgE(); } },
   guardarCfgT: t => guardarCfgT(t),
   guardarCfgE: t => guardarCfgE(t),
   chkReglas: t => chkReglas(t),
@@ -3544,24 +3632,11 @@ const ACTS517 = {
 const BL_E = {nc:"Sin datos (consultar al local)", si:"Ofrece backline", no:"No ofrece: cada banda trae su equipo"};
 const BL_E2 = {nc:"Sin datos (consultar al local)", no:"No ofrece: cada banda trae su equipo", si:"Ofrece: ver las aclaraciones"};
 const BL_MAX = 20, BL_D_MAX = 120, BL_N_MAX = 300;
-const BL_TIT = "BACKLINE/Técnica", BL_SUB = "equipos que ofrece el Local o la Producción", BL_BAT = "[Batería componentes]";
-const BL_IT = [
-  {k:"ampGuitarra", n:"Amplificador de Guitarra", a:"Consultar Marcas / Modelo / Potencia (W)", c:"Cantidad", m:1},
-  {k:"ampBajo", n:"Amplificador de Bajo", a:"Consultar Marcas / Modelo / Potencia (W)", c:"Cantidad", m:1},
-  {k:"bateria", g:BL_BAT, n:"Cuerpos y “fierros” (tambores)", a:"NO INCLUYE FIERROS PARA PLATILLOS", c:"Cantidad de TOMS", u:["tom","toms"]},
-  {k:"platillos", g:BL_BAT, n:"Soportes de Platillos", a:"Consultar detalle de cantidad y tipos de fierros"},
-  {k:"pedal", g:BL_BAT, n:"Pedal de bombo"},
-  {k:"banqueta", g:BL_BAT, n:"Banqueta"},
-  {k:"mics", n:"Micrófonos (Voces) con sus “Pies” (soportes para Mics)", c:"Cantidad"},
-  {k:"monitores", n:"Monitores de piso", c:"Cantidad"},
-  {k:"lineas", n:"“Líneas” para instrumentos", a:"Canales de Consola LIBRES (adicionales) para Teclados, Guitarras Acústicas, etc.", c:"Cantidad de canales"},
-  {k:"proyector", n:"Proyector (visuales)"},
-];
-const BL_K = Object.fromEntries(BL_IT.map(x=>[x.k, x]));
-const blNom = k => BL_K[k] ? (BL_K[k].g ? BL_K[k].g + " " : "") + BL_K[k].n : eqN(k);
+const BL_TIT = "BACKLINE/Técnica", BL_SUB = "equipos que ofrece el Local o la Producción";   // BL_BAT y la lista: catálogo de equipos (v0.2.5)
+const blNom = eqN;
 const blCant = k => !BL_K[k] || !!BL_K[k].c;   // los viejos conservan su cantidad
 const blCantTxt = i => !blCant(i.k) || !i.n ? "" : BL_K[i.k] && BL_K[i.k].u ? i.n + " " + BL_K[i.k].u[i.n===1 ? 0 : 1] : String(i.n);
-const blOrd = l => l.slice().sort((a,b)=>(BL_K[a.k] ? BL_IT.indexOf(BL_K[a.k]) : 99) - (BL_K[b.k] ? BL_IT.indexOf(BL_K[b.k]) : 99));
+const blOrd = l => l.slice().sort((a,b)=>(BL_K[a.k] ? CAT.indexOf(BL_K[a.k]) : 999) - (BL_K[b.k] ? CAT.indexOf(BL_K[b.k]) : 999));
 function blDe(d){
   d = d && typeof d==="object" ? d : {};
   const vistos = new Set(), bl = (Array.isArray(d.bl) ? d.bl : []).filter(i=>i && typeof i.k==="string" && /^[A-Za-z0-9]{1,24}$/.test(i.k) && !vistos.has(i.k) && vistos.add(i.k)).slice(0, BL_MAX)
@@ -3593,7 +3668,7 @@ function blMarcas0(l, d, adm){
 const blMarcasN = (d, adm) => Object.fromEntries(Object.entries(blMarcas(null, d, adm)).filter(([k,v])=>v!==null));   // local nuevo
 const blFS = (m, F) => Object.fromEntries(Object.entries(m).map(([k,v])=>[k, v===null ? F.deleteField() : v===BL_AHORA ? F.serverTimestamp() : v]));
 const blAplicar = (l, m) => Object.entries(m).forEach(([k,v])=>{ if(v===null) l[k] = k==="blA" ? null : ""; else l[k] = v===BL_AHORA ? new Date() : v; });
-const blDeEq = ks => { const bl = [...new Set(ks)].filter(k=>BL_K[k]).slice(0, BL_MAX).map(k=>({k, n:0, d:""})); return {bl, blE: bl.length ? "si" : "nc", blN: ""}; };
+const blDeEq = ks => { const bl = [...new Set(ks)].filter(k=>BL_IT.some(x=>x.k===k)).slice(0, BL_MAX).map(k=>({k, n:0, d:""})); return {bl, blE: bl.length ? "si" : "nc", blN: ""}; };
 const blTxt = bl => blOrd(bl||[]).map(i=>(blCantTxt(i) ? blCantTxt(i) + " × " : "") + blNom(i.k) + (i.d ? " (" + i.d + ")" : "")).join(", ");
 function blCuerpo(l){
   const e = l.blE || "nc", it = blOrd(l.bl || []);
@@ -3640,10 +3715,10 @@ function blForm(x){
 }
 function blLista(){
   const fila = i => { const it = BL_K[i.k], k = esc(i.k);
-    return `<div class="blf" data-blk="${k}"><div class="blr"><div class="bln"><b>${esc(blNom(i.k))}</b>${it && it.a ? `<span class="note">${esc(it.a)}</span>` : ""}${it ? "" : `<span class="note">De la lista anterior: se puede quitar, pero no volver a agregar.</span>`}</div>
+    return `<div class="blf" data-blk="${k}"><div class="blr"><div class="bln"><b>${esc(blNom(i.k))}</b>${it && it.a ? `<span class="note">${esc(it.a)}</span>` : ""}${BL_IT.includes(it) ? "" : `<span class="note">${it ? "Ya no se ofrece en el catálogo" : "De la lista anterior"}: se puede quitar, pero no volver a agregar.</span>`}</div>
       <button class="lk2 blq" data-act="blQuitar" data-k="${k}" aria-label="Quitar ${esc(blNom(i.k))}">Quitar</button></div>
-      <div class="blx">${blCant(i.k) ? `<div class="blc"><span class="note">${esc(it ? it.c : "Cantidad")}</span><div class="stp"><button class="stpb" data-act="blMenos" data-k="${k}" aria-label="Menos">−</button><input type="number" inputmode="numeric" min="0" max="99" placeholder="–" aria-label="${esc(it ? it.c : "Cantidad")}" data-bln value="${i.n ? i.n : ""}"><button class="stpb" data-act="blMas" data-k="${k}" aria-label="Más">+</button></div></div>` : ""}
-        <input type="text" maxlength="${BL_D_MAX}" placeholder="${it && it.m ? "Marca / modelo / potencia (opcional)" : "Detalle (opcional)"}" aria-label="Detalle" data-bld value="${esc(i.d||"")}"></div></div>`; };
+      <div class="blx">${blCant(i.k) ? `<div class="blc"><span class="note">${esc(it && it.c ? it.c : "Cantidad")}</span><div class="stp"><button class="stpb" data-act="blMenos" data-k="${k}" aria-label="Menos">−</button><input type="number" inputmode="numeric" min="0" max="99" placeholder="–" aria-label="${esc(it && it.c ? it.c : "Cantidad")}" data-bln value="${i.n ? i.n : ""}"><button class="stpb" data-act="blMas" data-k="${k}" aria-label="Más">+</button></div></div>` : ""}
+        <input type="text" maxlength="${BL_D_MAX}" placeholder="${it && it.c && /amplif/i.test(it.n) ? "Marca / modelo / potencia (opcional)" : "Detalle (opcional)"}" aria-label="Detalle" data-bld value="${esc(i.d||"")}"></div></div>`; };
   const disp = BL_IT.filter(it=>!BLF.some(i=>i.k===it.k)), lleno = BLF.length >= BL_MAX;
   return `<label class="f">Equipos${BLF.length ? ` <span style="font-weight:400;color:var(--mut)">· ${BLF.length}</span>` : ""}</label>
     ${BLF.length ? BLF.map(fila).join("") : `<p class="note" style="margin:4px 0 0">Todavía no hay equipos agregados.</p>`}
@@ -3698,7 +3773,7 @@ const ACTS516 = {
   usarBL: () => usarBL(false),
   editBL: () => { const l = loc(V.local); if(l) hojaLocal(l, "bl"); },
   blAgr: () => { blSync(); BLM = !BLM; blPintar(); },
-  blAdd: t => { blSync(); const k = t.dataset.k; if(!BL_K[k] || BLF.some(i=>i.k===k) || BLF.length >= BL_MAX) return;
+  blAdd: t => { blSync(); const k = t.dataset.k; if(!BL_IT.some(x=>x.k===k) || BLF.some(i=>i.k===k) || BLF.length >= BL_MAX) return;
     BLF = blOrd(BLF.concat([{k, n: BL_K[k].c ? 1 : 0, d:""}])); BLM = false; blPintar(k); },
   blQuitar: t => { blSync(); BLF = BLF.filter(i=>i.k!==t.dataset.k); blPintar(); },
   blMas: t => { const r = t.closest("[data-blk]"), n = r && r.querySelector("[data-bln]"); if(n){ n.value = Math.min(99, entre(n.value, 0, 99) + 1); ATRAS.sucioH = true; } },

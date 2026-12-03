@@ -76,6 +76,9 @@ rules_version = '2';
 // v0.2.4: "Última actualización" del backline. Locales con blU (cuenta que cambió el backline por última vez) y blT (cuándo),
 // opcionales. Si el backline cambia (blCopia distinta), blU = quien escribe y blT = request.time; si no cambia, quedan
 // igual. Al crear, si vienen, también quien escribe y request.time. No entran en la copia de cada edición. reglasVer pasa a 30.
+// v0.2.5: catálogo único de equipos en config/general.cat (lista de hasta 40 ítems {k, n, g, a, c, u, b, l, oc}); equipos
+// (los de Banda, para versiones anteriores de la app) hasta 40. "Equipo en el lugar" de una fecha hasta 20 (antes 10).
+// reglasVer pasa a 31.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -152,7 +155,7 @@ service cloud.firestore {
         && d.pub is int && d.pub >= 0 && d.pub <= 100000
         && d.ticket is int && d.ticket >= 0 && d.ticket <= 90000
         && d.arr is int && d.arr >= 0 && d.arr <= 100
-        && d.equipo is list && d.equipo.size() <= 10
+        && d.equipo is list && d.equipo.size() <= 20
         && (!('lugarD' in d) || (d.lugarD is map && d.lugarD.keys().hasOnly(['ig','carta','comida','acceso','bano'])
             && texto(d.lugarD.get('ig', ''), 60) && texto(d.lugarD.get('carta', ''), 300)))
         && (!('loc' in d) || d.loc == ''
@@ -175,7 +178,7 @@ service cloud.firestore {
     }
 
     function configValida(d) {
-      return d.keys().hasOnly(['ticket','equipos','eqNota','zonas','ocAviso','tiposL','por','cuando'])
+      return d.keys().hasOnly(['ticket','equipos','eqNota','zonas','ocAviso','tiposL','cat','por','cuando'])
         && d.keys().hasAll(['ticket','equipos','eqNota','por','cuando'])
         && d.ticket is map
         && d.ticket.keys().hasOnly(['paso','min','max','avMin','avMax'])
@@ -184,11 +187,12 @@ service cloud.firestore {
         && d.ticket.min is int && d.ticket.min >= 0
         && d.ticket.max is int && d.ticket.max > d.ticket.min && d.ticket.max <= 10000000
         && texto(d.ticket.avMin, 140) && texto(d.ticket.avMax, 140)
-        && d.equipos is list && d.equipos.size() >= 1 && d.equipos.size() <= 20
+        && d.equipos is list && d.equipos.size() >= 1 && d.equipos.size() <= 40
         && texto(d.eqNota, 600)
         && (!('zonas' in d) || (d.zonas is list && d.zonas.size() >= 1 && d.zonas.size() <= 30))
         && (!('ocAviso' in d) || d.ocAviso is bool)
         && (!('tiposL' in d) || (d.tiposL is list && d.tiposL.size() >= 1 && d.tiposL.size() <= 20))
+        && (!('cat' in d) || (d.cat is list && d.cat.size() >= 1 && d.cat.size() <= 40))   // v0.2.5
         && d.por == request.auth.uid && d.cuando == request.time;
     }
     // v0.1.3: catálogo de sub-zonas: l = [{n, v}] (nombre y variantes), x = descartadas.
@@ -430,7 +434,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '30';
+      allow get: if verPublico() && v == '31';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {

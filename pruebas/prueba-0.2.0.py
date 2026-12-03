@@ -138,9 +138,9 @@ with sync_playwright() as pw:
     p.click("#hd [data-act=back]"); p.wait_for_timeout(300)
     # ---------- 5) Ítem viejo ----------
     p.click("[data-loc=L2]"); p.wait_for_timeout(400); t = main()
-    check("ítem viejo: (lista anterior)", "(lista anterior)" in t and "Consola" in t)
+    check("ítem viejo (desde la v0.2.5, del catálogo sin la tilde Local): se ve sin (lista anterior)", "(lista anterior)" not in t and "Consola" in t)
     p.click("[data-act=editBL]"); p.wait_for_timeout(300)
-    check("en el formulario: se puede quitar, no agregar", "De la lista anterior" in p.inner_text("[data-blk=consola]") and p.query_selector(".blmenu [data-k=consola]") is None)
+    check("en el formulario: se puede quitar, no agregar", "Ya no se ofrece en el catálogo" in p.inner_text("[data-blk=consola]") and p.query_selector(".blmenu [data-k=consola]") is None)
     p.click("[data-act=guardarLocal]"); p.wait_for_timeout(500)
     check("orden viejo sin cambios = No hubo cambios", "No hubo cambios" in toast(), toast())
     # ---------- 6) demo ----------

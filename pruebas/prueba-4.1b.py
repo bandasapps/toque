@@ -1,6 +1,6 @@
 # Prueba de la etapa 4.1b (v0.0.15) con Firebase simulado. Uso en el entorno de Claude:
 #   mkdir -p /tmp/pt && cp -r pruebas/mock /tmp/pt/ && python3 -I pruebas/prueba-4.1b.py  (index.html se lee de /home/claude/toque)
-# Cubre: textos más largos en la lista de Equipo (120 por ítem, aclaración 600) y que no se pierdan las zonas guardadas;
+# Cubre: textos más largos en la lista de Equipo (120 por ítem, aclaración 600; desde la v0.2.5, Catálogo de equipos) y que no se pierdan las zonas guardadas;
 # Ocultar banda (desde el detalle y desde Administración) y Ocultarme; que una banda no administradora no vea las ocultas
 # (Buscar, Fechas, detalle, grilla) y que la oculta vea el aviso; volver a mostrar; reglas viejas publicadas.
 import json
@@ -49,8 +49,8 @@ with sync_playwright() as pw:
     p.click("[data-act=quien]"); p.wait_for_timeout(300); p.click("[data-act=irAdmin]"); p.wait_for_timeout(900)
     p.click("[data-act=hojaCfgE]"); p.wait_for_timeout(300)
     check("ítem de Equipo: área de texto de 120 y aclaración de 600",
-          p.eval_on_selector("#cfgEL [data-ce='0']", "e=>e.tagName+e.maxLength")=="TEXTAREA120" and p.eval_on_selector("#cEN", "e=>e.maxLength")==600)
-    p.fill("#cfgEL [data-ce='0']", L110); p.fill("#cEN", L500)
+          p.eval_on_selector("#cfgEL [data-ce='0'][data-k=n]", "e=>e.tagName+e.maxLength")=="INPUT120" and p.eval_on_selector("#cEN", "e=>e.maxLength")==600)
+    p.fill("#cfgEL [data-ce='0'][data-k=n]", L110); p.fill("#cEN", L500)
     p.screenshot(path="/tmp/pt/41b-1-equipo.png")
     p.click("[data-act=guardarCfgE]"); p.wait_for_timeout(600)
     c = dbq(p)["config/general"]
