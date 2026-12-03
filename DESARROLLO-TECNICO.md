@@ -7,6 +7,12 @@
 ---
 
 ## A. Pruebas paso a paso y etapas cerradas
+**v0.2.10 — Ajustes visuales de "Equipos que hay en el lugar:"**
+- Pedido (2026-12-03): naranja de relleno apenas menos brillante (para leer mejor la letra negra); títulos de los 2 bloques más grandes y en negrita; bloques más claramente delimitados (pidió ideas: ¿recuadros punteados?); referencias más separadas del último bloque y una por línea. Release Patch.
+- Hecho: `#boxEqF .chip.on` `#d46c3c` con letra `#1a100a` (antes `#e8733d` / `#1f140d`); `.eqsh` 16 px, peso 600 (Figtree ya carga 600); cada bloque en `.eqbk` con 14 px de radio: **Hay** borde `var(--accb)` sólido y fondo `#221710`; **No hay** borde `#6d6358` punteado y fondo `#1d1814`; se quita la línea `.eqsep`. No hay vacío: "Están todos marcados." Referencias (`.eqley`) en columna, una por línea, 18 px debajo del último recuadro. Comportamiento igual que la v0.2.9.
+- Prueba: `pruebas/prueba-0.2.9.py` (22/22, suma recuadros, títulos y referencias) y `prueba-0.2.6.py` (29/29).
+- **Para probar (usuario)**: Fechas → Publicar una fecha → Lugar con BACKLINE/Técnica: los dos recuadros, los títulos y las 4 referencias una debajo de otra; leer los chips naranjas.
+
 **v0.2.9 — "Equipos que hay en el lugar:" en dos subsecciones (Hay / No hay)**
 - Pedido (2026-12-03): con la v0.2.8 los grises (no figuran en el Backline) llamaban más la atención que los naranjas. Se mostraron dos muestras interactivas (estilos actual / A solo colores / B subsecciones abiertas / B plegable; y 4 grises con su contraste). Eligió **B abierta** con el **gris 2**. Release Patch.
 - Hecho: en Publicar / Editar una fecha, debajo del botón y la leyenda del camino: **Hay en el lugar (N)** (naranja) con los marcados y **No hay en el lugar (N)** con el resto, separados por una línea; dentro de cada una, el orden del catálogo. Hay vacío: "Tocá abajo los equipos que hay en el lugar." Tocar un chip lo pasa a la otra subsección: se desliza desde donde estaba (220 ms, `Element.animate`; sin movimiento con "reducir movimiento") y se resalta con un anillo amarillo (0,9 s). Gris: sigue la confirmación de 2 toques ([Cancelar] lo deja en No hay; [Marcar como Disponible] lo sube amarillo; otro toque lo baja a gris). **Marcar 'Equipos que hay en el lugar'** vuelve a lo del Backline. Al cambiar de Lugar se conserva lo marcado (como antes).
@@ -545,6 +551,7 @@
 - Look & feel elegido: **Propuesta C** — Figtree, logo "toque" en minúsculas, negro cálido con grano y resplandor naranja arriba, naranja quemado en botones (acento suave en filtros activos), ámbar en estrellas, texto crema, tarjetas con borde y sombra.
 
 ## B. Decisiones completas
+- 2026-12-03 v0.2.10 (Release Patch): ajustes visuales pedidos. Decidido por Claude (el usuario pidió ideas para delimitar): un recuadro por bloque con estilos distintos (Hay sólido naranja con fondo apenas teñido, No hay punteado gris), en lugar de dos recuadros iguales punteados, para que el tipo de borde también diga cuál es cuál; naranja `#d46c3c`; títulos con el color de cada bloque.
 - 2026-12-03 v0.2.9 (Release Patch): opción B abierta (subsecciones Hay / No hay siempre abiertas, con movimiento suave y resaltado) y gris 2 (`#3a332d` + `#d6cdc2`), elegidos con muestras interactivas; descartadas A (solo colores), B plegable y los grises 1 (ilegible), 3 (se confunde con el fondo) y 4 (compite con el naranja). Decidido por Claude (mostrado en la muestra): naranja lleno para los marcados del Backline y borde naranja para los del Backline desmarcados; con local Sin datos también hay subsecciones; los colores nuevos solo en este recuadro; sin movimiento con "reducir movimiento".
 - 2026-12-03 v0.2.8 (Release Patch): chips grises con relleno gris y letra blanca; el relleno es lo que los diferencia de los sin marcar que sí figuran en el Backline; los toques no cambian. Decidido por Claude: el gris es `--no` del tema (#6d6358, ya usado para "no"), sin borde punteado ni transparencia (bajaría el contraste de la letra blanca); la leyenda toma el mismo estilo.
 - 2026-12-03 v0.2.7 (Release Patch): "Cualquier Zona" suma todas las zonas a la banda (reemplaza la decisión de la v0.2.6); el equipo propio sigue limitado por las Zonas de Equipo; la banda ve el equipo de otras en todas las zonas donde lo presten.
@@ -604,6 +611,7 @@
 - 2026-11-30 Se descartaron las propuestas A (oscura, todo en la tarjeta) y B (clara, misma estructura que C); quedó C.
 
 ## C. Datos técnicos
+- **v0.2.10**: solo HTML/CSS de `eqFechaH`: bloques `.eqbk.hay` / `.eqbk.no` (cada uno con su `.eqsh` y `.chips`), `.eqley` como columna de `<div>` (era un `<p>` en línea). Sin cambios en `eqMover` / `pintarEqF`.
 - **v0.2.9**: `eqFechaH(lid, sel)` separa `hay` / `no` desde `eqLugar(sel)` (orden del catálogo) y pinta `.eqsh` (títulos) + `.eqsep`. `eqMover(k, on)` arma la selección nueva desde `eqSel()` y llama a `pintarEqF(lid, sel, mov)`: guarda los `getBoundingClientRect` de cada `[data-fe]`, redibuja y anima la diferencia (FLIP con `x.animate`), y pone `.eqmov` al tocado. Clic: `d.fe && d.fuera` → `eqFuera` (que ahora usa `eqMover`); `d.fe` dentro de `#boxEqF` → `eqMover`. CSS: `#boxEqF .chip.on` (naranja lleno), `#boxEqF .chip.on.fuera`, `.chip.eqbx`, `.chip.gris`. Ojo: `.blx` ya era del formulario del backline (por eso `.eqbx`).
 - **v0.2.8**: solo CSS: `.chip.gris{background:var(--no);border-color:var(--no);color:#fff}` (bloque Propuesta C). La clase sigue igual en `eqFechaH`/`eqFuera`.
 - **v0.2.7**: `zonasDe(b)` = zona de la banda + todas las `ZONAS` si alguna fila tiene `zona: "*"` (si no, las de las filas). Alcanza a `bandaEnBusco`, `puntuar`, `pasaFiltros`, `equipoVisible` (lado de quien mira), las fechas que encajan, `cargarOtras` (pide `aportes` de las bandas que prestan en alguna de tus zonas) y `pub.zonas` (reglas `misZonas()`).
@@ -670,6 +678,7 @@
 - Releases: según `ESTANDAR-VERSIONES.md` del repo home (`[major]` / `[minor]` / `[patch]` / `[skip release]` en el commit). Flujos de `plantilla/` del repo home (la primera Release toma el número del HTML).
 
 ## D. Historial completo
+- v0.2.10 2026-12-03 — "Equipos que hay en el lugar:": cada bloque en su recuadro (Hay sólido naranja, No hay punteado gris), títulos 16 px en negrita, naranja `#d46c3c` y referencias una por línea separadas de los bloques.
 - v0.2.9 2026-12-03 — "Equipos que hay en el lugar:" en dos subsecciones (Hay en el lugar / No hay en el lugar, orden del catálogo) con movimiento suave y resaltado; naranja lleno, borde naranja y gris oscuro con letra blanca apagada.
 - v0.2.8 2026-12-03 — "Equipos que hay en el lugar:": chips que no figuran en el Backline con fondo gris y letra blanca (el relleno los separa de los sin marcar); comportamiento igual.
 - v0.2.7 2026-12-03 — "Cualquier Zona" cuenta como tocar en todas las zonas (Buscar, afinidad, fechas y zonas para ver equipo de otras bandas); el equipo propio sigue con sus Zonas de Equipo.

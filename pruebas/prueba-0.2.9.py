@@ -4,6 +4,8 @@
 # Cubre: colores (naranja lleno, borde naranja, gris oscuro con letra blanca apagada, amarillo, leyenda); "Hay en el lugar (N)"
 # arriba y "No hay en el lugar (N)" abajo, cada una en el orden del catálogo; tocar mueve el chip de subsección y lo resalta;
 # gris = confirmar como antes; botón Marcar; local Sin datos; nada se guarda hasta Publicar. Toques: ver también prueba-0.2.6.py.
+# v0.2.10: naranja #d46c3c, títulos 16 px en negrita, cada bloque en su recuadro (Hay sólido naranja, No hay punteado gris),
+# referencias una por línea y separadas del último bloque.
 import json
 from playwright.sync_api import sync_playwright
 HTML = open("/home/claude/toque/index.html", encoding="utf-8").read()
@@ -52,7 +54,7 @@ with sync_playwright() as pw:
     check("No hay en el orden del catálogo", enOrden(s1["no"]["k"]), s1["no"]["k"])
     g = s1["no"]["k"][0]
     check("gris: #3a332d con letra #d6cdc2", est(f"#boxEqF [data-fe='{g}']")==["rgb(58, 51, 45)", "rgb(214, 205, 194)"], est(f"#boxEqF [data-fe='{g}']"))
-    check("Hay: naranja lleno con letra oscura", est("#boxEqF [data-fe=monitores]")==["rgb(232, 115, 61)", "rgb(31, 20, 13)"], est("#boxEqF [data-fe=monitores]"))
+    check("Hay: naranja lleno con letra oscura", est("#boxEqF [data-fe=monitores]")==["rgb(212, 108, 60)", "rgb(26, 16, 10)"], est("#boxEqF [data-fe=monitores]"))
     p.click("#boxEqF [data-fe=monitores]"); p.wait_for_timeout(300)
     s2 = sec()
     check("desmarcar del Backline: baja a No hay, sin preguntar", s2["hay"]["k"]==[] and "monitores" in s2["no"]["k"] and not p.query_selector("#preg") and enOrden(s2["no"]["k"]), s2)
@@ -70,6 +72,13 @@ with sync_playwright() as pw:
     check("Marcar como Disponible: sube a Hay en orden, amarillo", g in s3["hay"]["k"] and enOrden(s3["hay"]["k"]) and "fuera" in cls(g).split() and est(f"#boxEqF [data-fe='{g}']")[0]=="rgb(58, 44, 21)", s3["hay"])
     p.click(f"#boxEqF [data-fe='{g}']"); p.wait_for_timeout(300)
     check("otro toque: baja a No hay, gris, sin preguntar", g in sec()["no"]["k"] and "gris" in cls(g).split() and not p.query_selector("#preg"))
+    bk = p.evaluate("""() => [...document.querySelectorAll('#boxEqF .eqbk')].map(e => { const c = getComputedStyle(e); return [e.className, c.borderTopStyle, c.borderTopWidth]; })""")
+    check("v0.2.10: dos recuadros (Hay sólido, No hay punteado)", bk==[["eqbk hay","solid","1px"],["eqbk no","dashed","1px"]], bk)
+    ti = p.eval_on_selector("#boxEqF .eqsh", "e => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight]")
+    check("v0.2.10: títulos 16 px en negrita", ti==["16px","600"], ti)
+    ly = p.evaluate("""() => { const l = document.querySelector('#boxEqF .eqley'), b = [...document.querySelectorAll('#boxEqF .eqbk')].pop();
+        return [l.children.length, new Set([...l.children].map(x => Math.round(x.getBoundingClientRect().top))).size, Math.round(l.getBoundingClientRect().top - b.getBoundingClientRect().bottom)]; }""")
+    check("v0.2.10: 4 referencias, una por línea, separadas del bloque", ly[0]==4 and ly[1]==4 and ly[2]>=16, ly)
     lg = est("#boxEqF .eqley .chip.gris")
     check("leyenda con los 4 estilos", lg==["rgb(58, 51, 45)", "rgb(214, 205, 194)"] and p.query_selector("#boxEqF .eqley .chip.eqbx") is not None, lg)
     check("nada se guarda mientras se marca", json.dumps(db(), sort_keys=True)==db0)
