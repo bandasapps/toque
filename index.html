@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.2">
+<meta name="app-version" content="v0.2.3">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -280,6 +280,7 @@
   .busco.viendo{max-width:96px}.busco.viendo u{white-space:normal;font-size:12px;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.busco.viendo.todo u{font-size:14px;font-weight:600;color:var(--acc)}
   .ztag{color:var(--mut);font-weight:400;font-size:.85em;margin-left:6px;white-space:nowrap}
   .b-solo{background:transparent;border:1px dashed var(--mut);color:var(--mut);margin-left:6px}   /* v0.2.0: fecha fuera de Busco en */
+  .bv{flex:1;min-width:0;display:flex;justify-content:center;align-items:center;gap:min(14px,2vw)}.bv .busco.viendo{flex-shrink:6}.bv .busco:not(.viendo){min-width:52px}   /* v0.2.3: Busco en + Viendo centrados; Viendo se achica (2 líneas) antes de cortar Busco en */
   .hd:has(.busco){gap:8px}.hd:has(.busco) .demo{padding:2px 6px;letter-spacing:.03em}
   .busco u{max-width:100%;overflow:hidden;text-overflow:ellipsis;color:var(--ink);text-decoration-color:var(--acc);text-underline-offset:3px}
   .demo{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--wn);border:1px solid #6b5020;border-radius:999px;padding:2px 8px}
@@ -569,6 +570,19 @@ function puntuar(b){
     if(vis && tiene.length===Q.equipo.length){ pts += 10; why.push(["v","aporta "+tiene.map(e=>eqN(e)).join(", ")]); }
     else why.push(["no","no aporta ese equipo acá"]); }
   return {p: Math.round(pts/max*100), why, zona};
+}
+/* v0.2.3: filtros de Buscar. Cada filtro elegido deja solo las bandas que lo cumplen (el orden sigue por afinidad).
+   Zona/Busco en/Viendo: Viendo = TODO solo abre la zona (bandaVis); la pastilla Zona, si se elige, filtra siempre.
+   Género sin marcar = no filtra (la afinidad usa los de tu banda); marcado = al menos uno de esos géneros. */
+function pasaFiltros(b){
+  if(Q.zona && !zonasDe(b).includes(Q.zona)) return false;
+  if(Q.generos.length && !b.generos.some(g=>Q.generos.includes(g))) return false;
+  const sh = b.shows.filter(s=>(!Q.zona||s.zona===Q.zona) && (!Q.local||s.local===Q.local));
+  if(Q.local && !sh.length) return false;
+  if(Q.pubMin && !sh.some(s=>s.pub>=+Q.pubMin)) return false;
+  if(Q.precioMax && !sh.some(s=>s.pmin<=+Q.precioMax)) return false;
+  if(Q.equipo.length && !(equipoVisible(b, Q.zona || zonaDef()) && Q.equipo.every(e=>b.musicos.some(x=>x.ap && x.rol===e)))) return false;
+  return true;
 }
 const fmtF = f => f ? f.split("-").reverse().slice(0,2).join("/") : "";
 /* Links de música (v0.0.4): cada link es {url, titulo}. Se leen también los viejos (texto). */
@@ -1013,7 +1027,7 @@ function header(){
   const ini = ((MODO==="real" ? (me().nombre || (FB&&FB.user&&FB.user.email) || "?") : me().nombre)[0]||"?").toUpperCase();
   if(V.alta && !V.zonas) h.innerHTML = `<div class="logo">${MK_WORD}</div><div class="sp"></div><button class="back" data-act="salir">Salir</button>`;
   else if(!V.zonas && (V.detalle || V.paso || V.fecha || V.local)) h.innerHTML = `<button class="back" data-act="back">‹ Volver</button><div class="sp"></div>`;
-  else h.innerHTML = `${!INV && !V.zonas ? `<button class="logo logo-b" data-act="icono" title="${esc(iconoTit())}" aria-label="${esc(iconoTit())}">${MK_WORD}${icono()==="menu" ? '<span class="lg-v" aria-hidden="true">▾</span>' : ""}</button>` : `<div class="logo">${MK_WORD}</div>`}<button id="verBtn" class="vs-ver" type="button">v—</button>${buscoH()}${MODO==="demo"?'<span class="demo">demo</span>':""}<div class="sp"></div><button class="av" data-act="quien" title="${MODO==="demo"?"Cambiar de banda (demo)":INV?"Invitad@":"Tu cuenta"}">${esc(ini)}</button>`;
+  else h.innerHTML = `${!INV && !V.zonas ? `<button class="logo logo-b" data-act="icono" title="${esc(iconoTit())}" aria-label="${esc(iconoTit())}">${MK_WORD}${icono()==="menu" ? '<span class="lg-v" aria-hidden="true">▾</span>' : ""}</button>` : `<div class="logo">${MK_WORD}</div>`}<button id="verBtn" class="vs-ver" type="button">v—</button>${MODO==="demo"?'<span class="demo">demo</span>':""}${buscoH() || '<div class="sp"></div>'}<button class="av" data-act="quien" title="${MODO==="demo"?"Cambiar de banda (demo)":INV?"Invitad@":"Tu cuenta"}">${esc(ini)}</button>`;
   if(window.VS && $("#verBtn")) { const b=$("#verBtn"); b.textContent=window.VS.version; b.onclick=window.VS.abrir; }
 }
 function render(){
@@ -1054,8 +1068,8 @@ function vBuscar(){
   const m = me(), zona = Q.zona || zonaDef();
   let lista = S.bandas.filter(b=>b.id!==m.id && bandaVis(b)).map(b=>({b, r:puntuar(b)}));
   if(Q.soloDisp) lista = lista.filter(x=>disponible(x.b, Q.fecha));
-  // v0.2.1: Invitad@ no tiene afinidad: zona y géneros filtran y el orden es por nombre
-  if(INV) lista = lista.filter(x=>(!Q.zona || zonasDe(x.b).includes(Q.zona)) && (!Q.generos.length || x.b.generos.some(g=>Q.generos.includes(g))));
+  // v0.2.3: todo filtro elegido filtra de verdad (antes, salvo Invitad@, solo cambiaba el % y el orden); Viendo solo abre la zona
+  lista = lista.filter(x=>pasaFiltros(x.b));
   if(INV) lista.sort((a,b)=>a.b.nombre.localeCompare(b.b.nombre, "es")); else lista.sort((a,b)=>b.r.p-a.r.p);
   const masN = [Q.local,Q.pubMin,Q.precioMax].filter(Boolean).length + Q.equipo.length + (Q.soloDisp?0:1);
   $("#main").innerHTML = `
@@ -1081,13 +1095,14 @@ function vBuscar(){
 /* ---------- Hoja de cada criterio ---------- */
 function hoja(cual){
   const m = me(); let h = "";
-  if(cual==="zona") h = `<h3>¿Dónde es el show?</h3>${[["", BUSCO && BUSCO.length>1 ? "Cualquiera de mis zonas" : "La que elegí ("+zonaDef()+")"],...(BUSCO||ZONAS).map(z=>[z,z])].map(([v,t])=>`<button class="opt ${Q.zona===v?"on":""}" data-q="zona" data-v="${esc(v)}">${esc(t)}<span class="ck">${Q.zona===v?"✓":""}</span></button>`).join("")}<p class="note" style="margin:12px 0 0"><a href="#" data-act="zonas">Cambiar mis zonas (Busco en)</a></p>`;
+  if(cual==="zona") h = `<h3>¿Dónde es el show?</h3>${VIENDO==="todo" ? `<p class="note" style="margin-top:-6px">Viendo: TODO → podés elegir cualquier zona.</p>` : ""}${[["", VIENDO==="todo" ? "Todas las zonas" : BUSCO && BUSCO.length>1 ? "Cualquiera de mis zonas" : "La que elegí ("+zonaDef()+")"],...(VIENDO==="todo" || !BUSCO ? ZONAS : BUSCO).map(z=>[z,z])].map(([v,t])=>`<button class="opt ${Q.zona===v?"on":""}" data-q="zona" data-v="${esc(v)}">${esc(t)}<span class="ck">${Q.zona===v?"✓":""}</span></button>`).join("")}<p class="note" style="margin:12px 0 0"><a href="#" data-act="zonas">Cambiar mis zonas (Busco en)</a></p>`;
   if(cual==="fecha") h = `<h3>¿Para qué fecha?</h3><input type="date" id="fF" value="${Q.fecha}"><p class="note">Se muestran las bandas que no tienen vacaciones, grabación ni inactividad ese día.</p><div class="acts"><button class="btn" data-act="sinFecha">Cualquier fecha</button><button class="btn pri" data-act="okFecha">Aplicar</button></div>`;
-  if(cual==="genero") h = `<h3>Géneros</h3><p class="note" style="margin-top:-6px">${INV ? "Sin marcar, se ven todos los géneros." : "Sin marcar, se usan los de tu banda (" + esc(m.generos.join(", ")) + ")."}</p><div class="chips">${GENEROS.map(g=>`<button class="chip ${Q.generos.includes(g)?"on":""}" data-qg="${esc(g)}">${esc(g)}</button>`).join("")}</div><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`;
+  if(cual==="genero") h = `<h3>Géneros</h3><p class="note" style="margin-top:-6px">${INV ? "Sin marcar, se ven todos los géneros." : "Sin marcar, se ven todos los géneros y la afinidad usa los de tu banda (" + esc(m.generos.join(", ")) + ")."} Marcando, se ven solo las bandas con alguno de esos géneros.</p><div class="chips">${GENEROS.map(g=>`<button class="chip ${Q.generos.includes(g)?"on":""}" data-qg="${esc(g)}">${esc(g)}</button>`).join("")}</div><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`;
   if(cual==="mas") h = `<h3>Más filtros</h3>
     <label class="f">Tipo de local</label><select id="fL">${[["","Cualquiera"],...optsTL(Q.local, true)].map(([v,t])=>`<option value="${v}" ${Q.local===v?"selected":""}>${esc(t)}</option>`).join("")}</select>
     <div class="two"><div><label class="f">Público mínimo</label><input type="number" id="fP" min="0" step="10" value="${Q.pubMin}" placeholder="100"></div><div><label class="f">Ticket hasta</label><input type="number" id="fT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" value="${Q.precioMax}" placeholder="Sin tope"></div></div><p class="note" style="margin:6px 0 0">Ticket de a $${TICKET.paso}; 0 = solo Entrada libre.</p>
     <label class="f">Necesito que aporten</label><div class="chips">${Object.entries(EQUIPOS).map(([k,t])=>`<button class="chip ${Q.equipo.includes(k)?"on":""}" data-qe="${k}">${esc(t)}</button>`).join("")}</div><p class="note" style="margin:8px 0 0">${esc(EQ_NOTA)}</p>
+    <p class="note" style="margin:8px 0 0">Cada filtro que elijas deja solo las bandas que lo cumplen; el orden sigue siendo por afinidad.</p>
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fD" ${Q.soloDisp?"checked":""} style="width:20px;height:20px"> Solo bandas disponibles</label>
     <div class="acts"><button class="btn" data-act="limpiar">Limpiar</button><button class="btn pri" data-act="okMas">Aplicar</button></div>`;
   if(cual==="quien") h = `<h3>Probar como…</h3><p class="note" style="margin-top:-6px">Solo en la demo: datos de ejemplo en este navegador.</p>${S.bandas.map(b=>`<button class="opt ${b.id===S.me?"on":""}" data-quien="${b.id}">${esc(b.nombre)}<span class="ck">${b.id===S.me?"✓":""}</span></button>`).join("")}${window.TOQUE_PWA && TOQUE_PWA.puede() ? `<button class="opt" data-pwa="instalar">Instalar la app<span class="chev">›</span></button>` : ""}<button class="opt" data-act="ajustes">Ajustes<span class="chev">›</span></button><button class="opt" data-act="salirDemo">Salir de la demo<span class="chev">›</span></button>`;
@@ -1173,7 +1188,7 @@ function vMusicos(){
     ${MODO==="real" && segM==="bandas" && OTRAS.est!=="ok" ? estadoOtras()
       : MODO==="real" && segM==="sueltos" ? `<div class="empty">Los músicos libres llegan más adelante.<br>Por ahora, las bandas que buscan integrante están en la otra pestaña.</div>`
       : segM==="bandas" ? (buscan.map(b=>filaSimple(b, "Buscan "+esc(b.buscaInstr||"músico")+" · "+esc(b.zona))).join("") || `<div class="empty">Ninguna banda está buscando ahora${VIENDO==="todo" ? "" : enTus()}.</div>`)
-      : S.musicos.filter(x=>enBusco(x.zona)).map(x=>`<details class="item" style="display:block;cursor:default"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px"><div class="bd"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.instr)} · ${esc(x.zona)}</div></div><span class="chev">›</span></summary>
+      : S.musicos.filter(x=>VIENDO==="todo" || enBusco(x.zona)).map(x=>`<details class="item" style="display:block;cursor:default"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px"><div class="bd"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.instr)} · ${esc(x.zona)}</div></div><span class="chev">›</span></summary>
           <div class="kv" style="margin-top:10px"><span>Géneros</span><b>${esc(x.generos.join(", ")||"—")}</b></div><div class="kv"><span>Equipo</span><b>${esc(x.eq)}</b></div><div class="kv"><span>Contacto</span><b>${esc(x.contacto)}</b></div></details>`).join("")
         + `<button class="btn" style="width:100%;margin-top:6px" data-paso="musico">＋ Anotarme como músico</button>`}`;
 }
@@ -2663,8 +2678,9 @@ function buscoH(){
   if(!BUSCO || V.zonas) return "";
   // v0.1.11: siempre "Busco en:" (varias = "N Zonas"; una = su nombre corto si lo tiene) y al lado "Viendo:" (misma Zona de Búsqueda ↔ TODO)
   const v = VIENDO==="todo", z1 = BUSCO.length===1 ? BUSCO[0] : "";
-  return `<button class="busco" data-act="zonas" title="Cambiar las zonas donde buscás${z1 ? " (" + esc(z1) + ")" : ": " + esc(BUSCO.join(", "))}"><small>Busco en:</small><u>${z1 ? esc(zonaC(z1)) : BUSCO.length + " Zonas"}</u></button>`
-    + `<button class="busco viendo${v?" todo":""}" data-act="viendo" title="${v ? "Viendo bandas y fechas de todas las zonas. Tocá para ver solo las de tu Zona de Búsqueda" : "Viendo bandas y fechas de tu Zona de Búsqueda. Tocá para ver TODO"}"><small>Viendo:</small><u>${v ? "TODO" : "misma Zona de Búsqueda"}</u></button>`;
+  // v0.2.3: los dos van juntos en .bv, centrados entre la versión y el círculo de cuenta (espacio entre ellos menor que a los costados)
+  return `<div class="bv"><button class="busco" data-act="zonas" title="Cambiar las zonas donde buscás${z1 ? " (" + esc(z1) + ")" : ": " + esc(BUSCO.join(", "))}"><small>Busco en:</small><u>${z1 ? esc(zonaC(z1)) : BUSCO.length + " Zonas"}</u></button>`
+    + `<button class="busco viendo${v?" todo":""}" data-act="viendo" title="${v ? "Viendo bandas y fechas de todas las zonas. Tocá para ver solo las de tu Zona de Búsqueda" : "Viendo bandas y fechas de tu Zona de Búsqueda. Tocá para ver TODO"}"><small>Viendo:</small><u>${v ? "TODO" : "misma Zona de Búsqueda"}</u></button></div>`;
 }
 function vZonas(){
   if(!V.zSel) V.zSel = (BUSCO || []).slice();
@@ -2690,6 +2706,7 @@ const ACTS41 = {
     if(antes) toast("Buscás en " + (l.length===1 ? l[0] : l.join(", "))); },
   zCancel: () => { V.zonas = false; V.zSel = null; render(); scrollTo(0,0); },
   viendo: () => { VIENDO = VIENDO==="todo" ? "busco" : "todo"; try{ localStorage.setItem(VIENDO_KEY, VIENDO); }catch(e){}
+    if(VIENDO==="busco" && Q.zona && !enBusco(Q.zona)) Q.zona = "";   // v0.2.3: la zona elegida con TODO ya no está a la vista
     render(); toast(VIENDO==="todo" ? "Viendo bandas y fechas de todas las zonas (para postularte, solo las de Busco en)" : "Viendo bandas y fechas de tu Zona de Búsqueda"); }
 };
 
