@@ -32,7 +32,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 📸 *Difundí tus shows*
 • Creá la publicación para Instagram de tu fecha en segundos: 5 formatos (historia, feed, cuadrado…) y 3 diseños, con las fotos de las bandas.
 • Compartila, descargala o copiá el texto del posteo con los @ de todas las bandas.
-• Compartí tu *Próximo toque* por WhatsApp con un texto listo: bandas, día, hora, local, dirección verificada en el mapa y link de Google Maps.
+• Compartí tu *Próximo toque* por WhatsApp con un texto listo (y editable): bandas, día, hora, local, dirección verificada en el mapa y link de Google Maps.
 
 🏠 *Conocé los locales antes de tocar*
 • *Mejores locales*: puntajes y reseñas de bandas que ya tocaron ahí, con ranking por tipo de local.

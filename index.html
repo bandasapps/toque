@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.3.1">
+<meta name="app-version" content="v0.3.2">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -227,7 +227,11 @@
   .cal-px{color:var(--acc);font-weight:700;margin-right:4px}   /* v0.3.0: "Eventos Próximos:" */
   .empty.cal-e{padding:0 4px 14px}   /* v0.3.1: "No hay fechas ese día" más arriba y con el vínculo al lado, para verlo sin desplazarse */
   .cal-vp{margin:0;text-align:center;white-space:nowrap} .cal-vp button{background:none;border:0;padding:6px 8px;font:inherit;font-weight:600;color:var(--acc);text-decoration:underline;cursor:pointer}
-  .cf-pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45;max-height:52vh;overflow:auto;margin:0 0 10px}
+  .cf-pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45;max-height:52vh;overflow:auto;margin:0 0 10px;cursor:text;border:1px solid transparent}
+  .cf-pre:hover{border-color:var(--line)}
+  .cf-ta{display:block;width:100%;box-sizing:border-box;min-height:46vh;max-height:52vh;resize:vertical;font-size:15px;line-height:1.45;padding:12px 14px;margin:0 0 10px;border-radius:12px;font-family:inherit}
+  .cf-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.cf-tools .btn{flex:1 1 auto}.cf-tools .cf-ic{flex:0 0 46px;font-size:20px;padding-left:0;padding-right:0}
+  .cf-tools .btn:disabled{opacity:.4}
   .hero .badge{margin-bottom:2px}
   .kv.lk{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;cursor:pointer;color:var(--ink);font-size:15px}
   .kv.libre span{color:var(--mut)}.kv.libre{border-top-style:dashed}
@@ -987,11 +991,11 @@ function reusoDe(f){
    📍 dirección (normalizada con OpenStreetMap si cae en la Zona del local; si no, como está cargada) ·
    📍 Link de Google Maps del local (si no tiene: la Sugerencia en itálica) · (*barrio* - zona) · link de TOQUE en itálica.
    La hora va con punto (20.00 hs). */
+const horaHs = h => { h = String(h||"").trim().replace(/^(\d{1,2}):(\d{2})$/, "$1.$2"); return h ? h + " hs" : ""; };   // "21:00" → "21.00 hs" (Compartir y publicaciones)
 const TOQUE_URL = "https://bandasapps.github.io/toque", CF_SUG = "_Sugerencia: Chequear antes la dirección/ubicación del Local_";
 function textoCF(f, dn){
   const l = f.loc && loc(f.loc), N = s => "*" + String(s||"").replace(/\*/g, "").trim() + "*";
-  const hora = String(f.hora||"").trim().replace(/^(\d{1,2}):(\d{2})$/, "$1.$2");
-  const cuando = fdia(f.fecha) + (hora ? " " + hora + " hs" : "");
+  const hora = horaHs(f.hora), cuando = fdia(f.fecha) + (hora ? " " + hora : "");
   const barrio = (l && l.barrio || "").trim(), zona = String(f.zona || (l && l.zona) || "").trim(), donde = barrio || zona;
   const bandas = f.grilla.map(nombreG).filter(Boolean), L = ["·", "📢 Próximo *toque*", "▶️· " + N(cuando) + (donde ? " en " + N(donde) : ""), "", ""];
   bandas.forEach((n, i) => { const u = i===bandas.length - 1; L.push(N(n) + (u ? "" : " +")); if(!u) L.push(""); });
@@ -1005,18 +1009,78 @@ function textoCF(f, dn){
 }
 /* Vista previa con la negrita y la itálica como se ven en WhatsApp (solo para la hoja; el texto copiado lleva los signos). */
 const cfVista = t => esc(t).replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,:;+])/gm, "$1<b>$2</b>").replace(/(^|\s)_([^_\n]+)_(?=$|\s)/gm, "$1<i>$2</i>");
-let CF = {id:"", t:""};   // texto que se copia / manda (cambia si llega la dirección normalizada)
+let CF = {id:"", t:""};   // texto que se copia / manda (el actual: el armado o el editado)
+/* v0.3.2: la hoja tiene modo Lectura (texto formateado, como en WhatsApp) y modo Edición (texto con los signos de WhatsApp).
+   Se entra a Edición tocando el recuadro. Guardar Cambios (con confirmación) vuelve a Lectura. Deshacer / Rehacer recorren
+   los cambios en el modo en que se esté. Volver al Texto Inicial (con confirmación) descarta todo y vuelve a Lectura.
+   El texto editado queda por fecha en memoria (CFED) mientras la app está abierta; Copiar y WhatsApp mandan el actual. */
+const CFED = {};
+let CFM = {id:"", ed:false, tmr:0};
+const cfSt = () => CFED[CFM.id];
+const cfAct = () => { const s = cfSt(); return s ? s.h[s.i] : ""; };
+function cfPush(t){   // guarda un estado nuevo en la historia (corta lo que había para rehacer)
+  const s = cfSt(); if(!s || t===s.h[s.i]) return;
+  s.h = s.h.slice(0, s.i + 1); s.h.push(t); if(s.h.length > 100) s.h.shift(); s.i = s.h.length - 1;
+}
+function cfPend(){ clearTimeout(CFM.tmr); CFM.tmr = 0; const ta = $("#cfTa"); if(CFM.ed && ta) cfPush(ta.value); }
+function cfPintar(foco){
+  const s = cfSt(), bx = $("#cfBox"); if(!s || !bx) return;
+  const t = cfAct(); CF = {id:CFM.id, t};
+  if(CFM.ed){
+    bx.innerHTML = `<textarea id="cfTa" class="cf-ta" aria-label="Texto para compartir (formato WhatsApp)">${esc(t)}</textarea>`;
+    const ta = $("#cfTa");
+    ta.addEventListener("input", ()=>{ ATRAS.sucioH = false; CF.t = ta.value; cfLinks(); clearTimeout(CFM.tmr); CFM.tmr = setTimeout(()=>{ CFM.tmr = 0; cfPush(ta.value); cfBotones(); }, 700); cfBotones(); });
+    if(foco){ ta.focus(); try{ ta.setSelectionRange(0, 0); ta.scrollTop = 0; }catch(e){} }
+  } else { bx.innerHTML = `<div class="cf-pre" role="button" tabindex="0" title="Tocá para editar">${cfVista(t)}</div>`;
+    const pre = bx.firstElementChild; pre.onclick = e => { if(!e.target.closest("a")) cfEditar(); }; pre.onkeydown = e => { if(e.key==="Enter"){ e.preventDefault(); cfEditar(); } }; }
+  $("#cfModo").innerHTML = CFM.ed ? "<b>Modo edición</b> (formato de WhatsApp): <b>*asteriscos*</b> = negrita, <i>_guiones bajos_</i> = itálica. Para terminar, <b>Guardar Cambios</b>."
+    : "Así se ve en WhatsApp. <b>Tocá el texto para editarlo.</b>";
+  cfLinks(); cfBotones();
+}
+function cfLinks(){ const w = $("#cfWa"); if(w) w.href = "https://api.whatsapp.com/send?text=" + encodeURIComponent(CF.t); }
+function cfBotones(){
+  const s = cfSt(); if(!s) return;
+  const ed = CFM.ed, ta = $("#cfTa"), cur = ed && ta ? ta.value : cfAct(), sucio = ed && !!CFM.tmr;
+  const set = (id, off) => { const b = $("#" + id); if(b) b.disabled = !!off; };
+  set("cfUndo", !(s.i > 0 || sucio)); set("cfRedo", sucio || s.i >= s.h.length - 1); set("cfGuardar", !ed); set("cfIni", !ed && cur===s.t0 && s.h.length===1);
+}
+function cfMover(d){
+  const s = cfSt(); if(!s) return; cfPend();
+  const n = s.i + d; if(n < 0 || n >= s.h.length) return;
+  s.i = n; cfPintar(false); if(CFM.ed){ const ta = $("#cfTa"); if(ta) ta.focus(); }
+}
+function cfEditar(){ if(CFM.ed) return; CFM.ed = true; cfPintar(true); }
+function cfGuardar(){
+  if(!CFM.ed) return;
+  preguntar("¿Desea guardar los cambios efectuados?", "Seguir editando", "Guardar", ()=>{ cfPend(); CFM.ed = false; cfPintar(false); toast("Cambios guardados"); });
+}
+function cfInicial(){
+  preguntar("¿Volver al texto inicial? Se va a perder cualquier cambio efectuado.", "Cancelar", "Volver al Texto Inicial", ()=>{
+    const s = cfSt(); if(!s) return; clearTimeout(CFM.tmr); CFM.tmr = 0; s.h = [s.t0]; s.i = 0; CFM.ed = false; cfPintar(false); toast("Texto inicial");
+  });
+}
 function hojaCompartirF(f){
-  const l = f.loc && loc(f.loc), pintar = (dn, nota) => {
-    CF = {id:f.id, t:textoCF(f, dn)};
-    abrirHoja(`<h3>Compartir la fecha</h3><p class="note" style="margin-top:-6px">Así se ve en WhatsApp (los <b>*asteriscos*</b> ponen la negrita y los <i>_guiones bajos_</i>, la itálica).</p>
-      <div class="cf-pre">${cfVista(CF.t)}</div>${nota ? `<p class="note" id="cfNota" style="margin:-4px 0 10px">${nota}</p>` : ""}
-      <div class="acts"><button class="btn" data-act="cerrar">Cerrar</button><button class="btn" data-act="copiarCF">Copiar texto</button><a class="btn pri" href="https://api.whatsapp.com/send?text=${encodeURIComponent(CF.t)}" target="_blank" rel="noopener">WhatsApp</a></div>`); };
-  if(!(l && l.dir)) return pintar("", "");
-  const g = geoYa(l);
-  if(g) return pintar(g.ok && g.zonaOk ? g.txt : "", geoNotaCF(g, l));
-  pintar("", "Buscando la dirección en el mapa…");
-  geoBuscar(l).then(r=>{ if(!$("#sheet").classList.contains("on") || CF.id!==f.id || !$("#cfNota")) return; pintar(r && r.ok && r.zonaOk ? r.txt : "", geoNotaCF(r, l)); });
+  const l = f.loc && loc(f.loc);
+  const st = CFED[f.id] || (CFED[f.id] = {t0:"", h:[], i:0});
+  const base = dn => { const t = textoCF(f, dn), sin = st.h.length <= 1; st.t0 = t; if(sin){ st.h = [t]; st.i = 0; } };   // sin cambios del usuario: el texto sigue al armado
+  CFM = {id:f.id, ed:false, tmr:0};
+  const nota = n => { const e = $("#cfNota"); if(e){ e.textContent = n || ""; e.hidden = !n; } };
+  const g0 = l && l.dir ? geoYa(l) : null;
+  base(g0 && g0.ok && g0.zonaOk ? g0.txt : "");
+  abrirHoja(`<h3>Compartir la Fecha</h3><p class="note" id="cfModo" style="margin-top:-6px"></p>
+    <div id="cfBox"></div><p class="note" id="cfNota" style="margin:-4px 0 10px" hidden></p>
+    <div class="cf-tools"><button class="btn cf-ic" id="cfUndo" data-act="cfUndo" title="Deshacer" aria-label="Deshacer">↶</button><button class="btn cf-ic" id="cfRedo" data-act="cfRedo" title="Rehacer" aria-label="Rehacer">↷</button>
+      <button class="btn" id="cfGuardar" data-act="cfGuardar">Guardar Cambios</button><button class="btn" id="cfIni" data-act="cfIni">Volver al Texto Inicial</button></div>
+    <div class="acts"><button class="btn" data-act="cerrar">Cerrar</button><button class="btn" data-act="copiarCF">Copiar texto</button><a class="btn pri" id="cfWa" href="#" target="_blank" rel="noopener">WhatsApp</a></div>`);
+  cfPintar(false);
+  if(!(l && l.dir)) return;
+  if(g0){ nota(geoNotaCF(g0, l)); return; }
+  nota("Buscando la dirección en el mapa…");
+  geoBuscar(l).then(r=>{
+    base(r && r.ok && r.zonaOk ? r.txt : "");
+    if(!$("#sheet").classList.contains("on") || CFM.id!==f.id || !$("#cfNota")) return;
+    nota(geoNotaCF(r, l)); if(!CFM.ed) cfPintar(false); else cfBotones();
+  });
 }
 const geoNotaCF = (r, l) => !r ? "No se pudo consultar el mapa: la dirección va como está cargada."
   : !r.ok || !r.txt ? "El mapa no encontró la dirección exacta: va como está cargada."
@@ -3280,10 +3344,19 @@ function pubFotoD(it){
 }
 function pubCargando(it){ const s = PUBL.fotos[it.k], P = pubP(it), c = P && FOTO1[it.b.id + "/" + P]; return !!(s && s.modo==="p" && c && c.est==="cargando"); }
 function pubFalta(f){ return f.tipo==="incompleta" && f.libres>0 ? (f.libres===1 ? "+ 1 banda a confirmar" : "+ " + f.libres + " bandas a confirmar") : ""; }
+/* v0.3.2: renglón de la dirección en las publicaciones: Calle y número (la normalizada con OpenStreetMap si cae en la Zona;
+   si no, como está cargada), después el Barrio / sub-zona del local y al final la Zona. Sin repetir. */
+function pubDir(f){
+  const l = f.loc && loc(f.loc), g = l && l.dir ? geoYa(l) : null;
+  const calle = l && l.dir ? (g && g.ok && g.zonaOk && g.txt ? g.txt.split(",")[0] : l.dir) : "";
+  const v = [calle, l && l.barrio, f.zona || (l && l.zona)].map(x=>String(x||"").trim()).filter(Boolean);
+  return v.filter((x, i)=>v.findIndex(y=>sinAc(y)===sinAc(x))===i).join(", ");
+}
+const pubEntrada = n => +n===0 ? fmtT(n) : "Entradas a " + fmtT(n);   // "Entradas a $5.000" (gratis: "Entrada libre")
 function pubDatos(f){
   const d = new Date(f.fecha + "T12:00");
   return {tipo:"PRÓXIMO TOQUE", sem: may1(d.toLocaleDateString("es-AR", {weekday:"long"})), dia: String(d.getDate()), mes: may1(d.toLocaleDateString("es-AR", {month:"long"})),
-    hora: f.hora ? f.hora + " h" : "", lugar: lugarN(f) || "Lugar a confirmar", zona: f.zona || "", ticket: fmtT(f.ticket), men: menC(f.menores),
+    hora: horaHs(f.hora), lugar: lugarN(f) ? "en " + lugarN(f) : "Lugar a confirmar", dir: pubDir(f), zona: f.zona || "", ticket: pubEntrada(f.ticket), men: menC(f.menores),
     gen: (f.generos || []).slice(0, 4).join(" · "), bandas: pubGrilla(f), falta: pubFalta(f), nFalta: f.tipo==="incompleta" ? +f.libres || 0 : 0};
 }
 const hashtag = t => "#" + String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
@@ -3293,7 +3366,8 @@ function pubTexto(f){
   return [
     f.tipo==="cerrada" ? "🎸 Próximo toque" : "🎸 Próximo toque · grilla en armado",
     "📅 " + D.sem + " " + D.dia + " de " + D.mes.toLowerCase() + (D.hora ? " · " + D.hora : ""),
-    "📍 " + D.lugar + lig + (D.zona ? " · " + D.zona : ""),
+    "📍 " + D.lugar + lig,
+    D.dir || null,
     "🎟️ " + D.ticket,
     D.men ? "👥 " + D.men : null,
     "",
@@ -3318,6 +3392,9 @@ function vPub(){
   if(!puedePub(f)){ tab = "fechas"; V = {detalle:null, paso:null, fecha:null, local:null}; toast("Esa fecha ya no se puede publicar"); return render(); }
   pubGrilla(f).forEach(it=>{ if(!PUBL.fotos[it.k]) PUBL.fotos[it.k] = {modo: pubP(it) ? "p" : "no", d:""}; });
   if(PUBL.txt===null) PUBL.txt = pubTexto(f);
+  const l = f.loc && loc(f.loc);   // v0.3.2: dirección normalizada; si llega después, se redibuja (y el texto, si no se tocó)
+  if(l && l.dir && !geoYa(l)){ const t0 = pubTexto(f); geoBuscar(l).then(r=>{ if(!r || V.paso!=="pub" || V.pubF!==f.id) return;
+    if(PUBL.txt===t0){ PUBL.txt = pubTexto(f); const ta = $("#pubTxt"); if(ta) ta.value = PUBL.txt; } dibujarPub(); }); }
   const pill = (attr, k, t, on) => `<button class="pill ${on?"on":""}" data-${attr}="${k}">${t}</button>`;
   $("#main").innerHTML = `<h1>Crear publicación</h1><p class="lead">Para Instagram: ${esc(TIPOS[f.tipo])} del ${esc(fdia(f.fecha))} en ${esc(lugarN(f) || "lugar a confirmar")}.</p>
     <div class="pubv"><canvas id="pubC" width="1080" height="1920" role="img" aria-label="Vista previa de la publicación"></canvas></div>
@@ -3472,7 +3549,7 @@ function dAfiche(x, W, H, D){
   x.strokeStyle = "rgba(240,122,66,.35)"; x.lineWidth = 3; rr(x, 28, 28, W - 56, H - 56, 26); x.stroke();
   const cab = [badgeB(D.tipo, 28), txtB(D.sem, 44, {w:500, c:PC.mut, up:true, ls:0.14, max:1}), fechaB(D, 300)];
   const cuerpo = [lineaB(PC.acc, 0.18), ...D.bandas.map(it=>txtB(it.n, 96, {w:600, max:2, lh:1.04})), D.falta && txtB(D.falta, 40, {w:500, c:PC.am, max:1}), lineaB(PC.line),
-    txtB(D.lugar, 54, {w:600, max:2}), txtB([D.zona, D.ticket].filter(Boolean).join(" · "), 42, {w:400, max:2}), D.men && txtB(D.men, 36, {c:PC.mut, max:1}), D.gen && txtB(D.gen, 34, {c:PC.acc, max:1})];
+    txtB(D.lugar, 54, {w:600, max:2}), D.dir && txtB(D.dir, 38, {w:400, c:PC.mut, max:2}), txtB(D.ticket, 42, {w:500, max:1}), D.men && txtB(D.men, 36, {c:PC.mut, max:1}), D.gen && txtB(D.gen, 34, {c:PC.acc, max:1})];
   if(W / H > 1.5){
     columna(x, {X:76, Y:70, W:W * 0.42 - 76, H:H - 140, b:[...cab, flex(), marcaB(54)], smax:1, gap:18});
     columna(x, {X:W * 0.47, Y:70, W:W * 0.53 - 76, H:H - 140, b:cuerpo, smax:1, gap:14});
@@ -3520,7 +3597,7 @@ function dFotos(x, W, H, D){
   x.fillStyle = PC.acc; if(hz) x.fillRect(A.W, 0, 6, H); else x.fillRect(0, A.H, W, 6);
   const fecha = D.sem + " " + D.dia + " de " + D.mes.toLowerCase();
   const b = [badgeB(D.tipo, 26), txtB(fecha, 72, {w:600, max:2, lh:1.04}), txtB([D.hora, D.lugar].filter(Boolean).join(" · "), 46, {w:500, c:PC.acc, max:2}),
-    txtB([D.zona, D.ticket, D.men].filter(Boolean).join(" · "), 34, {c:PC.mut, max:2}), D.falta && !hz && txtB(D.falta, 32, {c:PC.am, w:500, max:1}), D.gen && txtB(D.gen, 30, {c:PC.mut, max:1}), flex(), marcaB(hz ? 48 : 70, {url:true})];
+    D.dir && txtB(D.dir, 32, {c:PC.mut, max:2}), txtB(D.ticket, 34, {w:500, max:1}), D.men && txtB(D.men, 30, {c:PC.mut, max:1}), D.falta && !hz && txtB(D.falta, 32, {c:PC.am, w:500, max:1}), D.gen && txtB(D.gen, 30, {c:PC.mut, max:1}), flex(), marcaB(hz ? 48 : 70, {url:true})];
   if(hz) columna(x, {X:A.W + 6 + 48, Y:44, W:W - A.W - 6 - 96, H:H - 88, b, smax:1, gap:12});
   else { const M = 72, top = A.H + 6 + 56; columna(x, {X:M, Y:top, W:W - 2 * M, H:H - top - 64, b, smax:1.25, gap:20}); }
 }
@@ -3531,7 +3608,7 @@ function dMinimal(x, W, H, D){
   const tipoB = txtB(D.tipo, 26, {w:600, c:PC.acc, ls:0.16, max:1});
   const num = numB(D.dia, hz ? 300 : 400), mes = txtB(D.mes, 96, {w:600, c:T, up:true, ls:0.03, max:1}), sem = txtB([D.sem, D.hora].filter(Boolean).join(" · "), 44, {c:PC.mutC, max:1});
   const resto = [txtB(D.bandas.map(it=>it.n.trim().replace(/\s+/g, "\u00a0")).join(" · "), 62, {w:500, c:T, max:4, lh:1.18}), D.falta && txtB(D.falta, 34, {c:PC.acc, w:500, max:1}), lineaB("rgba(42,36,32,.22)"),
-    txtB([D.lugar, D.zona].filter(Boolean).join(" · "), 40, {w:600, c:T, max:2}), txtB([D.ticket, D.men].filter(Boolean).join(" · "), 34, {c:PC.mutC, max:2}), D.gen && txtB(D.gen, 30, {c:PC.acc, max:1})];
+    txtB(D.lugar, 40, {w:600, c:T, max:2}), D.dir && txtB(D.dir, 32, {c:PC.mutC, max:2}), txtB(D.ticket, 34, {w:500, c:T, max:1}), D.men && txtB(D.men, 30, {c:PC.mutC, max:1}), D.gen && txtB(D.gen, 30, {c:PC.acc, max:1})];
   const url = PUBL.url && txtB(PUB_URL, 26, {c:PC.mutC, max:1, w:500});
   if(hz){
     columna(x, {X:64, Y:56, W:W * 0.4 - 64, H:H - 112, b:[marcaB(44, {claro:true}), flex(), num, mes, sem], smax:1, gap:10});
@@ -4104,7 +4181,7 @@ function invLimpiar(){
   else if(V.local) ai.innerHTML = INV_BTN;
 }
 /* Red de seguridad: lo que escribe o cambia datos no se ejecuta (aunque un botón quedara a la vista). */
-const INV_ACTS = new Set(["copiarCF","verProx","zonas","zTodas","zListo","zCancel","viendo","back","compartirF","actualizarF","actualizar","actualizarL","carta","cerrar","okFecha","sinFecha","limpiar","quien","privacidad","salir","irDemo","salirDemo","reintentar"]);
+const INV_ACTS = new Set(["copiarCF","cfUndo","cfRedo","cfGuardar","cfIni","verProx","zonas","zTodas","zListo","zCancel","viendo","back","compartirF","actualizarF","actualizar","actualizarL","carta","cerrar","okFecha","sinFecha","limpiar","quien","privacidad","salir","irDemo","salirDemo","reintentar"]);
 const INV_DATOS = ["like","pubf","pfmt","pdis","paso","sumar","descartar","star","bg","bgb","ez","est","del","lkmv","lkrep","shed","stp","fg","fe","pg","asiz","quien","qe"];
 function invBloquea(d){
   if(d.act) return !INV_ACTS.has(d.act);
@@ -4237,7 +4314,11 @@ document.addEventListener("click", e=>{
     else if(a==="reactivarOk") reactivarF(t);
     else if(a==="reusarF"){ const f=S.fechas.find(x=>x.id===V.fecha); if(!f || !puedeReusar(f)) return; tab="fechas"; V={detalle:null,paso:"publicar",fecha:null,local:null,reuso:f.id}; render(); scrollTo(0,0); }
     else if(a==="verDir"){ e.preventDefault(); verDir(t.dataset.p || "e"); }   // v0.3.1
-    else if(a==="copiarCF"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) copiarCF(CF.id===f.id && CF.t ? CF.t : textoCF(f)); }
+    else if(a==="cfUndo") cfMover(-1);   // v0.3.2: edición del texto de Compartir
+    else if(a==="cfRedo") cfMover(1);
+    else if(a==="cfGuardar") cfGuardar();
+    else if(a==="cfIni") cfInicial();
+    else if(a==="copiarCF"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f){ const ta = $("#cfTa"); copiarCF(CF.id===f.id && ta ? ta.value : CF.id===f.id && CF.t ? CF.t : textoCF(f)); } }
     else if(a==="verProx"){ CAL.prox = true; render(); }   // v0.3.0
     else if(a==="borrarF"){ if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Seguro? Tocá de nuevo"; return; }
       if(MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) borrarReal(f, t); return; }
