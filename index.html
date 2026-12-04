@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.2.11">
+<meta name="app-version" content="v0.3.0">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -224,6 +224,9 @@
   .ley{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:13px;color:var(--mut);margin:0 0 14px}
   .ley span{display:flex;align-items:center;gap:7px}.ley .lg{width:16px;height:16px;border-radius:5px;flex:none;box-sizing:border-box}
   .cal-d{font-size:17px;margin:4px 0 10px}
+  .cal-px{color:var(--acc);font-weight:700;margin-right:4px}   /* v0.3.0: "Eventos Próximos:" */
+  .cal-vp{margin:2px 0 14px;text-align:center} .cal-vp button{background:none;border:0;padding:6px 8px;font:inherit;font-weight:600;color:var(--acc);text-decoration:underline;cursor:pointer}
+  .cf-pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45;max-height:52vh;overflow:auto;margin:0 0 10px}
   .hero .badge{margin-bottom:2px}
   .kv.lk{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;cursor:pointer;color:var(--ink);font-size:15px}
   .kv.libre span{color:var(--mut)}.kv.libre{border-top-style:dashed}
@@ -847,7 +850,7 @@ const estoyF = (f, m) => f.org===m.id || f.grilla.some(g=>g.id===m.id);
 const completaF = f => f.tipo==="cerrada" || !f.libres;
 const ESTC = {confirmada:"Confirmada", construccion:"En construcción", postulada:"Te postulaste", puede:"Podés postularte", no:"Cerrada o no encaja con tu banda"};
 const ESTC_P = {confirmada:5, construccion:4, postulada:3, puede:2, no:1};
-let CAL = {m:"", dia:""};   // mes que se ve ("AAAA-MM"; vacío = el actual) y día elegido
+let CAL = {m:"", dia:"", prox:false};   // mes que se ve ("AAAA-MM"; vacío = el actual) y día elegido
 function compromisos(){ const m = me(); return (S && S.fechas || []).filter(f=>orgVis(f) && estoyF(f, m) && vigente(f)).sort((a,b)=>finF(a)-finF(b)); }
 function estadoC(f){
   const m = me();
@@ -878,17 +881,39 @@ function vCalendario(segH){
     cel += `<button class="${cls}" data-cdia="${k}" aria-label="${d}${l.length ? ", " + l.length + (l.length===1 ? " fecha" : " fechas") : ""}"><b>${d}</b><span class="pts">${pts}</span></button>`;
   }
   const may = t => t.charAt(0).toUpperCase() + t.slice(1), mes = may(new Date(Y, M-1, 1).toLocaleDateString("es-AR", {month:"long", year:"numeric"}));
-  const sel = CAL.dia && CAL.dia.slice(0,7)===base ? (por[CAL.dia] || []).sort((a,b)=>a.hora.localeCompare(b.hora)) : null;
   const ley = (c, t) => `<span><i class="lg ${c}"></i>${t}</span>`;
   $("#main").innerHTML = `<h1>Fechas</h1><p class="lead">${INV ? "Las fechas publicadas, día por día (sólo ver)." : "Tu calendario: dónde podés tocar y qué ya tenés."}</p>${segH}
     <div class="cal-h"><button data-cmes="-1" aria-label="Mes anterior">‹</button><b>${esc(mes)}</b>${base!==hL.slice(0,7) ? `<button class="hoyb" data-cmes="0">Hoy</button>` : ""}<button data-cmes="1" aria-label="Mes siguiente">›</button></div>
     <div class="cal">${cel}</div>
     <div class="ley">${INV ? ley("e-no","Publicada (sólo ver)") + ley("e-no off","Pasada o cancelada") : ley("e-puede","Podés postularte") + `${ley("e-no", VIENDO==="todo" ? "Cerrada, no encaja o sólo ver (fuera de Busco en)" : "Cerrada o no encaja")}${ley("e-postulada","Te postulaste")}${ley("e-construccion","En construcción (estás)")}${ley("e-confirmada","Confirmada (grilla completa)")}${ley("e-construccion off","Pasada o cancelada")}`}</div>
-    ${real && FECH.est!=="ok" ? estadoFechas() : sel ? `<h2 class="cal-d">${esc(may(new Date(CAL.dia+"T12:00").toLocaleDateString("es-AR", {weekday:"long", day:"numeric", month:"long"})))}</h2>` + (sel.map(f=>tarjetaF(f) + (puedePub(f) ? `<button class="btn sm pubcal" data-pubf="${f.id}" data-pde="cal">Crear publicación para Instagram</button>` : "")).join("") || `<div class="empty">No hay fechas ese día${enTusF()}.</div>`) : `<p class="proto">Tocá un día para ver sus fechas.</p>`}
+    ${real && FECH.est!=="ok" ? estadoFechas() : calAbajo()}
     ${real ? `<p class="proto">Las fechas pasadas se ven hasta 2 meses atrás · <a href="#" data-act="actualizarF">Actualizar</a></p>` : ""}`;
 }
+/* v0.3.0: debajo del calendario. Sin día elegido: las fechas de hoy; si hoy no hay, "Eventos Próximos:" con el
+   próximo día que tenga al menos una fecha vigente. Día elegido sin fechas: "No hay fechas ese día" y el vínculo
+   "Ver Eventos Próximos" (CAL.prox), que muestra lo mismo debajo sin mover el día elegido. */
+const calDiaT = k => { const d = new Date(k+"T12:00"), t = d.toLocaleDateString("es-AR", d.getFullYear()===new Date().getFullYear() ? {weekday:"long", day:"numeric", month:"long"} : {weekday:"long", day:"numeric", month:"long", year:"numeric"}); return t.charAt(0).toUpperCase() + t.slice(1); };
+const calDelDia = k => fechasCal().filter(f=>f.fecha===k).sort((a,b)=>String(a.hora).localeCompare(String(b.hora)));
+const calTarj = l => l.map(f=>tarjetaF(f) + (puedePub(f) ? `<button class="btn sm pubcal" data-pubf="${f.id}" data-pde="cal">Crear publicación para Instagram</button>` : "")).join("");
+function calProx(){
+  const h = hoyL(), l = fechasCal().filter(f=>f.fecha>h && vigente(f)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  return l.length ? {dia: l[0].fecha, l: calDelDia(l[0].fecha).filter(vigente)} : null;
+}
+function calProxH(){
+  const p = calProx();
+  if(!p) return `<p class="proto">No hay eventos próximos${enTusF()}.</p>`;
+  return `<h2 class="cal-d">${p.dia!==CAL.dia ? `<span class="cal-px">Eventos Próximos:</span>` : ""}${esc(calDiaT(p.dia))}</h2>` + calTarj(p.l);
+}
+function calAbajo(){
+  if(CAL.dia){ const l = calDelDia(CAL.dia);
+    return `<h2 class="cal-d">${esc(calDiaT(CAL.dia))}</h2>` + (l.length ? calTarj(l)
+      : `<div class="empty">No hay fechas ese día${enTusF()}.</div>` + (CAL.prox ? calProxH() : `<p class="cal-vp"><button type="button" data-act="verProx">Ver Eventos Próximos</button></p>`)); }
+  const h = calDelDia(hoyL());
+  return h.length ? `<h2 class="cal-d">${esc(calDiaT(hoyL()))}</h2>` + calTarj(h) : calProxH();
+}
 function calClick(d){
-  if(d.cdia){ CAL.dia = CAL.dia===d.cdia ? "" : d.cdia; return render(); }
+  if(d.cdia){ CAL.dia = CAL.dia===d.cdia ? "" : d.cdia; CAL.prox = false; return render(); }
+  CAL.prox = false;
   if(d.cmes==="0"){ CAL.m = ""; CAL.dia = hoyL(); return render(); }
   const [y, mm] = (CAL.m || hoyL().slice(0,7)).split("-").map(Number), n = new Date(y, mm - 1 + (+d.cmes), 1);
   CAL.m = n.getFullYear() + "-" + String(n.getMonth()+1).padStart(2,"0"); CAL.dia = ""; render();
@@ -910,6 +935,33 @@ async function cancelarF(t){
   if(MODO!=="real") save();
   toast("Fecha cancelada: queda apagada en el calendario de las bandas anotadas"); render(); scrollTo(0,0);
 }
+/* ---------- v0.3.0: texto para compartir una fecha (formato WhatsApp: *negrita*) ----------
+   Próximo *toque*: *<día y hora>* en *<barrio del local o zona>* · las bandas en negrita con " +" (la última sin) ·
+   "· *<día y hora>* · en <LOCAL>" + Instagram del local · Dirección · link a Google Maps · (*barrio* - zona) · "." */
+function textoCF(f){
+  const l = f.loc && loc(f.loc), N = s => "*" + String(s||"").replace(/\*/g, "").trim() + "*";
+  const cuando = fdia(f.fecha) + (f.hora ? " " + f.hora + " hs" : "");
+  const barrio = (l && l.barrio || "").trim(), zona = String(f.zona || (l && l.zona) || "").trim(), donde = barrio || zona;
+  const bandas = f.grilla.map(nombreG).filter(Boolean), L = [];
+  L.push("Próximo *toque*: " + N(cuando) + (donde ? " en " + N(donde) : ""), "");
+  bandas.forEach((n, i) => L.push(N(n) + (i < bandas.length - 1 ? " +" : ""), ""));
+  L.push("· " + N(cuando) + " · en " + String(lugarN(f) || "lugar a definir").toUpperCase());
+  if(l && l.ig) L.push("https://www.instagram.com/" + String(l.ig).replace(/^@/, "").trim());
+  if(l && l.dir) L.push("", l.dir);
+  if(l && (l.dir || l.barrio)) L.push("", l.dir ? mapaURL(l) : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([l.nombre, l.barrio, l.zona, "Argentina"].filter(Boolean).join(", ")));
+  if(donde) L.push("", "(" + (barrio ? N(barrio) + (zona && zona.toLowerCase()!==barrio.toLowerCase() ? " - " + zona : "") : N(zona)) + ")");
+  L.push("", ".");
+  return L.join("\n");
+}
+/* Vista previa con la negrita como se ve en WhatsApp (solo para la hoja; el texto copiado lleva los asteriscos). */
+const cfVista = t => esc(t).replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,:;+])/gm, "$1<b>$2</b>");
+function hojaCompartirF(f){
+  const t = textoCF(f);
+  abrirHoja(`<h3>Compartir la fecha</h3><p class="note" style="margin-top:-6px">Así se ve en WhatsApp (los <b>*asteriscos*</b> ponen la negrita).</p>
+    <div class="cf-pre">${cfVista(t)}</div>
+    <div class="acts"><button class="btn" data-act="cerrar">Cerrar</button><button class="btn" data-act="copiarCF">Copiar texto</button><a class="btn pri" href="https://api.whatsapp.com/send?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">WhatsApp</a></div>`);
+}
+function copiarCF(t){ try{ navigator.clipboard.writeText(t).then(()=>toast("Texto copiado para compartir"), ()=>toast("No se pudo copiar: mantené apretado el texto para copiarlo")); }catch(x){ toast("No se pudo copiar: mantené apretado el texto para copiarlo"); } }
 /* ---------- Locales: características y reputación ---------- */
 const COMIDA = {comida:"Comida y bebida", bebida:"Sólo bebida", nc:"No confirmado"};
 const SINO = {si:"Sí", no:"No", nc:"No confirmado"};
@@ -3905,7 +3957,7 @@ function invLimpiar(){
   else if(V.local) ai.innerHTML = INV_BTN;
 }
 /* Red de seguridad: lo que escribe o cambia datos no se ejecuta (aunque un botón quedara a la vista). */
-const INV_ACTS = new Set(["zonas","zTodas","zListo","zCancel","viendo","back","compartirF","actualizarF","actualizar","actualizarL","carta","cerrar","okFecha","sinFecha","limpiar","quien","privacidad","salir","irDemo","salirDemo","reintentar"]);
+const INV_ACTS = new Set(["copiarCF","verProx","zonas","zTodas","zListo","zCancel","viendo","back","compartirF","actualizarF","actualizar","actualizarL","carta","cerrar","okFecha","sinFecha","limpiar","quien","privacidad","salir","irDemo","salirDemo","reintentar"]);
 const INV_DATOS = ["like","pubf","pfmt","pdis","paso","sumar","descartar","star","bg","bgb","ez","est","del","lkmv","lkrep","shed","stp","fg","fe","pg","asiz","quien","qe"];
 function invBloquea(d){
   if(d.act) return !INV_ACTS.has(d.act);
@@ -4033,7 +4085,9 @@ document.addEventListener("click", e=>{
     else if(a==="postular" && S.fechas.some(x=>x.id===V.fecha && soloVer(x, b))) toast("Sólo ver: para postularte, sumá esa zona en Busco en");   // v0.2.0
     else if(a==="postular" && MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) postular(f); }
     else if(a==="postular"){ const f=S.fechas.find(x=>x.id===V.fecha); tog(f.post,b.id); save(); toast(f.post.includes(b.id)?"Te postulaste: le avisamos a "+band(f.org).nombre:"Postulación retirada"); render(); }
-    else if(a==="compartirF"){ const f=S.fechas.find(x=>x.id===V.fecha); const txt=`Próximo toque: ${f.grilla.map(nombreG).join(" + ")} · ${fdia(f.fecha)} ${f.hora} h · ${f.lugar} (${f.zona})`; try{ navigator.clipboard.writeText(txt).then(()=>toast("Texto copiado para compartir"),()=>toast(txt)); }catch(x){ toast(txt); } }
+    else if(a==="compartirF"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) hojaCompartirF(f); }   // v0.3.0
+    else if(a==="copiarCF"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) copiarCF(textoCF(f)); }
+    else if(a==="verProx"){ CAL.prox = true; render(); }   // v0.3.0
     else if(a==="borrarF"){ if(!t.dataset.ok){ t.dataset.ok="1"; t.textContent="¿Seguro? Tocá de nuevo"; return; }
       if(MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) borrarReal(f, t); return; }
       S.fechas=S.fechas.filter(x=>x.id!==V.fecha); save(); V={detalle:null,paso:null,fecha:null}; tab="fechas"; toast("Publicación quitada"); render(); }
