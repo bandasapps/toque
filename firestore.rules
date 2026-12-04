@@ -82,6 +82,8 @@ rules_version = '2';
 // v0.3.1: locales con gm (Link de Google Maps, opcional, hasta 300, https), también en la copia de cada edición. Fechas:
 // Volver a Activar (quien organiza, una banda de la grilla o un administrador): solo cambian fecha, hora, cambio y
 // actualizada, y se quita cancelada. reglasVer pasa a 32.
+// v0.3.3: la banda puede guardar fotoOc (ids de sus fotos marcadas Oculta en Fotos; lista de hasta 4, de f1 a f4,
+// opcional). La app no las muestra en la ficha; las fotos se siguen leyendo igual (como antes). reglasVer pasa a 33.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -113,7 +115,7 @@ service cloud.firestore {
       return exists(p) ? get(p).data.get('zonas', [get(p).data.zona]) : [];
     }
     function bandaValida(d) {
-      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP','subz','genTrib','genCov'])
+      return d.keys().hasOnly(['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP','subz','genTrib','genCov','fotoOc'])
         && d.keys().hasAll(['nombre','generos','zona','estado','creada','actualizada'])
         && texto(d.nombre, 60) && d.nombre.size() > 0
         && d.generos is list && d.generos.size() >= 1 && d.generos.size() <= 16
@@ -131,6 +133,7 @@ service cloud.firestore {
         && texto(d.get('localidad', ''), 40)
         && d.get('genBusco', []) is list && d.get('genBusco', []).size() <= 16
         && d.get('fotoP', 'f1') in ['f1','f2','f3','f4']
+        && d.get('fotoOc', []) is list && d.get('fotoOc', []).size() <= 4 && d.get('fotoOc', []).hasOnly(['f1','f2','f3','f4'])
         && d.get('subz', []) is list && d.get('subz', []).size() <= 3
         && texto(d.get('genTrib', ''), 120) && texto(d.get('genCov', ''), 120)
         && d.actualizada == request.time;
@@ -450,7 +453,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '32';
+      allow get: if verPublico() && v == '33';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {

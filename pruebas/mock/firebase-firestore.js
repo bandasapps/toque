@@ -1,6 +1,7 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.3.3: reglasVer/33; fotoOc en bandas (lista de f1..f4, hasta 4; no con __REGLAS_VIEJAS).
 // v0.2.5: reglasVer/31; config con cat (hasta 40) y equipos hasta 40; equipo de una fecha hasta 20.
 // v0.2.4: reglasVer/30; locales con blU / blT (última actualización del backline): si el backline cambia, blU = quien escribe y
 // blT = hora del servidor; si no cambia, quedan igual; al crear, si vienen, también quien escribe.
@@ -38,7 +39,7 @@ const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) ret
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ anon(r.path); const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/32")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/33")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ anon(qr.path); if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -127,9 +128,10 @@ function check(before, after, ops){
         || Object.keys(nv).some(k=>!['d','w','h','subida'].includes(k)) || typeof nv.d!=="string" || nv.d.length>950000
         || !Number.isInteger(nv.w) || !Number.isInteger(nv.h) || nv.w<1 || nv.h<1 || nv.w>1080 || nv.h>1080 || !nv.subida))) throw perm("fotos");
       continue; }
-    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP','subz','genTrib','genCov'];
-      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad" || k==="genBusco" || k==="fotoP" || k==="subz" || k==="genTrib" || k==="genCov")));
+    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP','subz','genTrib','genCov','fotoOc'];
+      const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad" || k==="genBusco" || k==="fotoP" || k==="subz" || k==="genTrib" || k==="genCov" || k==="fotoOc")));
       if(nv.subz!==undefined && (!Array.isArray(nv.subz) || nv.subz.length > 3)) throw perm("subz");
+      if(nv.fotoOc!==undefined && (!Array.isArray(nv.fotoOc) || nv.fotoOc.length > 4 || nv.fotoOc.some(x=>!['f1','f2','f3','f4'].includes(x)))) throw perm("fotoOc");
       if(nv.fotoP!==undefined && !['f1','f2','f3','f4'].includes(nv.fotoP)) throw perm("fotoP");
       if(bad.length) throw perm("banda campos " + bad.join(","));
       if(!nv.creada) throw perm("banda sin creada"); }

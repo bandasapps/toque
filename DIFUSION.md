@@ -48,7 +48,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 • En *Músicos* ves las bandas que buscan integrante y podés avisar que la tuya busca.
 
 🎶 *Tu banda, bien presentada*
-• Perfil con géneros, zona, links a tu música, hasta 4 fotos, disponibilidad y contactos.
+• Perfil con géneros, zona, links a tu música, hasta 4 fotos (elegís cuáles se ven en tu ficha), disponibilidad y contactos.
 • *Así nos ven*: mirá tu ficha tal como la ven las demás bandas.
 • Vos decidís qué se muestra y qué no.
 

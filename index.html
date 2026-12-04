@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.3.2">
+<meta name="app-version" content="v0.3.3">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -85,6 +85,23 @@
   .cuHead{display:flex;align-items:center;gap:12px}.cuHead>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
   .cuFoto{flex:0 0 auto;width:60px;height:60px;border-radius:50%;overflow:hidden;background:var(--card);box-shadow:0 0 0 1px var(--line)}
   .cuFoto img{display:block;width:100%;height:100%;object-fit:cover}
+  /* v0.3.3: Visible / Oculta, Ver, Más fotos y foto en grande */
+  .cuFoto,.fotoH,.fpie{cursor:zoom-in;display:block;padding:0;border:0;font:inherit;color:inherit}
+  .fotoH{width:100%}
+  .foto .facts.f2{padding-top:0}
+  .foto.oc img{opacity:.5}
+  .foto .foc{position:absolute;top:8px;right:8px;background:#3a332d;color:#d6cdc2;font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px}
+  .foto .btn.fvOc{background:#3a332d;color:#d6cdc2;border-color:#3a332d}
+  .fpies{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .fpie{border-radius:10px;overflow:hidden;background:var(--bg);aspect-ratio:1/1}
+  .fpie img{display:block;width:100%;height:100%;object-fit:cover}
+  dialog.vfoto{padding:0;margin:0;border:0;width:100vw;max-width:100vw;height:100%;max-height:100%;background:rgba(10,8,6,.94);overflow-y:auto;cursor:zoom-out}
+  dialog.vfoto::backdrop{background:rgba(10,8,6,.94)}
+  .vf-c{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 0}
+  .vf-c img{display:block;width:100%;height:auto;animation:vfZoom .22s ease-out}
+  .vf-ir{display:inline-block;margin:16px 0 8px;color:var(--acc);font-weight:600;font-size:16px;cursor:pointer}
+  @keyframes vfZoom{from{transform:scale(.35);opacity:.3}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion:reduce){.vf-c img{animation:none}}
   .sec h2{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--mut)}
   .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
   .kv:first-of-type{border-top:0}
@@ -1470,7 +1487,8 @@ function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arri
       : `<p class="note" style="margin:0">🔒 Lo comparten en ${esc(b.equipoZonas.join(", "))}. Se ve si buscás en esa zona y tu banda también toca ahí.</p>`}</div>`:""}
     ${b.pre ? "" : `<div class="sec"><h2>Disponibilidad</h2><div class="kv"><span>Hoy</span><b>${ESTADOS[estadoEn(b)]}</b></div>${pausas.map(p=>`<div class="kv"><span>${fmtF(p.desde)} al ${fmtF(p.hasta)}</span><b>${ESTADOS[p.mot]}</b></div>`).join("")}</div>`}
     ${INV ? `<div class="sec"><h2>Contacto</h2>${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}<p class="note" style="margin:${b.ig?"8px":"0"} 0 0">WhatsApp, email y equipo los ven las bandas registradas en TOQUE.</p></div>` : ""}
-    ${INV ? "" : `<div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>`}` + (pv ? pv.abajo : "");
+    ${INV ? "" : `<div class="sec"><h2>Contacto</h2>${b.wa?`<a class="kv" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener"><span>WhatsApp</span><b>›</b></a>`:""}${b.ig?`<a class="kv" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener"><span>Instagram</span><b>@${esc(b.ig)} ›</b></a>`:""}${b.mail?`<div class="kv"><span>Email</span><b>${esc(b.mail)}</b></div>`:""}</div>`}
+    ${fotosPie(b)}` + (pv ? pv.abajo : "");
   if(pv) return;
   $("#actin").innerHTML = `${b.pre ? `<button class="btn" disabled>Me interesa</button>` : `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}" ${MODO==="real"&&LIKING.has(b.id)?"disabled":""}>${yo?"✓ Te interesa":"Me interesa"}</button>`}${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
 }
@@ -1648,9 +1666,9 @@ let guardado = "ok", tGuardar = 0, nSubida = 0;
    Firestore protege por documento, no por campo. */
 const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr"];
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
-const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov"]);   // genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
+const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov","fotoOc"]);   // fotoOc: v0.3.3 · genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "32";
+const REGLAS_VER = "33";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1774,6 +1792,7 @@ async function cargarBanda(u){
   b.genBusco = d && Array.isArray(d.genBusco) ? d.genBusco.filter(g=>typeof g==="string") : [];   // v0.0.19
   GEN_DET.forEach(([g,k])=>{ b[k] = d && typeof d[k]==="string" ? d[k].slice(0,GD_MAX) : ""; });   // v0.1.11: genTrib / genCov
   b.fotoP = d && FOTO_IDS.includes(d.fotoP) ? d.fotoP : "";   // v0.1.1 (5.1a): foto Principal para publicaciones
+  b.fotoOc = d && Array.isArray(d.fotoOc) ? d.fotoOc.filter(x=>FOTO_IDS.includes(x)) : [];   // v0.3.3: fotos marcadas Oculta
   // v0.1.3: sub-zonas (la copia completa está en equipos/{uid}, privado; en bandas/{uid} solo si son visibles)
   { const sz = Array.isArray(q.subz) ? q.subz : d && Array.isArray(d.subz) ? d.subz : [];
     b.subz = sz.filter(x=>typeof x==="string").slice(0, SZ_MAX); b.subzOc = q.subzOc===true; }
@@ -1830,6 +1849,8 @@ async function subir(crear){
   GEN_DET.forEach(([g,k])=>{ const v = String(b[k]||"").trim().slice(0,GD_MAX); if(b.generos.includes(g) && v) pub[k] = v; else if(!crear) pub[k] = F.deleteField(); });
   // v0.1.1 (5.1a): foto Principal (id de bandas/{uid}/fotos; igual que localidad, si no hay, el campo no va)
   if(fotoP(b)) pub.fotoP = fotoP(b); else if(!crear) pub.fotoP = F.deleteField();
+  // v0.3.3: fotos Ocultas (igual: si no hay, el campo no va)
+  if(fotoOcB(b).length) pub.fotoOc = fotoOcB(b); else if(!crear) pub.fotoOc = F.deleteField();
   // v0.1.3: sub-zonas. Visibles → también en bandas/{uid}.subz; ocultas → solo en equipos/{uid} (lo lee solo la banda).
   const sz = subzB(b); if(sz.length && !b.subzOc) pub.subz = sz; else if(!crear) pub.subz = F.deleteField();
   const rec = crear ? S.reclamo : null;
@@ -1864,7 +1885,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
 /* ---------- Etapa 2.2a: las otras bandas (lectura entre cuentas) ----------
    bandas/{uid} lo lee cualquier cuenta con email confirmado. El equipo que aportan va en aportes/{uid}:
    las reglas solo lo dejan leer si la banda que busca toca en alguna de las zonas donde lo comparten. */
-const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad","fotoP","subz","genTrib","genCov"];   // genTrib/genCov: v0.1.11
+const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad","fotoP","subz","genTrib","genCov","fotoOc"];   // fotoOc: v0.3.3 · genTrib/genCov: v0.1.11
 let OTRAS = {est:"", t:0};   // est: "" · cargando · ok · error
 const OCULTAS = new Set();   // v0.0.15 (4.1b): bandas ocultas por la administración (ocultas/{id})
 const orgVis = f => MODO!=="real" || ADMIN || f.org===S.me || !OCULTAS.has(f.org);
@@ -3163,6 +3184,8 @@ let FOTOS = {};   // {idBanda: {est: "" · cargando · ok · err, l: [{id, d, w,
 let FOTO1 = {};   // {"idBanda/idFoto": {est, d}} (fotos sueltas de otras bandas: la Principal en la ficha y, en la 5.1b, en las publicaciones)
 let FOTO_OCUP = false;
 const fotoP = b => b && FOTO_IDS.includes(b.fotoP) ? b.fotoP : "";
+/* v0.3.3: fotos marcadas Oculta (no se ven en la ficha; la Principal se sigue usando en las publicaciones). */
+const fotoOcB = b => b && Array.isArray(b.fotoOc) ? b.fotoOc.filter(x=>FOTO_IDS.includes(x)) : [];
 const okFoto = d => typeof d==="string" && d.startsWith("data:image/") ? d : "";
 const leerFotosDemo = () => { try{ return JSON.parse(localStorage.getItem(FOTOS_DEMO_KEY) || "{}") || {}; }catch(e){ return {}; } };
 function guardarFotosDemo(bid, l){
@@ -3236,8 +3259,10 @@ async function borrarFoto(t){
   try{ if(MODO==="real") await FB.F.deleteDoc(FB.F.doc(FB.db, "bandas", b.id, "fotos", id));
     st.l = st.l.filter(f=>f.id!==id);
     if(MODO!=="real") guardarFotosDemo(b.id, st.l);
-    const eraP = b.fotoP===id;
-    if(eraP){ b.fotoP = st.l.length ? st.l[0].id : ""; save(); }
+    const eraP = b.fotoP===id, eraOc = fotoOcB(b).includes(id);
+    if(eraOc) b.fotoOc = fotoOcB(b).filter(x=>x!==id);   // v0.3.3: un lugar libre arranca Visible
+    if(eraP){ b.fotoP = st.l.length ? st.l[0].id : ""; }
+    if(eraP || eraOc) save();
     olvidarFoto1(b.id); pintarFotos(); toast(eraP && b.fotoP ? "Foto borrada · la Principal ahora es la primera de la lista" : "Foto borrada");
   }catch(e){ console.error(e); toast(errTxt(e)); pintarFotos(); }
 }
@@ -3256,15 +3281,18 @@ function pintarFotos(){
   const b = me(), st = FOTOS[b.id] || {est:"cargando", l:[]}, P = fotoP(b), l = st.l, quedan = FOTOS_MAX - l.length;
   const cuerpo = st.est==="err" ? `<div class="empty">${esc(st.err || "No se pudieron cargar las fotos")}<br><button class="btn sm" style="margin-top:12px" data-act="fotosRe">Reintentar</button></div>`
     : st.est!=="ok" ? `<div class="empty">Cargando fotos…</div>`
-    : (l.length ? `<div class="fotos">${l.map(f=>`<div class="foto ${f.id===P?"pri":""}" data-foto="${f.id}"><img src="${esc(f.d)}" alt="Foto de ${esc(b.nombre)}">${f.id===P?'<span class="fpri">★ Principal</span>':""}
-        <div class="facts">${f.id===P ? "" : `<button class="btn" data-act="fotoPri" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>★ Principal</button>`}<button class="btn" data-act="fotoBorrar" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>Borrar</button></div></div>`).join("")}</div>`
+    : (l.length ? `<div class="fotos">${l.map(f=>{ const oc = fotoOcB(b).includes(f.id);
+        return `<div class="foto ${f.id===P?"pri":""} ${oc?"oc":""}" data-foto="${f.id}"><img src="${esc(f.d)}" alt="Foto de ${esc(b.nombre)}">${f.id===P?'<span class="fpri">★ Principal</span>':""}${oc?'<span class="foc">Oculta</span>':""}
+        <div class="facts">${f.id===P ? "" : `<button class="btn" data-act="fotoPri" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>★ Principal</button>`}<button class="btn" data-act="fotoBorrar" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>Borrar</button></div>
+        <div class="facts f2"><button class="btn ${oc?"fvOc":"fvVis"}" data-act="fotoVis" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>${oc ? "Oculta" : "Visible"}</button><button class="btn" data-act="fotoVer" data-id="${f.id}">Ver</button></div></div>`; }).join("")}</div>`
       : `<div class="empty" style="padding:28px 10px">Todavía no subiste fotos.</div>`)
       + (quedan > 0 ? `<button class="btn pri" style="width:100%;margin-top:12px" data-act="fotoElegir" ${FOTO_OCUP?"disabled":""}>${FOTO_OCUP ? "Subiendo…" : "＋ Subir fotos"}</button>
           <p class="note" style="text-align:center;margin:8px 0 0">${l.length ? "Podés subir " + quedan + " más" : "Hasta " + FOTOS_MAX + " fotos"}.</p>`
         : `<p class="note" style="text-align:center;margin:12px 0 0">Llegaste al tope de ${FOTOS_MAX} fotos: borrá una para subir otra.</p>`);
   $("#main").innerHTML = `<h1>Fotos</h1><p class="lead">La <b>Principal para publicaciones</b> se ve arriba en la ficha de tu banda y se va a usar en las publicaciones para Instagram de tus fechas.</p>
     ${avisoReglas()}${cuerpo}
-    <p class="note" style="margin-top:16px">Se achican antes de subir (lado mayor ${FOTO_LADO} px), así que pueden ser de la cámara. Las ven las demás bandas de TOQUE: subí solo fotos de la banda que se puedan publicar.${MODO==="real" ? "" : " En la demo quedan solo en este navegador."}</p>
+    <p class="note" style="margin-top:16px"><b>Visible</b>: se ve en la ficha de tu banda (la Principal arriba y las demás al pie). <b>Oculta</b>: no se muestra en tu ficha (si es la Principal, igual se usa en las publicaciones). <b>Ver</b>: la foto en grande.</p>
+    <p class="note">Se achican antes de subir (lado mayor ${FOTO_LADO} px), así que pueden ser de la cámara. Las pueden ver las demás bandas de TOQUE: subí solo fotos de la banda que se puedan publicar.${MODO==="real" ? "" : " En la demo quedan solo en este navegador."}</p>
     <input type="file" id="fotoIn" accept="image/*" multiple hidden>
     <div class="acts" style="margin-top:24px"><button class="btn pri" data-act="back">Listo</button></div>`;
   $("#actin").innerHTML = "";
@@ -3279,7 +3307,8 @@ function fotoUna(bid, fid){
   if(st && st.est==="ok"){ const f = st.l.find(x=>x.id===fid); return f ? f.d : ""; }
   if(MODO!=="real"){ const f = (leerFotosDemo()[bid] || []).find(x=>x.id===fid); return f ? okFoto(f.d) : ""; }
   FOTO1[k] = {est:"cargando", d:""};
-  const pinta = d => document.querySelectorAll(`[data-fh="${k}"]`).forEach(el=>{ if(d) el.innerHTML = `<img src="${esc(d)}" alt="">`; else el.remove(); });
+  const pinta = d => document.querySelectorAll(`[data-fh="${k}"]`).forEach(el=>{ if(d) el.innerHTML = `<img src="${esc(d)}" alt="">`;
+    else { const s = el.closest(".fpSec"); el.remove(); if(s && !s.querySelector("[data-fh]")) s.remove(); } });   // v0.3.3: la sección "Más fotos" vacía se saca
   FB.F.getDoc(FB.F.doc(FB.db, "bandas", bid, "fotos", fid))
     .then(s=>{ const d = s.exists() ? okFoto(s.data().d) : ""; FOTO1[k] = {est:"ok", d}; pinta(d); })
     .catch(e=>{ console.warn("foto:", e && e.code); FOTO1[k] = {est:"err", d:""}; pinta(""); });
@@ -3290,21 +3319,57 @@ function cuFoto(){
   const b = S && !INV && band(S.me), P = b && fotoP(b); if(!P || b.pre) return "";
   const k = b.id + "/" + P, d = fotoUna(b.id, P), c = FOTO1[k];
   if(!d && c && c.est!=="cargando") return "";
-  return `<div class="cuFoto" data-fh="${k}">${d ? `<img src="${esc(d)}" alt="Foto de ${esc(b.nombre)}">` : ""}</div>`;
+  return `<button type="button" class="cuFoto" data-fh="${k}" data-act="cuFotoVer" aria-label="Ver la foto en grande">${d ? `<img src="${esc(d)}" alt="Foto de ${esc(b.nombre)}">` : ""}</button>`;
 }
 function fotoH(b){
-  const P = fotoP(b); if(!P || b.pre) return "";
+  const P = fotoP(b); if(!P || b.pre || fotoOcB(b).includes(P)) return "";   // v0.3.3: Principal Oculta → no va en la ficha
   const k = b.id + "/" + P, c = FOTO1[k]; if(c && c.est!=="cargando" && !c.d) return "";
   const d = fotoUna(b.id, P);
   if(!d && (MODO!=="real" || (FOTO1[k] && FOTO1[k].est!=="cargando"))) return "";
-  return `<div class="fotoH" data-fh="${k}">${d ? `<img src="${esc(d)}" alt="Foto de ${esc(b.nombre)}">` : ""}</div>`;
+  return `<button type="button" class="fotoH" data-fh="${k}" data-act="fotoVerK" data-k="${k}" aria-label="Ver la foto en grande">${d ? `<img src="${esc(d)}" alt="Foto de ${esc(b.nombre)}">` : ""}</button>`;
 }
+/* v0.3.3: al pie de la ficha, las demás fotos Visibles de la banda (sin la Principal, que va arriba). Se pide cada id
+   (f1–f4) que no esté Oculto; las que no existen se sacan solas (fotoUna). Las Ocultas no se leen. */
+function fotosPie(b){
+  if(!b || b.pre) return "";
+  const P = fotoP(b), oc = fotoOcB(b), st = FOTOS[b.id];
+  let ids = FOTO_IDS.filter(id=>id!==P && !oc.includes(id));
+  if(st && st.est==="ok") ids = st.l.map(f=>f.id).filter(id=>ids.includes(id));   // mi banda (Así nos ven): ya sé cuáles hay
+  else if(MODO!=="real"){ const l = leerFotosDemo()[b.id] || []; ids = ids.filter(id=>l.some(f=>f.id===id)); }
+  const it = ids.map(id=>{ const k = b.id + "/" + id, c = FOTO1[k]; if(c && c.est!=="cargando" && !c.d) return "";
+    const d = fotoUna(b.id, id); if(!d && (MODO!=="real" || (FOTO1[k] && FOTO1[k].est!=="cargando"))) return "";
+    return `<button type="button" class="fpie" data-fh="${k}" data-act="fotoVerK" data-k="${k}" aria-label="Ver la foto en grande">${d ? `<img src="${esc(d)}" alt="Foto de ${esc(b.nombre)}">` : ""}</button>`; }).filter(Boolean);
+  return it.length ? `<div class="sec fpSec"><h2>Más fotos</h2><div class="fpies">${it.join("")}</div></div>` : "";
+}
+/* v0.3.3: Ver una foto en grande (a todo el ancho de la pantalla). Tocar cualquier parte la cierra; Atrás también
+   (es un <dialog>: atras() cierra el que está abierto). irFotos: vínculo "Ir a Fotos en [Mi Banda]" debajo (Tu cuenta). */
+function verFoto(d, irFotos){
+  if(!d) return toast("La foto todavía se está cargando");
+  const v = $("#verFotoDlg"); if(v) v.close();
+  const dl = document.createElement("dialog"); dl.className = "vfoto"; dl.id = "verFotoDlg";
+  dl.innerHTML = `<div class="vf-c"><img src="${esc(d)}" alt="Foto">${irFotos ? `<a href="#" class="vf-ir" data-vf="fotos">Ir a Fotos en [Mi Banda]</a>` : ""}</div>`;
+  dl.addEventListener("close", ()=>dl.remove());
+  dl.addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); const ir = e.target.closest("[data-vf]"); dl.close();
+    if(ir){ irTab("banda"); V.paso = "fotos"; render(); scrollTo(0,0); } });
+  document.body.appendChild(dl);
+  try{ dl.showModal(); }catch(e){ dl.setAttribute("open", ""); }
+}
+function datoFoto(k){ const [bid, fid] = String(k).split("/"); return bid && FOTO_IDS.includes(fid) ? fotoUna(bid, fid) : ""; }
 
 const ACTS51A = {
   fotoElegir: () => { const fi = $("#fotoIn"); if(fi && !FOTO_OCUP) fi.click(); },
   fotoPri: t => { const b = me(); b.fotoP = t.dataset.id; save(); olvidarFoto1(b.id); pintarFotos(); toast("Foto Principal para publicaciones elegida"); },
   fotoBorrar: t => borrarFoto(t),
-  fotosRe: () => { cargarFotos(me().id, true); pintarFotos(); }
+  fotosRe: () => { cargarFotos(me().id, true); pintarFotos(); },
+  // v0.3.3: Visible / Oculta y Ver
+  fotoVis: t => { const b = me(), id = t.dataset.id, oc = fotoOcB(b);
+    const poner = v => { b.fotoOc = v; save(); olvidarFoto1(b.id); pintarFotos(); };
+    if(oc.includes(id)){ poner(oc.filter(x=>x!==id)); return toast("Foto Visible en tu ficha"); }
+    preguntar(id===fotoP(b) ? "¿Ocultar esta foto? No se va a ver en la ficha de tu banda (como es la Principal, se sigue usando en las publicaciones)." : "¿Ocultar esta foto? No se va a ver en la ficha de tu banda.",
+      "Cancelar", "Ocultar", ()=>{ poner(oc.concat(id)); toast("Foto Oculta"); }); },
+  fotoVer: t => { const st = FOTOS[me().id], f = st && st.l.find(x=>x.id===t.dataset.id); verFoto(f ? f.d : ""); },
+  fotoVerK: t => verFoto(datoFoto(t.dataset.k)),
+  cuFotoVer: () => { const b = band(S.me), P = fotoP(b); verFoto(P ? fotoUna(b.id, P) : "", true); }
 };
 
 /* ---------- v0.1.2 (5.1b): Crear publicación para Instagram ----------
@@ -3834,7 +3899,7 @@ function publicaDe(b){
   p.musicos = b.musicos.filter(x=>x.ap).map(x=>({rol:x.rol, eq:x.eq, pot:x.pot||"", ap:true}));
   p.equipoZonas = p.musicos.length ? (b.equipoZonas||[]).filter(z=>ZONAS.includes(z)) : [];
   p.subz = b.subzOc ? [] : subzB(b);
-  p.localidad = locB(b); p.fotoP = fotoP(b);
+  p.localidad = locB(b); p.fotoP = fotoP(b); p.fotoOc = fotoOcB(b);
   return p;
 }
 function vAsi(){
@@ -4157,7 +4222,7 @@ async function cargarInv(u){
   CONFIG = sc.err || !sc.exists() ? null : sc.data(); aplicarConfig(CONFIG);
   BUSCO = zonasOk(leerBusco("inv"));
   const b = {id:u.uid, nombre:"Invitad@", generos:[], zona:(BUSCO||ZONAS)[0], wa:"", ig:"", mail:"", links:[], shows:[], musicos:[], equipoZonas:[], estado:"disp", pausas:[], buscaInstr:"", likes:[],
-    localidad:"", genBusco:[], fotoP:"", subz:[], subzOc:false};
+    localidad:"", genBusco:[], fotoP:"", fotoOc:[], subz:[], subzOc:false};
   GEN_DET.forEach(([g,k])=>{ b[k] = ""; });
   INV = true;
   S = {me:u.uid, bandas:[b], fechas:[], locales:[], musicos:[], logged:true, alta:true, migrar:false, reclamo:null, acepto:PRIV_VER, limpiar:[], sinCreada:false};
@@ -4181,7 +4246,7 @@ function invLimpiar(){
   else if(V.local) ai.innerHTML = INV_BTN;
 }
 /* Red de seguridad: lo que escribe o cambia datos no se ejecuta (aunque un botón quedara a la vista). */
-const INV_ACTS = new Set(["copiarCF","cfUndo","cfRedo","cfGuardar","cfIni","verProx","zonas","zTodas","zListo","zCancel","viendo","back","compartirF","actualizarF","actualizar","actualizarL","carta","cerrar","okFecha","sinFecha","limpiar","quien","privacidad","salir","irDemo","salirDemo","reintentar"]);
+const INV_ACTS = new Set(["fotoVerK","copiarCF","cfUndo","cfRedo","cfGuardar","cfIni","verProx","zonas","zTodas","zListo","zCancel","viendo","back","compartirF","actualizarF","actualizar","actualizarL","carta","cerrar","okFecha","sinFecha","limpiar","quien","privacidad","salir","irDemo","salirDemo","reintentar"]);
 const INV_DATOS = ["like","pubf","pfmt","pdis","paso","sumar","descartar","star","bg","bgb","ez","est","del","lkmv","lkrep","shed","stp","fg","fe","pg","asiz","quien","qe"];
 function invBloquea(d){
   if(d.act) return !INV_ACTS.has(d.act);
