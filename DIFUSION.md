@@ -1,0 +1,62 @@
+# TOQUE — Texto de difusión
+
+> Resumen de funcionalidades para compartir con contactos (WhatsApp, redes, mail) e invitarlos a usar la app.
+> Está en formato WhatsApp: `*negrita*` y `_cursiva_`. Para pegarlo en otro lado, sacar los asteriscos.
+> **Mantenerlo al día**: al cerrar una etapa que agregue algo que le sirva a una banda (no lo de Administración), sumarlo acá en una línea. No poner lo que todavía no anda (ej. músicos libres, avisos push).
+> Versión de la app al escribirlo: v0.2.11 (2026-12-03).
+
+---
+
+```
+🎸 *TOQUE — BandaBuscaBanda*
+_La app para que las bandas se encuentren, armen fechas y toquen más._
+👉 https://bandasapps.github.io/toque
+
+¿Tenés banda? ¿Te cuesta conseguir fechas, completar una grilla o saber con qué te vas a encontrar en un local? TOQUE junta a las bandas en un solo lugar. Sin costo, sin descargar nada y lista en minutos.
+
+🔎 *Encontrá bandas afines*
+• Buscá por género, zona, tipo de local, público, precio de entrada, equipo y disponibilidad.
+• Cada banda te muestra su % de afinidad con la tuya.
+• Escuchá su música, mirá sus fotos y escribiles por WhatsApp o Instagram.
+• Marcá *Me interesa*: si es mutuo, es *Match* 🤝
+• También para bandas de Tributo / Homenaje y Covers.
+
+📅 *Armá y conseguí fechas*
+• Publicá tu fecha como *Se busca banda* (tenés la idea o el lugar), *Grilla incompleta* (faltan bandas) o *Próximo toque* (todo armado, para que vaya gente).
+• Postulate con un toque a las fechas de otras bandas; quien organiza arma la grilla.
+• Indicá qué géneros buscás, el precio de la entrada y el arreglo de la puerta.
+• Si cambia el día, la hora o el lugar, las bandas anotadas ven el aviso.
+• *Mis fechas* y *Calendario* con colores: dónde podés postularte, dónde ya te postulaste y qué tenés confirmado.
+
+📸 *Difundí tus shows*
+• Creá la publicación para Instagram de tu fecha en segundos: 5 formatos (historia, feed, cuadrado…) y 3 diseños, con las fotos de las bandas.
+• Compartila, descargala o copiá el texto del posteo con los @ de todas las bandas.
+
+🏠 *Conocé los locales antes de tocar*
+• *Mejores locales*: puntajes y reseñas de bandas que ya tocaron ahí, con ranking por tipo de local.
+• Barrio, dirección con mapa y *BACKLINE / Técnica*: qué equipos ofrece el lugar.
+• Al armar tu fecha ves qué equipos hay en el lugar y qué hay que llevar.
+
+🥁 *Equipo compartido*
+• Cargá tu equipo y elegí qué prestás y en qué zonas.
+• Pedí lo que te falta con *Necesito que aporten*.
+• Tu equipo completo lo ves solo vos.
+
+🎤 *¿Les falta integrante?*
+• En *Músicos* ves las bandas que buscan integrante y podés avisar que la tuya busca.
+
+🎶 *Tu banda, bien presentada*
+• Perfil con géneros, zona, links a tu música, hasta 4 fotos, disponibilidad y contactos.
+• *Así nos ven*: mirá tu ficha tal como la ven las demás bandas.
+• Vos decidís qué se muestra y qué no.
+
+📲 *Fácil y en cualquier lado*
+• Anda en el celu (Android y iPhone) y en la compu, y se instala como una app más.
+• Entrá con Google o con tu email.
+• ¿Querés chusmear antes? Entrá como *Invitad@* sin registrarte y mirá bandas, su música y las fechas publicadas. O tocá *Probar demo*.
+• Elegí en qué zonas buscás (CABA, Buenos Aires, La Plata, Rosario y más) o mirá todas.
+
+🚀 *Sumá a tu banda y pasalo*
+Armá el perfil de tu banda en minutos y compartí este mensaje con las bandas que conocés: cuantas más se sumen, más fechas salen 🤘
+👉 https://bandasapps.github.io/toque
+```

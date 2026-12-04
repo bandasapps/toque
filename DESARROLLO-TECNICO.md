@@ -557,6 +557,7 @@
 - Look & feel elegido: **Propuesta C** — Figtree, logo "toque" en minúsculas, negro cálido con grano y resplandor naranja arriba, naranja quemado en botones (acento suave en filtros activos), ámbar en estrellas, texto crema, tarjetas con borde y sombra.
 
 ## B. Decisiones completas
+- 2026-12-03 Texto de difusión (`DIFUSION.md`, pedido del usuario: títulos y bullets para compartir con contactos). Decidido por Claude: guardarlo en el repo para mantenerlo al día con la app; formato WhatsApp (`*negrita*`) dentro de un bloque de código para copiar; solo lo que le sirve a una banda (sin Administración); sin músicos libres ni avisos push (todavía no andan); "sin costo" (la app no cobra nada). Subida de docs sin release.
 - 2026-12-03 v0.2.11 (Release Patch): naranjas en 600 (no 700, para no pasarse); Nota que crece. Decidido por Claude: Nota sigue siendo de una sola línea de datos (Enter bloqueado, saltos pegados → espacio) porque el detalle de la fecha la muestra corrida.
 - 2026-12-03 v0.2.10 (Release Patch): ajustes visuales pedidos. Decidido por Claude (el usuario pidió ideas para delimitar): un recuadro por bloque con estilos distintos (Hay sólido naranja con fondo apenas teñido, No hay punteado gris), en lugar de dos recuadros iguales punteados, para que el tipo de borde también diga cuál es cuál; naranja `#d46c3c`; títulos con el color de cada bloque.
 - 2026-12-03 v0.2.9 (Release Patch): opción B abierta (subsecciones Hay / No hay siempre abiertas, con movimiento suave y resaltado) y gris 2 (`#3a332d` + `#d6cdc2`), elegidos con muestras interactivas; descartadas A (solo colores), B plegable y los grises 1 (ilegible), 3 (se confunde con el fondo) y 4 (compite con el naranja). Decidido por Claude (mostrado en la muestra): naranja lleno para los marcados del Backline y borde naranja para los del Backline desmarcados; con local Sin datos también hay subsecciones; los colores nuevos solo en este recuadro; sin movimiento con "reducir movimiento".
@@ -686,6 +687,7 @@
 - Releases: según `ESTANDAR-VERSIONES.md` del repo home (`[major]` / `[minor]` / `[patch]` / `[skip release]` en el commit). Flujos de `plantilla/` del repo home (la primera Release toma el número del HTML).
 
 ## D. Historial completo
+- docs 2026-12-03 — `DIFUSION.md`: resumen de funcionalidades para difundir e invitar a bandas (formato WhatsApp).
 - v0.2.11 2026-12-03 — Chips naranja de "Equipos que hay en el lugar:" con letra en semi-negrita (600); Nota de Publicar / Editar una fecha como campo que crece hacia abajo al escribir (Enter no corta).
 - v0.2.10 2026-12-03 — "Equipos que hay en el lugar:": cada bloque en su recuadro (Hay sólido naranja, No hay punteado gris), títulos 16 px en negrita, naranja `#d46c3c` y referencias una por línea separadas de los bloques.
 - v0.2.9 2026-12-03 — "Equipos que hay en el lugar:" en dos subsecciones (Hay en el lugar / No hay en el lugar, orden del catálogo) con movimiento suave y resaltado; naranja lleno, borde naranja y gris oscuro con letra blanca apagada.
