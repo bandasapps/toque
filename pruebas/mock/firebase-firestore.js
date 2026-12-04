@@ -38,7 +38,7 @@ const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) ret
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ anon(r.path); const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/31")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/32")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ anon(qr.path); if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -56,6 +56,14 @@ function check(before, after, ops){
   const uid = window.__UID, admin = !!before["admins/" + uid];
   for(const o of ops){ const [col, id, sub] = o.path.split("/");
     const nv = after[o.path], old = before[o.path];
+    // v0.3.1: Volver a Activar (quien organiza, una banda de la grilla o un administrador): solo fecha, hora, cambio, actualizada y sin cancelada
+    const camF = old && nv ? Object.keys(Object.assign({}, old, nv)).filter(k=>JSON.stringify(old[k])!==JSON.stringify(nv[k])) : null;
+    if(col==="fechas" && o.op==="update" && old && camF.every(k=>['fecha','hora','cancelada','cambio','actualizada'].includes(k)) && ((old.cancelada && !("cancelada" in nv)) || old.org!==uid)){
+      if(window.__REGLAS_VIEJAS) throw perm("reactivar (reglas viejas)");
+      if(!(old.org===uid || (old.grilla||[]).some(g=>g.id===uid) || admin)) throw perm("reactivar: no es de la grilla");
+      if("cancelada" in nv || !/^\d{4}-\d{2}-\d{2}$/.test(nv.fecha) || typeof nv.hora!=="string" || nv.hora.length>10) throw perm("reactivar: datos");
+      continue;
+    }
     if(col==="fechas" && o.op!=="delete"){
       if(nv.org!==uid) throw perm("fecha org");
       const allowed = ['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio'].concat(window.__REGLAS_VIEJAS ? [] : ['cancelada']);
@@ -73,7 +81,7 @@ function check(before, after, ops){
       if(!admin || typeof nv.oculto!=="boolean" || nv.ocultoPor!==uid) throw perm("ocultar local");
     } else if(col==="locales" && !sub && o.op!=="delete"){
       const keys = ['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'];
-      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir','blP','blA','blU','blT'];   // v0.2.4: blU/blT · v0.1.6: backline (opcional); v0.1.7: barrio y dirección; v0.2.0: blP/blA
+      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir','gm','blP','blA','blU','blT'];   // v0.3.1: gm   // v0.2.4: blU/blT · v0.1.6: backline (opcional); v0.1.7: barrio y dirección; v0.2.0: blP/blA
       if(keys.some(k=>!(k in nv)) || Object.keys(nv).some(k=>!keys.includes(k) && !OC.includes(k) && !BLK.includes(k))) throw perm("local campos");
       if(nv.bl!==undefined && (!Array.isArray(nv.bl) || nv.bl.length>20)) throw perm("local bl");
       if(nv.blE!==undefined && !['nc','si','no'].includes(nv.blE)) throw perm("local blE");
@@ -81,6 +89,7 @@ function check(before, after, ops){
       if(!/^[a-z0-9]{1,24}$/.test(nv.tipo) || (window.__REGLAS_VIEJAS && !['bar','club','teatro','aire'].includes(nv.tipo))) throw perm("local tipo");
       if(nv.barrio!==undefined && (typeof nv.barrio!=="string" || nv.barrio.length>40)) throw perm("local barrio");
       if(nv.dir!==undefined && (typeof nv.dir!=="string" || nv.dir.length>120)) throw perm("local dir");
+      if(nv.gm!==undefined && (typeof nv.gm!=="string" || nv.gm.length>300 || (nv.gm!=="" && !/^https:\/\/.+/.test(nv.gm)))) throw perm("local gm");
       if((!old && OC.some(k=>k in nv)) || cambia.some(k=>OC.includes(k))) throw perm("oculto en edicion");
       if(nv.por!==uid) throw perm("local por");
       // v0.2.0: resguardo del backline de la administración
@@ -100,8 +109,8 @@ function check(before, after, ops){
       if(old){ if(nv.ver===old.ver) throw perm("local ver"); const v = after["locales/"+id+"/versiones/"+nv.ver]; if(!v) throw perm("local sin copia");
         const ks = ['nombre','zona','tipo','ig','carta','comida','acceso','bano']; if(ks.some(k=>v.antes[k]!==old[k])) throw perm("copia distinta");
         // v0.1.6: la copia también lleva el backline, con los valores por defecto de las reglas (datosLocal)
-        const df = {bl:[], blE:'nc', blN:'', barrio:'', dir:''}; if(Object.keys(df).some(k=>JSON.stringify(v.antes[k])!==JSON.stringify(old[k]===undefined ? df[k] : old[k]))) throw perm("copia distinta (backline)");
-        if(Object.keys(v.antes).length!==13) throw perm("copia con campos de más o de menos"); }
+        const df = {bl:[], blE:'nc', blN:'', barrio:'', dir:'', gm:''}; if(Object.keys(df).some(k=>JSON.stringify(v.antes[k])!==JSON.stringify(old[k]===undefined ? df[k] : old[k]))) throw perm("copia distinta (backline)");
+        if(Object.keys(v.antes).length!==14) throw perm("copia con campos de más o de menos"); }
     }
     if(col==="locales" && o.op==="delete" && !sub) throw perm("borrar local");
     if(col==="resenas" && o.op!=="delete" && id !== nv.loc + "_" + uid) throw perm("resena id");

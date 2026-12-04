@@ -79,6 +79,9 @@ rules_version = '2';
 // v0.2.5: catálogo único de equipos en config/general.cat (lista de hasta 40 ítems {k, n, g, a, c, u, b, l, oc}); equipos
 // (los de Banda, para versiones anteriores de la app) hasta 40. "Equipo en el lugar" de una fecha hasta 20 (antes 10).
 // reglasVer pasa a 31.
+// v0.3.1: locales con gm (Link de Google Maps, opcional, hasta 300, https), también en la copia de cada edición. Fechas:
+// Volver a Activar (quien organiza, una banda de la grilla o un administrador): solo cambian fecha, hora, cambio y
+// actualizada, y se quita cancelada. reglasVer pasa a 32.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -227,7 +230,7 @@ service cloud.firestore {
       return {'nombre': d.nombre, 'zona': d.zona, 'tipo': d.tipo, 'ig': d.ig, 'carta': d.carta,
               'comida': d.comida, 'acceso': d.acceso, 'bano': d.bano,
               'bl': d.get('bl', []), 'blE': d.get('blE', 'nc'), 'blN': d.get('blN', ''),
-              'barrio': d.get('barrio', ''), 'dir': d.get('dir', '')};
+              'barrio': d.get('barrio', ''), 'dir': d.get('dir', ''), 'gm': d.get('gm', '')};
     }
     // v0.1.7: clave de un tipo de local (los de fábrica: bar, club, teatro, aire; los nuevos los arma la administración).
     function tipoLOk(t) {
@@ -256,12 +259,13 @@ service cloud.firestore {
         || (blCopia(n) != blCopia(a) && n.get('blU', '') == request.auth.uid && n.get('blT', null) == request.time);
     }
     function localValido(d) {
-      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN','barrio','dir','blP','blA','blU','blT'])
+      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN','barrio','dir','gm','blP','blA','blU','blT'])
         && d.keys().hasAll(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
         && texto(d.nombre, 80) && d.nombre.size() > 0
         && zonaOk(d.zona)
         && tipoLOk(d.tipo)
         && texto(d.get('barrio', ''), 40) && texto(d.get('dir', ''), 120)
+        && texto(d.get('gm', ''), 300) && (d.get('gm', '') == '' || d.gm.matches('^https://.+'))
         && texto(d.ig, 60) && texto(d.carta, 300) && (d.carta == '' || d.carta.matches('^https?://.+'))
         && d.comida in ['comida','bebida','nc'] && d.acceso in ['si','no','nc'] && d.bano in ['si','no','nc']
         && d.get('bl', []) is list && d.get('bl', []).size() <= 20
@@ -331,6 +335,18 @@ service cloud.firestore {
                     && fechaValida(request.resource.data) && request.resource.data.creada == resource.data.creada
                     && (('cancelada' in resource.data) ? request.resource.data.get('cancelada', null) == resource.data.cancelada
                         : (!('cancelada' in request.resource.data) || request.resource.data.cancelada == request.time));
+      // v0.3.1: Volver a Activar una fecha pasada o cancelada: quien organiza, una banda de la grilla o un administrador.
+      allow update: if ingresado()
+                    && (resource.data.org == request.auth.uid || {'id': request.auth.uid} in resource.data.grilla || esAdmin())
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fecha','hora','cancelada','cambio','actualizada'])
+                    && !('cancelada' in request.resource.data)
+                    && request.resource.data.fecha is string && request.resource.data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                    && texto(request.resource.data.hora, 10)
+                    && (!('cambio' in request.resource.data) || (request.resource.data.cambio is map
+                        && request.resource.data.cambio.keys().hasOnly(['c','t']) && request.resource.data.cambio.c is list
+                        && request.resource.data.cambio.c.size() >= 1 && request.resource.data.cambio.c.size() <= 3
+                        && request.resource.data.cambio.c.hasOnly(['dia','hora','lugar']) && request.resource.data.cambio.t is timestamp))
+                    && request.resource.data.actualizada == request.time;
       // v0.1.3: quien organiza, solo si no hay bandas confirmadas (grilla = su banda); un administrador, siempre.
       allow delete: if (ingresado() && resource.data.org == request.auth.uid && resource.data.grilla.size() <= 1) || esAdmin();
     }
@@ -434,7 +450,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '31';
+      allow get: if verPublico() && v == '32';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {

@@ -3,7 +3,7 @@
 > Resumen de funcionalidades para compartir con contactos (WhatsApp, redes, mail) e invitarlos a usar la app.
 > Está en formato WhatsApp: `*negrita*` y `_cursiva_`. Para pegarlo en otro lado, sacar los asteriscos.
 > **Mantenerlo al día**: al cerrar una etapa que agregue algo que le sirva a una banda (no lo de Administración), sumarlo acá en una línea. No poner lo que todavía no anda (ej. músicos libres, avisos push).
-> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.3.0 (2026-12-04).
+> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.3.1 (2026-12-04).
 
 ---
 
@@ -27,15 +27,16 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 • Indicá qué géneros buscás, el precio de la entrada y el arreglo de la puerta.
 • Si cambia el día, la hora o el lugar, las bandas anotadas ven el aviso.
 • *Mis fechas* y *Calendario* con colores: dónde podés postularte, dónde ya te postulaste y qué tenés confirmado. Si hoy no hay nada, te muestra los próximos eventos.
+• ¿Una fecha que ya pasó o se canceló? *Volvé a activarla* con día nuevo o *reutilizala* para armar otra con los mismos datos.
 
 📸 *Difundí tus shows*
 • Creá la publicación para Instagram de tu fecha en segundos: 5 formatos (historia, feed, cuadrado…) y 3 diseños, con las fotos de las bandas.
 • Compartila, descargala o copiá el texto del posteo con los @ de todas las bandas.
-• Compartí tu *Próximo toque* por WhatsApp con un texto listo: bandas, día, hora, local, dirección y mapa.
+• Compartí tu *Próximo toque* por WhatsApp con un texto listo: bandas, día, hora, local, dirección verificada en el mapa y link de Google Maps.
 
 🏠 *Conocé los locales antes de tocar*
 • *Mejores locales*: puntajes y reseñas de bandas que ya tocaron ahí, con ranking por tipo de local.
-• Barrio, dirección con mapa y *BACKLINE / Técnica*: qué equipos ofrece el lugar.
+• Barrio, dirección (con control de que quede en su zona), link de Google Maps y *BACKLINE / Técnica*: qué equipos ofrece el lugar.
 • Al armar tu fecha ves qué equipos hay en el lugar y qué hay que llevar.
 
 🥁 *Equipo compartido*
