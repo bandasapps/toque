@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.3.3">
+<meta name="app-version" content="v0.3.4">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -1007,21 +1007,25 @@ function reusoDe(f){
    📢 Próximo *toque* · ▶️· día y hora en barrio · bandas con " +" · 📆· día y hora · 🔊· en LOCAL + Instagram ·
    📍 dirección (normalizada con OpenStreetMap si cae en la Zona del local; si no, como está cargada) ·
    📍 Link de Google Maps del local (si no tiene: la Sugerencia en itálica) · (*barrio* - zona) · link de TOQUE en itálica.
-   La hora va con punto (20.00 hs). */
+   La hora va con punto (20.00 hs).
+   v0.3.4 (ejemplo del usuario): cada banda en su renglón y un "+" solo en el renglón de abajo (sin renglones en blanco entre
+   ellas); el link de Google Maps (o la Sugerencia) va sin 📍; tres renglones en blanco antes del link de TOQUE;
+   "Provincia de Buenos Aires" → "Prov. de Buenos Aires" (provCorta). */
 const horaHs = h => { h = String(h||"").trim().replace(/^(\d{1,2}):(\d{2})$/, "$1.$2"); return h ? h + " hs" : ""; };   // "21:00" → "21.00 hs" (Compartir y publicaciones)
+const provCorta = s => String(s||"").replace(/Provincia de Buenos Aires/gi, "Prov. de Buenos Aires");   // v0.3.4: Compartir y publicaciones
 const TOQUE_URL = "https://bandasapps.github.io/toque", CF_SUG = "_Sugerencia: Chequear antes la dirección/ubicación del Local_";
 function textoCF(f, dn){
   const l = f.loc && loc(f.loc), N = s => "*" + String(s||"").replace(/\*/g, "").trim() + "*";
   const hora = horaHs(f.hora), cuando = fdia(f.fecha) + (hora ? " " + hora : "");
   const barrio = (l && l.barrio || "").trim(), zona = String(f.zona || (l && l.zona) || "").trim(), donde = barrio || zona;
   const bandas = f.grilla.map(nombreG).filter(Boolean), L = ["·", "📢 Próximo *toque*", "▶️· " + N(cuando) + (donde ? " en " + N(donde) : ""), "", ""];
-  bandas.forEach((n, i) => { const u = i===bandas.length - 1; L.push(N(n) + (u ? "" : " +")); if(!u) L.push(""); });
+  bandas.forEach((n, i) => { L.push(N(n)); if(i < bandas.length - 1) L.push("+"); });
   L.push("", "", "📆· " + N(cuando), "", "🔊· en " + String(lugarN(f) || "lugar a definir").toUpperCase());
   if(l && l.ig) L.push("https://www.instagram.com/" + String(l.ig).replace(/^@/, "").trim());
-  if(l && l.dir) L.push("", "📍 " + (dn || l.dir));
-  L.push("", "📍 " + (l && l.gm ? l.gm : CF_SUG));
+  if(l && l.dir) L.push("", "📍 " + provCorta(dn || l.dir));
+  L.push("", l && l.gm ? l.gm : CF_SUG);
   if(donde) L.push("", "(" + (barrio ? N(barrio) + (zona && zona.toLowerCase()!==barrio.toLowerCase() ? " - " + zona : "") : N(zona)) + ")");
-  L.push("", "", "_" + TOQUE_URL + "_", "·");
+  L.push("", "", "", "_" + TOQUE_URL + "_", "·");
   return L.join("\n");
 }
 /* Vista previa con la negrita y la itálica como se ven en WhatsApp (solo para la hoja; el texto copiado lleva los signos). */
@@ -1106,7 +1110,7 @@ const geoNotaCF = (r, l) => !r ? "No se pudo consultar el mapa: la dirección va
 function copiarCF(t){ try{ navigator.clipboard.writeText(t).then(()=>toast("Texto copiado para compartir"), ()=>toast("No se pudo copiar: mantené apretado el texto para copiarlo")); }catch(x){ toast("No se pudo copiar: mantené apretado el texto para copiarlo"); } }
 /* ---------- v0.3.1: dirección normalizada con OpenStreetMap (Nominatim: gratis, sin clave) y control de la Zona ----------
    Se busca "dirección, barrio (o la zona)" en Argentina. Si encuentra calle (y número: el del mapa o el que se escribió),
-   arma "Calle 1234, Localidad, Provincia" sin el código postal (Avenida → Av.; Buenos Aires → Provincia de Buenos Aires).
+   arma "Calle 1234, Localidad, Provincia" sin el código postal (Avenida → Av.; Buenos Aires → Prov. de Buenos Aires, v0.3.4).
    La Zona coincide si la localidad, el partido, la provincia o el barrio del mapa es el nombre, el nombre corto, la
    descripción o una localidad del alcance de la Zona. Resultados guardados en el dispositivo (toque_geo, hasta 60). */
 const GEO_URL = "https://nominatim.openstreetmap.org/search", GEO = {};
@@ -1121,7 +1125,7 @@ function geoZona(a, z){
   return cs.some(c=>tk.has(c));
 }
 const geoLocd = a => sinAc(a.state)===CABA_N ? (a.suburb || a.city_district || "") : (a.city || a.town || a.village || a.municipality || a.suburb || String(a.county||"").replace(/^Partido de /, ""));
-const geoProv = a => sinAc(a.state)===CABA_N ? "Ciudad Autónoma de Buenos Aires" : a.state==="Buenos Aires" ? "Provincia de Buenos Aires" : String(a.state||"");
+const geoProv = a => sinAc(a.state)===CABA_N ? "Ciudad Autónoma de Buenos Aires" : a.state==="Buenos Aires" ? "Prov. de Buenos Aires" : String(a.state||"");
 function geoTxt(a, dir){
   if(!a.road) return "";
   const nums = String(dir||"").match(/\d+/g) || [], n = a.house_number || (nums.length===1 && !/\sy\s/i.test(dir) ? nums[0] : "");
@@ -1134,7 +1138,7 @@ function pintarDirV(p, r, d){   // resultado de la verificación debajo de Direc
   e.innerHTML = (!r ? "No se pudo consultar el mapa (sin conexión o muy ocupado). Probá más tarde."
     : !r.ok ? "⚠ El mapa no encontró esa dirección: revisá calle y altura (o entre qué calles)."
     : !r.zonaOk ? `<b style="color:var(--acc)">⚠ El mapa la ubica en ${esc(r.donde)}, fuera de la zona ${z}.</b> Revisá la dirección, el barrio o la Zona.`
-    : r.txt ? `✓ En la zona ${z}. Al compartir las fechas va así: <b>${esc(r.txt)}</b>`
+    : r.txt ? `✓ En la zona ${z}. Al compartir las fechas va así: <b>${esc(provCorta(r.txt))}</b>`
     : `✓ En la zona ${z} (${esc(r.donde)}), sin la altura exacta: al compartir va como está escrita.`) + otra;
 }
 async function verDir(p){
@@ -3415,7 +3419,7 @@ function pubDir(f){
   const l = f.loc && loc(f.loc), g = l && l.dir ? geoYa(l) : null;
   const calle = l && l.dir ? (g && g.ok && g.zonaOk && g.txt ? g.txt.split(",")[0] : l.dir) : "";
   const v = [calle, l && l.barrio, f.zona || (l && l.zona)].map(x=>String(x||"").trim()).filter(Boolean);
-  return v.filter((x, i)=>v.findIndex(y=>sinAc(y)===sinAc(x))===i).join(", ");
+  return provCorta(v.filter((x, i)=>v.findIndex(y=>sinAc(y)===sinAc(x))===i).join(", "));   // v0.3.4: "Prov. de Buenos Aires"
 }
 const pubEntrada = n => +n===0 ? fmtT(n) : "Entradas a " + fmtT(n);   // "Entradas a $5.000" (gratis: "Entrada libre")
 function pubDatos(f){
