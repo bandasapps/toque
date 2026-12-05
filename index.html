@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.3.5">
+<meta name="app-version" content="v0.3.6">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -318,10 +318,15 @@
   /* v0.3.5: ingreso con cuenta (naranja sutil, logo de Google) separado de Invitad@ (recuadro propio con su aclaración) */
   .login .btn.lgo{display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(240,122,66,.15);border-color:rgba(240,122,66,.5);color:var(--ink)}
   .lgg{flex:none;width:24px;height:24px;border-radius:50%;background:#fff;display:grid;place-items:center}.lgg svg{width:15px;height:15px;display:block}
-  .lsep{display:flex;align-items:center;gap:12px;margin:26px 0 14px;color:var(--mut);font-size:13px}
+  .lsep{display:flex;align-items:center;gap:12px;margin:20px 0 12px;color:var(--mut);font-size:13px}
   .lsep:before,.lsep:after{content:"";flex:1;height:1px;background:var(--line)}
   .linv{border:1px dashed var(--line);border-radius:16px;padding:2px 12px 12px;background:rgba(255,255,255,.02)}
   .linv .lmut{margin-top:8px;line-height:1.35}
+  /* v0.3.6: sin error, el renglón del error no ocupa lugar; pie (aclaración de la demo y Privacidad) debajo de la versión */
+  #loginIn > .lerr:empty{min-height:0;margin:0}
+  #loginPie{margin-top:14px}#loginPie:empty{display:none}
+  /* v0.3.6: en pantallas bajas el logo del ingreso se achica (hasta 150 px de ancho) para que "Instalar la app" entre sin desplazarse */
+  .login .mk-full{width:max(150px,min(340px,86vw,calc((100vh - 525px)*1.44)));width:max(150px,min(340px,86vw,calc((100dvh - 525px)*1.44)))}
   #pwaLogin .btn{background:#ffbf94;border-color:#ffbf94;color:#2a1508;font-weight:600}
   .busco{background:none;border:0;color:var(--mut);font:inherit;font-size:14px;line-height:1.15;padding:4px 0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;display:flex;flex-direction:column;align-items:flex-start;text-align:left}
   .busco small{font-size:11px;color:var(--mut)}
@@ -393,6 +398,7 @@
   <div id="loginIn"></div>
   <p id="pwaLogin" hidden style="margin:14px 0 0"><button class="btn sm" data-pwa="instalar" type="button">📲 Instalar la app</button></p>
   <p style="margin-top:22px"><button id="verLogin" class="vs-ver" data-vs-open type="button">v—</button></p>
+  <div id="loginPie"></div>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -1724,9 +1730,7 @@ function vLogin(est, extra){
       <p class="lmut">Modo Visita (Limitad@: sólo ver Bandas, su música y “Fechas” Publicadas)</p>
     </div>
     <p class="lerr" id="lErr"></p>
-    <button class="llink" data-act="irDemo">Probar demo</button>
-    <p class="lmut">Con datos de ejemplo: no se guarda nada en la nube.</p>
-    <button class="llink" data-act="privacidad">Política de privacidad</button>`;
+    <button class="llink" data-act="irDemo">Probar demo</button>`;
   else if(est==="email") h = `<div class="lf">
     <div class="seg"><button data-segl="in" class="${lModo==="in"?"on":""}">Ingresar</button><button data-segl="up" class="${lModo==="up"?"on":""}">Crear cuenta</button></div>
     <label class="f" for="lE">Email</label><input type="email" id="lE" autocomplete="email" value="${esc(extra||"")}">
@@ -1751,6 +1755,9 @@ function vLogin(est, extra){
     <button class="btn pri" data-act="reintentar">Reintentar</button>
     <button class="llink" data-act="salir">Cerrar sesión</button>`;
   $("#loginIn").innerHTML = h;
+  /* v0.3.6: la aclaración de la demo y la Política de privacidad van al pie, debajo de la versión (así "Instalar la app" se ve sin desplazarse) */
+  const pie = $("#loginPie"); if(pie) pie.innerHTML = est==="inicio" ? `<p class="lmut">Demo con datos de ejemplo: no se guarda nada en la nube.</p>
+    <button class="llink" data-act="privacidad">Política de privacidad</button>` : "";
   const e1 = $("#lE"); if(e1 && !extra) setTimeout(()=>e1.focus(), 50);
 }
 
