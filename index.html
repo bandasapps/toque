@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.3.4">
+<meta name="app-version" content="v0.3.5">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -315,6 +315,14 @@
   .llink{border:0;background:none;color:var(--acc);font-size:15px;cursor:pointer;padding:10px 4px}
   .lmut{color:var(--mut);font-size:13px;margin:2px 0 0}
   .login .seg{margin-top:18px}
+  /* v0.3.5: ingreso con cuenta (naranja sutil, logo de Google) separado de Invitad@ (recuadro propio con su aclaración) */
+  .login .btn.lgo{display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(240,122,66,.15);border-color:rgba(240,122,66,.5);color:var(--ink)}
+  .lgg{flex:none;width:24px;height:24px;border-radius:50%;background:#fff;display:grid;place-items:center}.lgg svg{width:15px;height:15px;display:block}
+  .lsep{display:flex;align-items:center;gap:12px;margin:26px 0 14px;color:var(--mut);font-size:13px}
+  .lsep:before,.lsep:after{content:"";flex:1;height:1px;background:var(--line)}
+  .linv{border:1px dashed var(--line);border-radius:16px;padding:2px 12px 12px;background:rgba(255,255,255,.02)}
+  .linv .lmut{margin-top:8px;line-height:1.35}
+  #pwaLogin .btn{background:#ffbf94;border-color:#ffbf94;color:#2a1508;font-weight:600}
   .busco{background:none;border:0;color:var(--mut);font:inherit;font-size:14px;line-height:1.15;padding:4px 0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;display:flex;flex-direction:column;align-items:flex-start;text-align:left}
   .busco small{font-size:11px;color:var(--mut)}
   .busco.viendo{max-width:96px}.busco.viendo u{white-space:normal;font-size:12px;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.busco.viendo.todo u{font-size:14px;font-weight:600;color:var(--acc)}
@@ -1708,10 +1716,13 @@ function vLogin(est, extra){
   MODO = null; mostrarLogin(true); let h = "";
   if(est==="cargando") h = `<p class="note" style="margin-top:22px">${esc(extra || "Conectando…")}</p>`;
   else if(est==="inicio") h = `${invBanner()}
-    <button class="btn" data-act="gIn">Entrar con Google</button>
-    <button class="btn" data-act="mailForm">Entrar con email</button>
-    <button class="btn" data-act="invIn">Invitad@ <span style="font-weight:400;color:var(--mut)">[sin registro]</span></button>
-    <p class="lmut">Visita (Limitad@: sólo ver Bandas, su música y “Fechas” Publicadas)</p>
+    <button class="btn lgo" data-act="gIn"><span class="lgg" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>Entrar con Cuenta de Google</button>
+    <button class="btn lgo" data-act="mailForm">Entrar con email</button>
+    <div class="lsep" aria-hidden="true"><span>o</span></div>
+    <div class="linv">
+      <button class="btn" data-act="invIn">Entrar como Invitad@</button>
+      <p class="lmut">Modo Visita (Limitad@: sólo ver Bandas, su música y “Fechas” Publicadas)</p>
+    </div>
     <p class="lerr" id="lErr"></p>
     <button class="llink" data-act="irDemo">Probar demo</button>
     <p class="lmut">Con datos de ejemplo: no se guarda nada en la nube.</p>

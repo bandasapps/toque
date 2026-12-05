@@ -1,6 +1,6 @@
 # Prueba de la v0.2.1 (Etapa C: Invitad@ sin registro) con Firebase simulado. Uso en el entorno de Claude:
 #   mkdir -p /tmp/pt && cp -r pruebas/mock /tmp/pt/ && python3 -I pruebas/prueba-0.2.1.py  (index.html se lee de /home/claude/toque)
-# Cubre: 1) botón "Invitad@ [sin registro]" con su aclaración; método deshabilitado → mensaje. 2) Ingreso anónimo: Busco en
+# Cubre: 1) botón "Entrar como Invitad@" (texto de la v0.3.5) con su aclaración; método deshabilitado → mensaje. 2) Ingreso anónimo: Busco en
 # (en el dispositivo), solo pestañas Buscar y Fechas, círculo "Invitad@". 3) Buscar sin % ni Más filtros; ficha sin afinidad,
 # equipo, WhatsApp ni email (sí Instagram y su música) y abajo "Ingresar con tu banda". 4) Fechas, fecha, Calendario y
 # Mejores locales en "sólo ver" (sin Publicar, Me postulo, Sumar local, Editar, Contar experiencia ni Reportar).
@@ -48,7 +48,7 @@ with sync_playwright() as pw:
     vis = lambda sel: p.evaluate(f"(()=>{{ const e=document.querySelector('{sel}'); return !!e && !e.hidden && e.offsetParent!==null; }})()")
     # ---------- 1) Pantalla de ingreso ----------
     t = p.inner_text("#loginIn")
-    check("ingreso: botón Invitad@ [sin registro] y aclaración", "Invitad@" in t and "[sin registro]" in t and "Visita (Limitad@: sólo ver Bandas, su música y “Fechas” Publicadas)" in t, t)
+    check("ingreso: botón Entrar como Invitad@ y aclaración (textos de la v0.3.5)", "Entrar como Invitad@" in t and "Modo Visita (Limitad@: sólo ver Bandas, su música y “Fechas” Publicadas)" in t, t)
     p.evaluate("localStorage.setItem('__OFF','1')"); p.reload(); p.wait_for_timeout(1200)
     p.click("[data-act=invIn]"); p.wait_for_timeout(500)
     check("método deshabilitado: mensaje claro", "todavía no está habilitado" in p.inner_text("#lErr"), p.inner_text("#lErr"))
