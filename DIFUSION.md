@@ -3,7 +3,7 @@
 > Resumen de funcionalidades para compartir con contactos (WhatsApp, redes, mail) e invitarlos a usar la app.
 > Está en formato WhatsApp: `*negrita*` y `_cursiva_`. Para pegarlo en otro lado, sacar los asteriscos.
 > **Mantenerlo al día**: al cerrar una etapa que agregue algo que le sirva a una banda (no lo de Administración), sumarlo acá en una línea. No poner lo que todavía no anda (ej. músicos libres, avisos push).
-> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.3.1 (2026-12-04).
+> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.3.7 (2026-12-05).
 
 ---
 
@@ -55,6 +55,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 📲 *Fácil y en cualquier lado*
 • Anda en el celu (Android y iPhone) y en la compu, y se instala como una app más.
 • Entrá con Google o con tu email.
+• ¿Manejás más de una banda? Dejá varias cuentas abiertas en el mismo celu y cambiá de una a otra con dos toques, sin cerrar sesión.
 • ¿Querés chusmear antes? Entrá como *Invitad@* sin registrarte y mirá bandas, su música y las fechas publicadas. O tocá *Probar demo*.
 • Elegí en qué zonas buscás (CABA, Buenos Aires, La Plata, Rosario y más) o mirá todas.
 

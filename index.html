@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.3.6">
+<meta name="app-version" content="v0.3.7">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -83,6 +83,15 @@
   .fotoH{border-radius:var(--r);overflow:hidden;background:var(--card);aspect-ratio:4/3;margin:-6px 0 12px}
   .fotoH img{display:block;width:100%;height:100%;object-fit:cover}
   .cuHead{display:flex;align-items:center;gap:12px}.cuHead>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+  .ctas{margin:14px 0 6px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;text-align:left}   /* v0.3.7: cuentas */
+  .ctaT{margin:0 0 6px;font-size:13px;color:var(--mut)}
+  .ctaF{display:flex;align-items:center;gap:6px}.ctaF .cta{flex:1}
+  .cta{display:flex;align-items:center;gap:10px;width:100%;min-width:0;background:none;border:0;border-radius:12px;padding:8px 4px;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .cta:hover{background:rgba(255,255,255,.04)}
+  .ctaAv{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--accb);color:#fff;font-weight:600}.ctaAv img{width:100%;height:100%;object-fit:cover;display:block}
+  .ctaN{flex:1;min-width:0;display:flex;flex-direction:column}.ctaN b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctaN small{color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ctas .opt{margin-top:4px}
+  .ctasL{margin:6px 0 14px}
   .cuFoto{flex:0 0 auto;width:60px;height:60px;border-radius:50%;overflow:hidden;background:var(--card);box-shadow:0 0 0 1px var(--line)}
   .cuFoto img{display:block;width:100%;height:100%;object-fit:cover}
   /* v0.3.3: Visible / Oculta, Ver, Más fotos y foto en grande */
@@ -443,7 +452,14 @@ const enBusco = z => !BUSCO || BUSCO.includes(z);
 const bandaEnBusco = b => !BUSCO || zonasDe(b).some(z=>BUSCO.includes(z));
 /* v0.1.11: "Viendo": misma Zona de Búsqueda (por defecto) o TODO. Con TODO se ven bandas de cualquier zona en Buscar y Músicos
    (para conocerlas y escuchar su música); Fechas, locales y Publicar una fecha siguen usando solo "Busco en". Se recuerda en el dispositivo. */
-const VIENDO_KEY = "toque_viendo";
+/* v0.3.7: Cuentas en este dispositivo. Cada cuenta guardada tiene su propia sesión de Firebase (una "app" con nombre por lugar:
+   c0 = la app de siempre, así la sesión de antes sigue abierta; c1..c3 = "toque-c1".."toque-c3"), así que cambiar no pide volver a entrar.
+   CTAS = {act: lugar abierto, l: [{s, uid, em, g (Google), nb (banda), f (miniatura), fk (foto de la miniatura)}]} en el navegador.
+   Cambiar = guardar el lugar y recargar la página. Lo que se recuerda "en el dispositivo" y no va por cuenta (Viendo, Cambió visto) lleva el sufijo del lugar. */
+const CTAS_KEY = "toque_cuentas", CTAS_S = ["c0","c1","c2","c3"];
+const CTAS = (()=>{ try{ const c = JSON.parse(localStorage.getItem(CTAS_KEY) || "null"); if(c && CTAS_S.includes(c.act) && Array.isArray(c.l)) return c; }catch(e){} return {act:"c0", l:[]}; })();
+const CTA_SUF = CTAS.act==="c0" ? "" : "_" + CTAS.act;
+const VIENDO_KEY = "toque_viendo" + CTA_SUF;
 let VIENDO = (()=>{ try{ return localStorage.getItem(VIENDO_KEY)==="todo" ? "todo" : "busco"; }catch(e){ return "busco"; } })();
 const bandaVis = b => VIENDO==="todo" || bandaEnBusco(b);
 /* v0.2.0 (Etapa D): con TODO también se ven las fechas de cualquier zona (Fechas y Calendario), solo para ver:
@@ -1341,7 +1357,7 @@ function formPublicar(ed, tpl){   // v0.3.1: tpl = fecha que se reutiliza
 }
 /* v0.0.18: marca "Cambió" (día, hora o lugar). La ven las bandas anotadas (en la grilla o postuladas) en la lista hasta que
    abren la fecha (visto por dispositivo, en localStorage); en la fecha la ve todo el que no organiza. */
-const CAMBIO_N = {dia:"el día", hora:"la hora", lugar:"el lugar"}, CVISTO_KEY = "toque_cvisto";
+const CAMBIO_N = {dia:"el día", hora:"la hora", lugar:"el lugar"}, CVISTO_KEY = "toque_cvisto" + CTA_SUF;
 const cambioTxt = c => { const l = ["dia","hora","lugar"].filter(k=>c.c.includes(k)).map(k=>CAMBIO_N[k]); return l.length>1 ? l.slice(0,-1).join(", ") + " y " + l[l.length-1] : l[0] || "datos"; };
 const fdiaC = t => new Date(+t||Date.now()).toLocaleDateString("es-AR", {day:"numeric", month:"numeric"});
 function leerCVisto(){ try{ return JSON.parse(localStorage.getItem(CVISTO_KEY)||"{}") || {}; }catch(e){ return {}; } }
@@ -1468,8 +1484,9 @@ function hoja(cual){
     <label class="f" style="margin-top:4px">Al tocar el ícono de TOQUE (arriba a la izquierda)</label>
     ${Object.entries(ICONO_OP).filter(([k])=>MODO==="real" || k!=="invitar").map(([k,t])=>`<button class="opt ${v===k?"on":""}" data-icono="${k}"><span>${esc(t)}${k==="menu" ? ' <span class="note">(por defecto)</span>' : ""}</span><span class="ck">${v===k?"✓":""}</span></button>`).join("")}
     <p class="note" style="margin:10px 0 0">Con una sola acción fijada, el ícono la hace directo. Para volver al menú: ${MODO==="real" ? "Tu cuenta" : "Probar como…"} → Ajustes.</p>`; }   // v0.2.2 (Etapa B)
-  if(cual==="cuenta"){ const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
+  if(cual==="cuenta"){ ctaActualizar(); const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
     h = `<div class="cuHead"><div><h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p></div>${cuFoto()}</div>
+    ${ctasCuentaH()}
     <button class="opt" data-act="invitar">Invitar bandas a TOQUE<span class="chev">›</span></button>
     <button class="opt" data-act="ajustes">Ajustes<span class="chev">›</span></button>
     ${ADMIN ? `<button class="opt" data-act="irAdmin">Administración${ADM.est==="ok" && nReps() ? ` <span class="badge b-busca" style="margin-left:6px">${nReps()} reportada${nReps()!==1?"s":""}</span>` : ""}<span class="chev">›</span></button>` : ""}
@@ -1721,14 +1738,14 @@ function lMsg(t, ok){ const el = $("#lErr"); if(el){ el.textContent = t || ""; e
 function vLogin(est, extra){
   MODO = null; mostrarLogin(true); let h = "";
   if(est==="cargando") h = `<p class="note" style="margin-top:22px">${esc(extra || "Conectando…")}</p>`;
-  else if(est==="inicio") h = `${invBanner()}
+  else if(est==="inicio") h = `${invBanner()}${ctasLoginH()}
     <button class="btn lgo" data-act="gIn"><span class="lgg" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>Entrar con Cuenta de Google</button>
     <button class="btn lgo" data-act="mailForm">Entrar con email</button>
-    <div class="lsep" aria-hidden="true"><span>o</span></div>
+    ${ctaAgregando() ? "" : `<div class="lsep" aria-hidden="true"><span>o</span></div>
     <div class="linv">
       <button class="btn" data-act="invIn">Entrar como Invitad@</button>
       <p class="lmut">Modo Visita (Limitad@: sólo ver Bandas, su música y “Fechas” Publicadas)</p>
-    </div>
+    </div>`}
     <p class="lerr" id="lErr"></p>
     <button class="llink" data-act="irDemo">Probar demo</button>`;
   else if(est==="email") h = `<div class="lf">
@@ -1765,24 +1782,26 @@ async function iniciarReal(){
   vLogin("cargando");
   try{
     const [App, A] = await Promise.all([import(FB_URL("app")), import(FB_URL("auth"))]);
-    const app = App.initializeApp(FB_CONFIG);
+    const app = CTAS.act==="c0" ? App.initializeApp(FB_CONFIG) : App.initializeApp(FB_CONFIG, "toque-" + CTAS.act);   // v0.3.7: sesión del lugar abierto
     // Sin resolver de ventanas emergentes al iniciar (no carga el iframe de Firebase): se pasa solo al entrar con Google.
     const auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] });
     auth.languageCode = "es";
-    FB = { app, auth, A, user: null };
+    FB = { app, auth, A, App, user: null };
     A.onAuthStateChanged(auth, u => alUsuario(u));
   }catch(e){ console.error(e); vLogin("sinred"); }
 }
 
 async function alUsuario(u){
   FB.user = u;
-  if(!u){ S = null; INV = false; V = {detalle:null,paso:null,fecha:null,local:null}; cerrarHoja(); REGLAS_VIEJAS = false; CONFIG = null; BUSCO = null; aplicarConfig(null); vLogin("inicio"); return; }
+  if(!u){ if(!CTA_CAMBIANDO) ctaSacar(CTAS.act); S = null; INV = false; V = {detalle:null,paso:null,fecha:null,local:null}; cerrarHoja(); REGLAS_VIEJAS = false; CONFIG = null; BUSCO = null; aplicarConfig(null); vLogin("inicio"); return; }
   if(u.isAnonymous) return entrarInv(u);   // v0.2.1 (Etapa C): Invitad@
   if(!u.emailVerified){ vLogin("verificar"); return; }
+  if(await ctaDuplicada(u)) return;   // v0.3.7: esa cuenta ya estaba guardada en otro lugar → se abre esa
   vLogin("cargando", "Abriendo tu banda…");
   try{ await cargarBanda(u); }
   catch(e){ console.error(e); return vLogin("error", errTxt(e)); }
   MODO = "real"; tab = "banda"; if(TAB_INI && S && me() && me().nombre) tab = TAB_INI; TAB_INI = ""; mostrarLogin(false); render(); scrollTo(0,0);
+  ctaRegistrar(u);   // v0.3.7: queda en "Cuentas en este dispositivo"
   if(S.migrar){ S.migrar = false; guardarNube(); }   // completa zonas y aportes de bandas creadas antes de la v0.0.6
   cargarOtras(false);   // v0.0.7: en segundo plano, para el número de Matches
   cargarFechas(false);  // v0.0.8: en segundo plano, para el número de Fechas
@@ -4331,12 +4350,92 @@ function elegirIcono(v){
   toast(icono()==="menu" ? "El ícono abre el menú" : "El ícono ahora: " + ICONO_OP[icono()]);
 }
 
+/* ---------- v0.3.7: Cuentas en este dispositivo (cambio rápido sin cerrar sesión) ---------- */
+const CTAS_MAX = 4; let CTA_CAMBIANDO = false;
+function ctasGuardar(){ try{ localStorage.setItem(CTAS_KEY, JSON.stringify(CTAS)); }catch(e){} }
+const ctaDe = s => CTAS.l.find(c=>c.s===s);
+const ctasOtras = () => CTAS.l.filter(c=>c.s!==CTAS.act);
+const ctaNombre = c => c.nb || "Cuenta sin banda";
+function ctaAgregando(){ try{ return !!sessionStorage.getItem("toque_cta_add") && !!ctasOtras().length; }catch(e){ return false; } }
+function ctaSacar(s){ const n = CTAS.l.length; CTAS.l = CTAS.l.filter(c=>c.s!==s); if(CTAS.l.length!==n) ctasGuardar(); }
+// La misma cuenta ya guardada en otro lugar (se volvió a entrar con ella al agregar): se cierra esta sesión y se abre la guardada.
+async function ctaDuplicada(u){
+  const dup = CTAS.l.find(c=>c.uid===u.uid && c.s!==CTAS.act); if(!dup) return false;
+  CTA_CAMBIANDO = true; ctaSacar(CTAS.act); CTAS.act = dup.s; ctasGuardar();
+  try{ sessionStorage.removeItem("toque_cta_add"); sessionStorage.setItem("toque_cta_msg", "Esa cuenta ya estaba en este dispositivo: te la abrimos"); }catch(e){}
+  vLogin("cargando", "Abriendo " + ctaNombre(dup) + "…");
+  try{ await FB.A.signOut(FB.auth); }catch(e){}
+  location.reload(); return true;
+}
+function ctaRegistrar(u){
+  const g = (u.providerData||[]).some(x=>x.providerId==="google.com");
+  let c = ctaDe(CTAS.act); if(!c){ c = {s:CTAS.act}; CTAS.l.push(c); }
+  Object.assign(c, {uid:u.uid, em:u.email||"", g}); ctaActualizar(true);
+  let m = ""; try{ m = sessionStorage.getItem("toque_cta_msg") || ""; sessionStorage.removeItem("toque_cta_msg"); sessionStorage.removeItem("toque_cta_add"); }catch(e){}
+  if(m) setTimeout(()=>toast(m), 600);
+}
+// Nombre de la banda y miniatura (64 px) de su foto Principal para la lista (se arma al abrir Tu cuenta, si la foto ya está cargada).
+function ctaActualizar(guardar){
+  const c = ctaDe(CTAS.act); if(!c || MODO!=="real" || INV || !S) return guardar && ctasGuardar();
+  const b = me(); let cambio = !!guardar;
+  if(b && (b.nombre||"") !== (c.nb||"")){ c.nb = b.nombre || ""; cambio = true; }
+  const P = b && !b.pre && fotoP(b), k = P ? b.id + "/" + P : "", d = P ? fotoUna(b.id, P) : "";
+  if(!P && c.f){ delete c.f; delete c.fk; cambio = true; }
+  if(cambio) ctasGuardar();
+  if(d && c.fk !== k){ const im = new Image(); im.onload = ()=>{ try{
+      const cv = document.createElement("canvas"), x = cv.getContext("2d"), l = Math.min(im.width, im.height); cv.width = cv.height = 64;
+      x.drawImage(im, (im.width-l)/2, (im.height-l)/2, l, l, 0, 0, 64, 64); c.f = cv.toDataURL("image/jpeg", .75); c.fk = k; ctasGuardar();
+    }catch(e){} }; im.src = d; }
+}
+const ctaAv = c => `<span class="ctaAv" aria-hidden="true">${c.f ? `<img src="${esc(c.f)}" alt="">` : esc((ctaNombre(c)[0] || "?").toUpperCase())}</span>`;
+function ctasCuentaH(){
+  const o = ctasOtras();
+  return `<div class="ctas"><p class="ctaT">${o.length ? "Cambiar de cuenta" : "Otra cuenta"}</p>
+    ${o.map(c=>`<div class="ctaF"><button class="cta" data-act="ctaIr" data-s="${c.s}">${ctaAv(c)}<span class="ctaN"><b>${esc(ctaNombre(c))}</b><small>${esc(c.em)} · ${c.g ? "Google" : "Email"}</small></span><span class="chev">›</span></button><button class="x" data-act="ctaQuitar" data-s="${c.s}" title="Quitar de este dispositivo" aria-label="Quitar ${esc(ctaNombre(c))} de este dispositivo">✕</button></div>`).join("")}
+    ${CTAS.l.length < CTAS_MAX ? `<button class="opt" data-act="ctaAgregar">＋ Agregar otra cuenta<span class="chev">›</span></button>` : `<p class="note" style="margin:6px 0 0">Hasta ${CTAS_MAX} cuentas por dispositivo: para sumar otra, quitá una (✕).</p>`}
+    ${o.length ? "" : `<p class="note" style="margin:4px 0 0">Queda guardada junto a esta: después cambiás con un toque, sin cerrar sesión.</p>`}</div>`;
+}
+function ctasLoginH(){
+  const o = ctasOtras(); if(!o.length) return "";
+  return `<div class="ctas ctasL"><p class="ctaT">${ctaAgregando() ? "Agregá otra cuenta, o volvé a una guardada:" : "Cuentas en este dispositivo"}</p>
+    ${o.map(c=>`<button class="cta" data-act="ctaIr" data-s="${c.s}">${ctaAv(c)}<span class="ctaN"><b>${esc(ctaNombre(c))}</b><small>${esc(c.em)}</small></span><span class="chev">›</span></button>`).join("")}
+    ${ctaAgregando() ? "" : `<p class="lmut" style="margin-top:8px">O entrá con otra cuenta:</p>`}</div>`;
+}
+// Antes de cambiar o agregar: si quedaba algo por subir de la banda abierta, se sube.
+async function ctaGuardarPend(){ if(MODO==="real" && tGuardar && !INV && S){ clearTimeout(tGuardar); tGuardar = 0; try{ await subir(false); }catch(e){} } }
+async function ctaAbrir(s, txt){
+  await ctaGuardarPend(); cerrarHoja(); CTAS.act = s; ctasGuardar(); vLogin("cargando", txt); location.reload();
+}
+// Cierra la sesión guardada de otro lugar sin cambiar la abierta (abre esa "app" un momento, cierra sesión y la descarta).
+async function ctaCerrarLugar(s){
+  const A = FB.A, App = FB.App, app = s==="c0" ? App.initializeApp(FB_CONFIG) : App.initializeApp(FB_CONFIG, "toque-" + s);
+  try{ const a = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] });
+    if(a.authStateReady) await a.authStateReady(); if(a.currentUser) await A.signOut(a); }
+  finally{ try{ if(App.deleteApp) await App.deleteApp(app); }catch(e){} }
+}
+const ACTS_CTA = {
+  ctaIr: t => { const c = ctaDe(t.dataset.s); if(!c || c.s===CTAS.act) return; t.disabled = true; ctaAbrir(c.s, "Abriendo " + ctaNombre(c) + "…"); },
+  ctaAgregar: () => {
+    if(CTAS.l.length >= CTAS_MAX) return toast("Hasta " + CTAS_MAX + " cuentas por dispositivo");
+    const s = CTAS_S.find(x=>x!==CTAS.act && !ctaDe(x)); if(!s) return;
+    try{ sessionStorage.setItem("toque_cta_add", "1"); }catch(e){}
+    ctaAbrir(s, "Preparando otra cuenta…");
+  },
+  ctaQuitar: t => { const c = ctaDe(t.dataset.s); if(!c) return;
+    preguntar("¿Quitar " + ctaNombre(c) + " de este dispositivo? Se cierra su sesión acá (la cuenta y la banda no se borran).", "Cancelar", "Quitar", async ()=>{
+      try{ await ctaCerrarLugar(c.s); }catch(e){ console.error(e); return toast("No se pudo quitar: probá de nuevo"); }
+      ctaSacar(c.s); toast(ctaNombre(c) + " ya no está en este dispositivo");
+      if(MODO==="real" && S) hoja("cuenta"); else vLogin("inicio");
+    }); }
+};
+
 /* ---------- Eventos ---------- */
 const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
 document.addEventListener("click", e=>{
   const t = e.target.closest("button,a[data-act]"); if(!t) return;
   const d = t.dataset, b = S ? me() : null;
   if(d.act && LOGIN_ACTS[d.act]){ e.preventDefault(); return LOGIN_ACTS[d.act](t); }
+  if(d.act && ACTS_CTA[d.act]){ e.preventDefault(); return ACTS_CTA[d.act](t); }   // v0.3.7: cuentas en este dispositivo
   if(d.segl){ lModo=d.segl; return vLogin("email"); }
   if(!S) return;
   if(INV && MODO==="real" && invBloquea(d)){ e.preventDefault(); cerrarHoja(); return toast("Estás de visita: para eso, ingresá con la cuenta de tu banda"); }   // v0.2.1
