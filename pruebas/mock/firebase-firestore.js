@@ -1,6 +1,7 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.3.8: reglasVer/34; genOm en fechas (lista de hasta 16; no con __REGLAS_VIEJAS).
 // v0.3.3: reglasVer/33; fotoOc en bandas (lista de f1..f4, hasta 4; no con __REGLAS_VIEJAS).
 // v0.2.5: reglasVer/31; config con cat (hasta 40) y equipos hasta 40; equipo de una fecha hasta 20.
 // v0.2.4: reglasVer/30; locales con blU / blT (última actualización del backline): si el backline cambia, blU = quien escribe y
@@ -39,7 +40,7 @@ const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) ret
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ anon(r.path); const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/33")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/34")) throw perm("reglasVer");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
 export async function getDocs(qr){ anon(qr.path); if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
@@ -67,7 +68,8 @@ function check(before, after, ops){
     }
     if(col==="fechas" && o.op!=="delete"){
       if(nv.org!==uid) throw perm("fecha org");
-      const allowed = ['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio'].concat(window.__REGLAS_VIEJAS ? [] : ['cancelada']);
+      const allowed = ['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio'].concat(window.__REGLAS_VIEJAS ? [] : ['cancelada','genOm']);   // genOm: v0.3.8
+      if(nv.genOm!==undefined && (!Array.isArray(nv.genOm) || nv.genOm.length > 16)) throw perm("fecha genOm");
       for(const k in nv) if(!allowed.includes(k)) throw perm("fecha campo " + k);
       if(old && old.cancelada && JSON.stringify(nv.cancelada)!==JSON.stringify(old.cancelada)) throw perm("descancelar");
       if(nv.loc && !after["locales/" + nv.loc]) throw perm("fecha loc inexistente");

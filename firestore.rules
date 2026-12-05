@@ -84,6 +84,8 @@ rules_version = '2';
 // actualizada, y se quita cancelada. reglasVer pasa a 32.
 // v0.3.3: la banda puede guardar fotoOc (ids de sus fotos marcadas Oculta en Fotos; lista de hasta 4, de f1 a f4,
 // opcional). La app no las muestra en la ficha; las fotos se siguen leyendo igual (como antes). reglasVer pasa a 33.
+// v0.3.8: la fecha puede guardar genOm (géneros propios de la banda que organiza que se omiten solo en esa fecha;
+// lista de hasta 16, opcional). reglasVer pasa a 34.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -146,7 +148,7 @@ service cloud.firestore {
         && d.actualizada == request.time;
     }
     function fechaValida(d) {
-      return d.keys().hasOnly(['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio','cancelada'])
+      return d.keys().hasOnly(['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio','cancelada','genOm'])
         && d.keys().hasAll(['org','tipo','fecha','hora','zona','local','lugar','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada'])
         && d.org == request.auth.uid
         && d.tipo in ['busca','incompleta','cerrada']
@@ -162,6 +164,7 @@ service cloud.firestore {
         && d.ticket is int && d.ticket >= 0 && d.ticket <= 90000
         && d.arr is int && d.arr >= 0 && d.arr <= 100
         && d.equipo is list && d.equipo.size() <= 20
+        && (!('genOm' in d) || (d.genOm is list && d.genOm.size() <= 16))
         && (!('lugarD' in d) || (d.lugarD is map && d.lugarD.keys().hasOnly(['ig','carta','comida','acceso','bano'])
             && texto(d.lugarD.get('ig', ''), 60) && texto(d.lugarD.get('carta', ''), 300)))
         && (!('loc' in d) || d.loc == ''
@@ -453,7 +456,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '33';
+      allow get: if verPublico() && v == '34';
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {
