@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.4.1">
+<meta name="app-version" content="v0.4.2">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -200,6 +200,15 @@
   .preg-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:340px}
   .preg-c p{margin:0;font-size:17px;color:var(--ink)}
   .preg-c .acts{justify-content:flex-end}
+  .preg-c.szu{max-width:440px;max-height:86vh;overflow-y:auto}   /* v0.4.2 */
+  .preg-c.szu .kv{gap:10px}
+  .preg-c.szu p.note{font-size:13px;color:var(--mut)}
+  a.szc{color:var(--acc)}
+  mark.szmk{background:var(--acc);color:#16130f;border-radius:5px;padding:0 4px;font-weight:600}
+  .note.gmlk{margin:6px 0 0;word-break:break-all}
+  .note.gmlk:empty{display:none}
+  .note.lkf{margin:0 2px 12px}
+  .note.lkav{text-align:center;margin:0 0 10px}
   .login{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
   .login.on{display:flex}
   .login .in{max-width:360px;width:100%;text-align:center}
@@ -896,6 +905,7 @@ function vFecha(f){
   $("#main").innerHTML = `
     <div class="hero"><span class="badge b-${f.tipo}">${TIPOS[f.tipo]}</span><h1>${esc(lugarN(f)||"Lugar a definir")}</h1>
       <div class="s">${fdia(f.fecha)} · ${esc(f.hora)} h · ${esc(dondeF(f))} · ${esc(tipoN(f.local))}</div></div>
+    ${linkFH(f)}
     ${f.cancelada ? `<p class="aviso">${soy ? "Cancelaste esta fecha" : "La banda que organiza canceló esta fecha"} el ${esc(fdiaC(f.cancelada))}</p>` : !vigente(f) ? `<p class="aviso">Esta fecha ya pasó</p>` : ""}
     ${f.cambio && !soy ? `<p class="aviso">La banda que organiza cambió ${esc(cambioTxt(f.cambio))} el ${esc(fdiaC(f.cambio.t))}</p>` : ""}
     ${puedeReusar(f) ? `<div class="sec"><h2>Volver a usar esta fecha</h2><p class="s" style="margin:0 0 10px"><b>Volver a Activar</b>: la deja vigente otra vez, con el día y la hora que elijas (la grilla queda igual; si cambia el día o la hora, las bandas ven “Cambió”). <b>Reutilizar</b>: copia todos los datos a una fecha nueva${soy ? "" : " que publica tu banda"}, para cambiar el día y lo que haga falta antes de publicar.</p><div class="acts" style="margin:0"><button class="btn" data-act="reactivarF" ${ocup}>Volver a Activar</button><button class="btn pri" data-act="reusarF">Reutilizar</button></div></div>` : ""}
@@ -1093,7 +1103,7 @@ function varsCF(f, dn){
     instagram_local: l && l.ig ? "https://www.instagram.com/" + String(l.ig).replace(/^@/, "").trim() : "",
     direccion: l && l.dir ? provCorta(dn || l.dir) : "", mapa: l && l.gm ? l.gm : CF_SUG, link_maps: l && l.gm || "",
     barrio_zona: donde ? (barrio ? N(barrio) + (zona && zona.toLowerCase()!==barrio.toLowerCase() ? " - " + zona : "") : N(zona)) : "",
-    entradas: pubEntrada(f.ticket), url: TOQUE_URL};
+    entradas: pubEntrada(f.ticket), url: MODO==="real" ? linkFecha(f.id) : TOQUE_URL, url_toque: TOQUE_URL};   // v0.4.2: url = link de la fecha
 }
 function textoCF(f, dn){ return tplArmar(TPL.cf, varsCF(f, dn)); }
 /* Vista previa con la negrita y la itálica como se ven en WhatsApp (solo para la hoja; el texto copiado lleva los signos). */
@@ -1161,6 +1171,7 @@ function hojaCompartirF(f){
     <div class="cf-tools"><button class="btn cf-ic" id="cfUndo" data-act="cfUndo" title="Deshacer" aria-label="Deshacer">↶</button><button class="btn cf-ic" id="cfRedo" data-act="cfRedo" title="Rehacer" aria-label="Rehacer">↷</button>
       <button class="btn" id="cfGuardar" data-act="cfGuardar">Guardar Cambios</button><button class="btn" id="cfIni" data-act="cfIni">Volver al Texto Inicial</button></div>
     <div class="acts"><button class="btn" data-act="cerrar">Cerrar</button><button class="btn" data-act="copiarCF">Copiar texto</button><a class="btn pri" id="cfWa" href="#" target="_blank" rel="noopener">WhatsApp</a></div>
+    ${linkFH(f)}
     ${ADMIN && MODO==="real" && !INV ? `<p class="note" style="margin:10px 0 0;text-align:center"><a href="#" data-act="tplCF">✎ Plantilla de este texto (Admin)</a>: cambia el texto inicial de todas las fechas.</p>` : ""}`);
   cfPintar(false);
   if(!(l && l.dir)) return;
@@ -1566,7 +1577,7 @@ function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arri
   const aporta = b.musicos.filter(x=>x.ap), vis = pv ? b.equipoZonas.includes(pv.z) : equipoVisible(b, zona);
   const pausas = (b.pausas||[]).filter(p=>p.hasta>=hoy());
   $("#main").innerHTML = (pv ? pv.arriba : "") + `
-    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta && (ADMIN || OC_AVISO || b.id!==S.me) ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(zonaB(b))}</div>${subzVis(b).length ? `<div class="s">Barrios: ${esc(subzVis(b).join(" · "))}${b.id===S.me && b.subzOc ? " (ocultos: solo los ves vos)" : ""}</div>` : ""}</div>
+    <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta && (ADMIN || OC_AVISO || b.id!==S.me) ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(zonaB(b))}</div>${subzVis(b).length ? `<div class="s">Barrios: ${subzVis(b).map(x=>V.szMk && V.szMk.id===b.id && zk(x)===zk(V.szMk.n) ? `<mark class="szmk">${esc(x)}</mark>` : esc(x)).join(" · ")}${b.id===S.me && b.subzOc ? " (ocultos: solo los ves vos)" : ""}</div>` : ""}</div>
     ${fotoH(b)}
     ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
       ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="editPre" data-id="${b.id}">Editar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
@@ -1799,7 +1810,7 @@ function lMsg(t, ok){ const el = $("#lErr"); if(el){ el.textContent = t || ""; e
 function vLogin(est, extra){
   MODO = null; mostrarLogin(true); let h = "";
   if(est==="cargando") h = `<p class="note" style="margin-top:22px">${esc(extra || "Conectando…")}</p>`;
-  else if(est==="inicio") h = `${invBanner()}${ctasLoginH()}
+  else if(est==="inicio") h = `${invBanner()}${linkAviso()}${ctasLoginH()}
     <button class="btn lgo" data-act="gIn"><span class="lgg" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>Entrar con Cuenta de Google</button>
     <button class="btn lgo" data-act="mailForm">Entrar con email</button>
     ${ctaAgregando() ? "" : `<div class="lsep" aria-hidden="true"><span>o</span></div>
@@ -1866,6 +1877,7 @@ async function alUsuario(u){
   if(S.migrar){ S.migrar = false; guardarNube(); }   // completa zonas y aportes de bandas creadas antes de la v0.0.6
   cargarOtras(false);   // v0.0.7: en segundo plano, para el número de Matches
   cargarFechas(false);  // v0.0.8: en segundo plano, para el número de Fechas
+  abrirLink();          // v0.4.2: link de una fecha o una banda
   // v0.0.11: ¿es administrador? (para "Importar bandas" y el link de las bandas sin reclamar)
   FB.F.getDoc(FB.F.doc(FB.db, "admins", u.uid)).then(x=>{ if(x.exists()){ ADMIN = true; cargarAdmin(false); if(OTRAS.est==="ok") cargarOtras(true); if((V.detalle && !V.paso) || REGLAS_VIEJAS) render(); } }).catch(()=>{});
 }
@@ -2042,6 +2054,8 @@ async function cargarOtras(forzar){
   if(MODO==="real" && !V.paso && (V.detalle || V.fecha || ["buscar","musicos","matches","fechas"].includes(tab) || (tab==="banda" && ocCambio))) render(); else badgeM();
   if(V.paso==="admin"){ pintarAdmin(); if(hojaAdm.pinta) hojaAdm.pinta(); if(hojaOcB.pinta) hojaOcB.pinta(); }
   if(V.paso==="reportes" && !V.detalle) pintarRep();   // v0.4.0
+  if(LINK) abrirLink();   // v0.4.2
+  szRepintar();   // v0.4.2: Sub-zonas abierta (cuentas y ventana de uso)
 }
 /* "Me interesa" en la nube: un documento por par, intereses/{de}_{para} (una banda no escribe en la de otra).
    Se marca al instante en pantalla; si la nube lo rechaza, se vuelve atrás. */
@@ -2096,6 +2110,7 @@ function dirForm(x, p){   // p = prefijo de los id (e: hoja del local, l: local 
     <label class="f">Dirección <span style="font-weight:400;color:var(--mut)">· opcional, exacta o entre qué calles</span></label><input type="text" id="${p}Di" maxlength="${DIR_MAX}" placeholder="Ej. Thames 1234 o Thames y Gorriti" autocomplete="off" value="${esc(x.dir||"")}">
     <p class="note" id="${p}DiV" style="margin:6px 0 0">${p==="e" ? (dirVOk(x) ? `<span class="dirv">${esc(dirVTxt(x))}</span>${x.dirV.n ? `: <b>${esc(x.dirV.n)}</b>` : ""} · <a href="#" data-act="verDir" data-p="${p}">Verificar de nuevo</a>` : `<a href="#" data-act="verDir" data-p="${p}">Verificar la dirección en el mapa</a> (OpenStreetMap: también controla que quede en la Zona)`) : ""}</p>
     <label class="f">Link de Google Maps <span style="font-weight:400;color:var(--mut)">· opcional</span></label><input type="url" id="${p}Gm" maxlength="${GM_MAX}" placeholder="https://maps.app.goo.gl/…" autocomplete="off" value="${esc(x.gm||"")}">
+    <p class="note gmlk" id="${p}GmLk">${gmLkH(x.gm)}</p>
     <p class="note" style="margin:6px 0 0">En Google Maps: buscá el local → <b>Compartir</b> → <b>Copiar vínculo</b> y pegalo acá. Se usa al compartir las fechas.</p>${dlBarrio()}`;
 }
 const dirLeer = p => dirDe({barrio: ($("#"+p+"Ba")||{}).value, dir: ($("#"+p+"Di")||{}).value, gm: ($("#"+p+"Gm")||{}).value});
@@ -2146,12 +2161,15 @@ async function cargarFechas(forzar){
     mias.forEach(x=>yo.add(x.data().fecha));
     l.forEach(f=>{ f.post = f.org===S.me ? (por[f.id] || []) : (yo.has(f.id) ? [S.me] : []); });
     POSTING.forEach(id=>{ const v = S.fechas.find(x=>x.id===id), n = l.find(x=>x.id===id); if(v && n) Object.assign(n, {post:v.post, grilla:v.grilla, libres:v.libres, tipo:v.tipo}); });
+    const lf = LINK_F && V.fecha===LINK_F && S.fechas.find(x=>x.id===LINK_F); if(lf && !l.some(x=>x.id===lf.id)) l.push(lf);   // v0.4.2: fecha abierta por link
     S.fechas = l;
     FECH = {est:"ok", t:Date.now()};
     if(pendientesLugar().length){ if(LOC.est==="ok") migrarLugares(); else cargarLocales(false); }
   }catch(e){ console.error(e); FECH = {est:"error", t:0, err:errTxt(e)}; }
   if(MODO==="real" && !V.paso && (V.fecha || (tab==="fechas" && !V.detalle))) render(); else badgeF();
   if(V.paso==="reportes" && !V.detalle) pintarRep();   // v0.4.0
+  if(LINK) abrirLink();   // v0.4.2
+  szRepintar();
 }
 function estadoFechas(){
   return FECH.est==="error"
@@ -2305,6 +2323,7 @@ async function cargarLocales(forzar){
   else if(V.paso==="reportes" && !V.detalle && !V.local) pintarRep();   // v0.4.0
   else if(!V.paso && !V.detalle && (V.local || V.fecha || tab==="fechas")) render();   // v0.3.8: también la lista y el Calendario (nombre, barrio y zona salen del local)
   migrarLugares();
+  szRepintar();   // v0.4.2
 }
 function estadoLocales(){
   return LOC.est==="error"
@@ -2477,6 +2496,71 @@ function tomarInv(){
   u.searchParams.delete("reclamar"); u.searchParams.delete("invita");
   try{ history.replaceState(history.state, "", u.pathname + u.search + u.hash); }catch(e){}
 }
+/* ---------- v0.4.2: links propios (de una fecha y de una banda) ----------
+   https://bandasapps.github.io/toque/?fecha=ID → abre esa fecha; ?banda=UID&sz=Barrio → la ficha de la banda con ese barrio
+   marcado (si es la propia banda: Mi banda → Lo básico, donde se escribió). Se toma al cargar la página (como ?reclamar=), se
+   saca de la URL y queda guardado en el navegador (30 min) hasta entrar: con la sesión abierta se abre directo; si no, después
+   del ingreso (cuenta, email o Invitad@; una banda nueva, al terminar el alta; quien elige zonas por primera vez, al elegirlas).
+   Un link así abre siempre el modo real (no la demo). Con la app instalada (PWA, scope "./") Chrome de Android abre el link en
+   la app. La fecha se busca en las ya cargadas y, si no está (más vieja o fuera del tope), se lee sola (fechas/{id}). */
+const LINK_KEY = "toque_link", LINK_RE = /^[\w-]{1,64}$/;
+let LINK = null, LINK_F = "";   // LINK_F: fecha leída sola por un link (se conserva al recargar la lista mientras está abierta)
+const linkFecha = id => TOQUE_URL + "/?fecha=" + encodeURIComponent(id);
+const linkBanda = (id, sz) => TOQUE_URL + "/?banda=" + encodeURIComponent(id) + (sz ? "&sz=" + encodeURIComponent(sz) : "");
+function tomarLink(){
+  try{ const v = JSON.parse(localStorage.getItem(LINK_KEY) || "null"); if(v && v.id && Date.now() - (v.t||0) < 1800000) LINK = v; else localStorage.removeItem(LINK_KEY); }catch(e){}
+  let u; try{ u = new URL(location.href); }catch(e){ return; }
+  let f = u.searchParams.get("fecha"), b = u.searchParams.get("banda"); const sz = u.searchParams.get("sz");
+  if(f===null && b===null) return;
+  const lim = x => String(x||"").trim().replace(/[_*~.,;:)]+$/, "");   // WhatsApp puede pegar el "_" de la itálica o un punto final
+  if(f!==null) f = lim(f); if(b!==null) b = lim(b);
+  const nuevo = f && LINK_RE.test(f) ? {k:"fecha", id:f} : b && LINK_RE.test(b) ? {k:"banda", id:b, sz: String(sz||"").trim().slice(0, 60)} : null;
+  if(nuevo){ LINK = Object.assign(nuevo, {t: Date.now()}); try{ localStorage.setItem(LINK_KEY, JSON.stringify(LINK)); localStorage.removeItem(MODO_KEY); }catch(e){} }
+  ["fecha","banda","sz"].forEach(k=>u.searchParams.delete(k));
+  try{ history.replaceState(history.state, "", u.pathname + u.search + u.hash); }catch(e){}
+}
+function linkListo(){ LINK = null; try{ localStorage.removeItem(LINK_KEY); }catch(e){} }
+const linkAviso = () => LINK ? `<p class="note lkav">🔗 Al entrar se abre ${LINK.k==="fecha" ? "la fecha" : "la banda"} del link que abriste.</p>` : "";
+/* Se llama al entrar, al terminar el alta o la 1ra elección de zonas, y cuando terminan de cargar las fechas o las bandas. */
+async function abrirLink(){
+  const L = LINK; if(!L || MODO!=="real" || !S) return;
+  if((!INV && !S.alta) || !BUSCO || V.zonas || V.alta) return;   // primero el alta o la elección de zonas
+  if(L.k==="fecha"){
+    if(FECH.est!=="ok" && FECH.est!=="error"){ if(FECH.est!=="cargando") cargarFechas(false); return; }   // vuelve desde cargarFechas
+    linkListo();
+    let f = S.fechas.find(x=>x.id===L.id);
+    if(!f){ try{ const F = FB.F, x = await F.getDoc(F.doc(FB.db, "fechas", L.id)); if(x.exists()){ f = fechaDe(x.id, x.data()); f.post = f.post || []; S.fechas.push(f); LINK_F = f.id; } }catch(e){ console.error(e); } }
+    if(!f || !orgVis(f)) return toast("No se encontró la fecha del link: puede que la hayan quitado");
+    cerrarHoja(); tab = "fechas"; V = {detalle:null, paso:null, fecha:f.id, local:null}; render(); scrollTo(0,0);
+    return;
+  }
+  if(L.id===S.me && !INV){ linkListo(); cerrarHoja(); tab = "banda"; V = {detalle:null, paso:"basico", fecha:null, local:null}; render();
+    const bx = $("#boxSZ"); if(bx && L.sz) bx.scrollIntoView({block:"center"}); else scrollTo(0,0); return; }
+  if(OTRAS.est!=="ok" && OTRAS.est!=="error"){ if(OTRAS.est!=="cargando") cargarOtras(false); return; }   // vuelve desde cargarOtras
+  linkListo();
+  const b = band(L.id);
+  if(!b) return toast("No se encontró la banda del link");
+  cerrarHoja(); tab = "buscar"; V = {detalle:b.id, paso:null, fecha:null, local:null, szMk: L.sz ? {id:b.id, n:L.sz} : null}; render(); scrollTo(0,0);
+  if(L.sz && !subzVis(b).some(x=>zk(x)===zk(L.sz))) toast("Esa banda ya no tiene “" + L.sz + "” entre sus barrios visibles");
+}
+/* Fecha: Copiar / Compartir su link (en la fecha y en Compartir la Fecha). */
+function copiarLinkF(f){ const u = linkFecha(f.id);
+  try{ navigator.clipboard.writeText(u).then(()=>toast("Link de la fecha copiado"), ()=>toast("No se pudo copiar: " + u)); }catch(x){ toast("No se pudo copiar: " + u); } }
+function compartirLinkF(f){ const u = linkFecha(f.id);
+  if(!navigator.share) return copiarLinkF(f);
+  navigator.share({title: "TOQUE · " + (lugarN(f) || "Fecha") + " · " + fdia(f.fecha), url: u}).catch(e=>{ if(e && e.name!=="AbortError") copiarLinkF(f); }); }
+const linkFH = f => MODO==="real" ? `<p class="note lkf">🔗 Link de esta fecha: <a href="#" data-act="linkFc">Copiar</a>${navigator.share ? ` · <a href="#" data-act="linkFs">Compartir</a>` : ""} <span class="mut">(para mandarla fuera de la app: abre TOQUE directo en esta fecha)</span></p>` : "";
+const ACTS42 = {
+  linkFc: () => { const f = S.fechas.find(x=>x.id===(CFM && $("#sheet").classList.contains("on") && CFM.id || V.fecha)); if(f) copiarLinkF(f); },
+  linkFs: () => { const f = S.fechas.find(x=>x.id===(CFM && $("#sheet").classList.contains("on") && CFM.id || V.fecha)); if(f) compartirLinkF(f); },
+  szUso: t => { if(CSZ) leerCSZ(); szUsoVer(t.dataset.n ? [t.dataset.n] : (CSZ && CSZ.l[+t.dataset.i]) ? [CSZ.l[+t.dataset.i].n].concat(CSZ.l[+t.dataset.i].v) : []); },
+};
+/* v0.4.2: Link de Google Maps del local → debajo, como vínculo para probarlo (se actualiza al escribir). */
+const gmLkH = g => { g = String(g||"").replace(/\s/g, ""); return !g ? "" : gmOk(g)
+  ? `<a href="${esc(g)}" target="_blank" rel="noopener">${esc(g)} ↗</a> <span class="mut">· tocalo para probar que abra bien el local en Google Maps</span>`
+  : `<span style="color:var(--acc)">⚠ No parece el link de Compartir de Google Maps (https://maps.app.goo.gl/…): así no se va a poder guardar.</span>`; };
+document.addEventListener("input", e=>{ const el = e.target; if(!el || !el.id || !/^[a-z]Gm$/.test(el.id)) return; const lk = $("#" + el.id + "Lk"); if(lk) lk.innerHTML = gmLkH(el.value); });
+
 function invBanner(){
   const v = leerInv(); if(!v) return "";
   return `<div class="sec lf" style="margin:0 0 14px;text-align:left"><h2>${v.t==="r" ? "Tu banda ya está en TOQUE" : "Te invitaron a TOQUE"}</h2>
@@ -3162,7 +3246,7 @@ const TPL_V = {
     tipo:"tipo de fecha (Próximo toque…)", bandas:"bandas, una por renglón en *negrita* con “+” entre ellas", bandas_linea:"bandas en un renglón (A + B)",
     lugar:"nombre del local", lugar_may:"nombre del local en MAYÚSCULAS", instagram_local:"link al Instagram del local", direccion:"dirección (la validada en el mapa, si se pudo)",
     mapa:"link de Google Maps del local (o la Sugerencia en itálica)", link_maps:"link de Google Maps del local (vacío si no tiene)", barrio_zona:"*Barrio* - Zona (o *Zona*)",
-    entradas:"Entradas a $X (o Entrada libre)", url:"link de TOQUE"},
+    entradas:"Entradas a $X (o Entrada libre)", url:"link de esta fecha en TOQUE (abre la app directo en la fecha)", url_toque:"link de TOQUE (inicio)"},
   ig: {fecha_larga:"Sábado 12 de diciembre", dia:"día corto", hora:"hora (21.00 hs)", en_lugar:"en LOCAL (o Lugar a confirmar)", lugar:"nombre del local", ig_local:"@ del local",
     direccion:"calle, barrio y zona", barrio:"barrio del local", zona:"zona", entradas:"Entradas a $X (o Entrada libre)", menores:"aclaración de menores",
     grilla:"• banda @instagram, una por renglón", bandas_linea:"bandas en un renglón (A + B)", faltan:"+ N bandas a confirmar", grilla_en_armado:"“grilla en armado” si la grilla está incompleta",
@@ -3299,7 +3383,7 @@ const ACTS41 = {
     fijarBusco(l); V.zonas = false; V.zSel = null;
     if(Q.zona && !l.includes(Q.zona)) Q.zona = "";
     if(MODO==="real" && !S.alta && !S.reclamo && (!antes || !ZONAS.includes(me().zona))) me().zona = l[0];   // banda nueva: arranca con la primera zona elegida
-    render(); scrollTo(0,0);
+    render(); scrollTo(0,0); abrirLink();   // v0.4.2
     if(antes) toast("Buscás en " + (l.length===1 ? l[0] : l.join(", "))); },
   zCancel: () => { V.zonas = false; V.zSel = null; render(); scrollTo(0,0); },
   viendo: () => { VIENDO = VIENDO==="todo" ? "busco" : "todo"; try{ localStorage.setItem(VIENDO_KEY, VIENDO); }catch(e){}
@@ -3364,7 +3448,7 @@ const LOGIN_ACTS = {
     if(!V.privOk) return toast("Para crear la banda, aceptá la Política de privacidad");
     t.disabled = true; t.textContent = "Creando…";
     const rec = S.reclamo;
-    if(await subir(true)){ S.alta = true; V = {detalle:null,paso:null,fecha:null,local:null}; tab = "banda"; render(); scrollTo(0,0);
+    if(await subir(true)){ S.alta = true; V = {detalle:null,paso:null,fecha:null,local:null}; tab = "banda"; render(); scrollTo(0,0); abrirLink();
       toast(rec ? "¡Listo! Reclamaste " + b.nombre + " en TOQUE" : "¡Listo! " + b.nombre + " ya está en TOQUE"); }
     else { t.disabled = false; t.textContent = "Crear mi banda";
       // Link vencido o mal copiado: se suelta el reclamo y se puede crear como banda nueva (con los mismos datos).
@@ -4032,6 +4116,41 @@ function leerSZ(b){
   save();
 }
 function pintarSZ(){ const bx = $("#boxSZ"), b = me(); if(bx){ bx.innerHTML = szH(b); onSZ(b); } }
+/* v0.4.2: quién usa una sub-zona. "N bandas · M fechas" se toca y abre una ventana con las bandas (que la escribieron en
+   Lo básico; las ocultas no entran) y las fechas cargadas cuyo local tiene ese barrio, cada una con su link propio: se abren en
+   otra ventana del navegador, en la pantalla donde está el valor (ficha de la banda con el barrio marcado, o la fecha). */
+const bandasSZ = ks => conSZ().filter(b=>(b.subz||[]).some(x=>ks.has(zk(limpSZ(x))))).sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre), "es"));
+const fechasSZ = ks => FECH.est!=="ok" || LOC.est!=="ok" ? null : S.fechas.filter(f=>{ const l = f.loc && loc(f.loc); return l && l.barrio && ks.has(zk(limpSZ(l.barrio))) && orgVis(f); }).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+function szCuentaH(ns, nb, attr){
+  const fs = fechasSZ(new Set(ns.map(zk))), nf = fs ? fs.length : 0;
+  const txt = nb + " banda" + (nb!==1 ? "s" : "") + (nf ? " · " + nf + " fecha" + (nf!==1 ? "s" : "") : "");
+  return nb || nf ? `<a href="#" class="szc" data-act="szUso" ${attr} title="Ver quién la usa">${txt} ›</a>` : txt;
+}
+function szRepintar(){ if($("#cfgSZ") && CSZ){ leerCSZ(); pintarCfgSZ(); } if(ATRAS.preg && ATRAS.preg.sz) szUsoVer(ATRAS.preg.sz); }
+function szUsoVer(ns){
+  ns = (ns||[]).filter(Boolean); if(!ns.length) return;
+  const ks = new Set(ns.map(zk)), bs = bandasSZ(ks), fs = fechasSZ(ks), TOPE = 60;
+  const fila = (h, t, d, x) => `<a class="kv" href="${esc(h)}" target="_blank" rel="noopener"><span>${esc(t)}${d ? `<span class="note" style="display:block">${esc(d)}</span>` : ""}</span><b style="text-align:right;white-space:nowrap">${x} ↗</b></a>`;
+  const valB = b => { const v = (b.subz||[]).map(limpSZ).find(x=>ks.has(zk(x))) || ns[0], n = normSZ(v); return n && zk(n)!==zk(v) ? n : ns[0]; };   // el nombre que se ve en la ficha
+  const estF = f => f.cancelada ? "Cancelada" : !vigente(f) ? "Pasada" : TIPOS[f.tipo] || "";
+  const h = `<div class="preg-c szu" role="dialog" aria-modal="true" aria-label="Quién usa ${esc(ns[0])}">
+    <h3 style="margin:0 0 2px">${esc(ns[0])}</h3>${ns.length>1 ? `<p class="note" style="margin:0">También: ${esc(ns.slice(1).join(" · "))}</p>` : ""}
+    <p class="count" style="margin-top:12px">Bandas (${bs.length})</p>
+    ${bs.slice(0, TOPE).map(b=>fila(linkBanda(b.id, valB(b)), b.nombre || "(sin nombre)", (b.id===S.me ? "Tu banda · " : "") + zonaB(b) + " · escribió “" + ((b.subz||[]).map(limpSZ).find(x=>ks.has(zk(x))) || ns[0]) + "”", b.id===S.me ? "Lo básico" : "Perfil")).join("") || `<p class="note">Ninguna.</p>`}
+    ${bs.length > TOPE ? `<p class="note">… y ${bs.length - TOPE} más.</p>` : ""}
+    <p class="count" style="margin-top:12px">Fechas${fs ? " (" + fs.length + ")" : ""} <span class="note" style="font-weight:400">· por el Barrio de su local</span></p>
+    ${!fs ? `<p class="note">${FECH.est==="error" || LOC.est==="error" ? "No se pudieron traer las fechas." : "Buscando fechas…"}</p>`
+      : fs.slice(0, TOPE).map(f=>fila(linkFecha(f.id), (lugarN(f) || "Lugar a definir") + " · " + fdia(f.fecha), estF(f) + " · " + dondeF(f), "Fecha")).join("") || `<p class="note">Ninguna (de las cargadas: desde hace 2 meses).</p>`}
+    ${fs && fs.length > TOPE ? `<p class="note">… y ${fs.length - TOPE} más.</p>` : ""}
+    <p class="note" style="margin:10px 0 0">Cada una se abre en <b>otra ventana</b> del navegador, con tu sesión: la banda, en su ficha con el barrio marcado (la tuya, en Mi banda → Lo básico, donde se escribe); la fecha, en su detalle (el barrio sale de su local).</p>
+    <div class="acts"><button class="btn" data-szx="1">Cerrar</button></div></div>`;
+  const ya = ATRAS.preg && ATRAS.preg.sz && ATRAS.preg.el;
+  if(ya){ const y = ya.scrollTop; ya.querySelector(".szu").outerHTML = h; ATRAS.preg.sz = ns; ya.scrollTop = y; return; }
+  cerrarPreg(false);
+  const el = document.createElement("div"); el.className = "preg"; el.id = "szUso"; el.innerHTML = h;
+  el.addEventListener("click", e=>{ e.stopPropagation(); if(e.target.closest("[data-szx]") || e.target===el){ e.preventDefault(); cerrarPreg(false); } });
+  document.body.appendChild(el); ATRAS.preg = {el, fn: ()=>{}, sz: ns};
+}
 /* Administración → Configuraciones → Sub-zonas */
 function hojaCfgSZ(){
   CSZ = {l: SUBZ.l.map(e=>({n:e.n, v:e.v.slice()})), x: SUBZ.x.slice()};
@@ -4039,6 +4158,7 @@ function hojaCfgSZ(){
     <div id="cfgSZ"></div>
     <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarCfgSZ">Guardar</button></div>`);
   pintarCfgSZ(); if(OTRAS.est!=="ok") cargarOtras(false).then(()=>pintarCfgSZ());
+  cargarFechas(false); cargarLocales(false);   // v0.4.2: para las fechas de cada sub-zona (por el barrio de su local)
 }
 function leerCSZ(){ document.querySelectorAll("#cfgSZ [data-szn]").forEach(el=>{ const e = CSZ.l[+el.dataset.szn], n = limpSZ(el.value);
   if(!e || !n || n===e.n) return; if(zk(n)!==zk(e.n) && !e.v.some(v=>zk(v)===zk(e.n))) e.v.push(e.n); e.v = e.v.filter(v=>zk(v)!==zk(n)); e.n = n; }); }
@@ -4047,13 +4167,13 @@ function pintarCfgSZ(){
   const su = sueltasSZ(mapaSZ(CSZ.l, CSZ.x)), opc = CSZ.l.map((e,i)=>`<option value="${i}">${esc(e.n)}</option>`).join("");
   el.innerHTML = `<p class="count">En uso, sin revisar${OTRAS.est==="ok" ? " (" + su.length + ")" : ""}</p>`
     + (OTRAS.est!=="ok" ? `<p class="note">${OTRAS.est==="error" ? "No se pudieron traer las bandas." : "Buscando bandas…"}</p>`
-      : su.map(x=>`<div class="mini" style="flex-wrap:wrap"><div class="bd">${esc(x.n)}<div class="note">${x.c} banda${x.c!==1 ? "s" : ""}</div></div>
+      : su.map(x=>`<div class="mini" style="flex-wrap:wrap"><div class="bd">${esc(x.n)}<div class="note">${szCuentaH([x.n], x.c, `data-n="${esc(x.n)}"`)}</div></div>
         <button class="btn sm" data-act="szAprobar" data-n="${esc(x.n)}">Aprobar</button>
         ${CSZ.l.length ? `<select data-szu="${esc(x.n)}" style="width:auto;flex:1;min-width:130px"><option value="">Unificar con…</option>${opc}</select>` : ""}
         <button class="btn sm" data-act="szDesc" data-n="${esc(x.n)}">Descartar</button></div>`).join("") || `<p class="note">Nada para revisar.</p>`)
     + `<p class="count" style="margin-top:16px">Catálogo (${CSZ.l.length})</p>`
     + CSZ.l.map((e,i)=>{ const u = usoSZ(e); return `<div class="mini" style="align-items:flex-start"><div class="bd"><input type="text" data-szn="${i}" maxlength="${SZ_LARGO}" value="${esc(e.n)}">
-        <div class="note">${OTRAS.est==="ok" ? u + " banda" + (u!==1 ? "s" : "") : ""}${e.v.length ? (OTRAS.est==="ok" ? " · " : "") + "También: " + e.v.map((v,j)=>`${esc(v)} <button class="lk2 mut" data-act="szDelV" data-i="${i}" data-j="${j}" title="Quitar variante" aria-label="Quitar variante ${esc(v)}">✕</button>`).join(" · ") : ""}</div></div>
+        <div class="note">${OTRAS.est==="ok" ? szCuentaH([e.n].concat(e.v), u, `data-i="${i}"`) : ""}${e.v.length ? (OTRAS.est==="ok" ? " · " : "") + "También: " + e.v.map((v,j)=>`${esc(v)} <button class="lk2 mut" data-act="szDelV" data-i="${i}" data-j="${j}" title="Quitar variante" aria-label="Quitar variante ${esc(v)}">✕</button>`).join(" · ") : ""}</div></div>
         <button class="x" data-act="szDelC" data-i="${i}" title="Descartar" aria-label="Descartar ${esc(e.n)}">✕</button></div>`; }).join("")
     + `<div class="mini"><div class="bd"><input type="text" id="szNuevo" maxlength="${SZ_LARGO}" placeholder="Agregar al catálogo (ej. Palermo)"></div><button class="btn sm" data-act="szAdd">＋ Agregar</button></div>`
     + `<p class="count" style="margin-top:16px">Descartadas (${CSZ.x.length})</p>`
@@ -4417,7 +4537,7 @@ async function entrarInv(u){
   try{ await cargarInv(u); }
   catch(e){ console.error(e); return vLogin("error", errTxt(e)); }
   MODO = "real"; tab = TAB_INI==="fechas" ? "fechas" : "buscar"; TAB_INI = ""; mostrarLogin(false); render(); scrollTo(0,0);
-  cargarOtras(false); cargarFechas(false);
+  cargarOtras(false); cargarFechas(false); abrirLink();   // v0.4.2
 }
 async function cargarInv(u){
   if(!FB.F){ FB.F = await import(FB_URL("firestore")); FB.db = FB.F.getFirestore(FB.app); }
@@ -4453,7 +4573,7 @@ function invLimpiar(){
   else if(V.local) ai.innerHTML = INV_BTN;
 }
 /* Red de seguridad: lo que escribe o cambia datos no se ejecuta (aunque un botón quedara a la vista). */
-const INV_ACTS = new Set(["fotoVerK","copiarCF","cfUndo","cfRedo","cfGuardar","cfIni","verProx","zonas","zTodas","zListo","zCancel","viendo","back","compartirF","actualizarF","actualizar","actualizarL","carta","cerrar","okFecha","sinFecha","limpiar","quien","privacidad","salir","irDemo","salirDemo","reintentar"]);
+const INV_ACTS = new Set(["linkFc","linkFs","fotoVerK","copiarCF","cfUndo","cfRedo","cfGuardar","cfIni","verProx","zonas","zTodas","zListo","zCancel","viendo","back","compartirF","actualizarF","actualizar","actualizarL","carta","cerrar","okFecha","sinFecha","limpiar","quien","privacidad","salir","irDemo","salirDemo","reintentar"]);
 const INV_DATOS = ["like","pubf","pfmt","pdis","paso","sumar","descartar","star","bg","bgb","ez","est","del","lkmv","lkrep","shed","stp","fg","fe","pg","asiz","quien","qe"];
 function invBloquea(d){
   if(d.act) return !INV_ACTS.has(d.act);
@@ -5106,6 +5226,7 @@ document.addEventListener("click", e=>{
   if(d.act && ACTS516[d.act]){ e.preventDefault(); return ACTS516[d.act](t); }   // v0.1.6
   if(d.act && ACTS517[d.act] && MODO==="real"){ e.preventDefault(); return ACTS517[d.act](t); }   // v0.1.7
   if(d.act && ACTS40[d.act] && MODO==="real" && ADMIN){ e.preventDefault(); return ACTS40[d.act](t); }   // v0.4.0: Reportes, Planillas y Respaldos
+  if(d.act && ACTS42[d.act] && MODO==="real"){ e.preventDefault(); return ACTS42[d.act](t); }   // v0.4.2: links propios y uso de sub-zonas
   if(d.asiz && V.paso==="asi"){ ASI_Z = d.asiz; return render(); }   // v0.1.4
   if(d.loct!==undefined && t.classList.contains("pill")){ LOCT = d.loct; return render(); }   // v0.1.3: tipo en Mejores locales
   if(d.pubf || d.pfmt || d.pdis) return pubClick(d);   // v0.1.2 (5.1b)
@@ -5278,6 +5399,7 @@ window.TOQUE_HOJA = h => { abrirHoja(h); if($("#login").classList.contains("on")
 window.TOQUE_TOAST = t => toast(t);
 { const vl = $("#verLogin"), mv = document.querySelector('meta[name="app-version"]'); if(vl && mv) vl.textContent = mv.content; }
 tomarInv();   // v0.0.11: ?reclamar= / ?invita=
+tomarLink();  // v0.4.2: ?fecha= / ?banda=
 let modoGuardado = ""; try{ modoGuardado = localStorage.getItem(MODO_KEY) || ""; }catch(e){}
 if(modoGuardado==="demo"){ MODO = "demo"; S = cargarDemo(); BUSCO = zonasOk(leerBusco("demo")); if(TAB_INI){ tab = TAB_INI; TAB_INI = ""; } render(); }
 else iniciarReal();
