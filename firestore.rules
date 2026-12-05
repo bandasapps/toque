@@ -90,6 +90,8 @@ rules_version = '2';
 // de cada edición). respaldos/{id}: copias de lo que había antes de cada cambio de Configuraciones (config/general y
 // config/subzonas) y de cada importación de locales desde planillas; solo la administración los crea, los lee y los borra
 // (no se cambian). reglasVer pasa a 35.
+// v0.4.1: config/general.tpl opcional ({cf, ig}: plantillas de texto de Compartir y del posteo de Instagram, hasta 3000
+// caracteres cada una; solo las que difieren de fábrica). reglasVer pasa a 36.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -191,7 +193,7 @@ service cloud.firestore {
     }
 
     function configValida(d) {
-      return d.keys().hasOnly(['ticket','equipos','eqNota','zonas','ocAviso','tiposL','cat','por','cuando'])
+      return d.keys().hasOnly(['ticket','equipos','eqNota','zonas','ocAviso','tiposL','cat','tpl','por','cuando'])
         && d.keys().hasAll(['ticket','equipos','eqNota','por','cuando'])
         && d.ticket is map
         && d.ticket.keys().hasOnly(['paso','min','max','avMin','avMax'])
@@ -206,6 +208,8 @@ service cloud.firestore {
         && (!('ocAviso' in d) || d.ocAviso is bool)
         && (!('tiposL' in d) || (d.tiposL is list && d.tiposL.size() >= 1 && d.tiposL.size() <= 20))
         && (!('cat' in d) || (d.cat is list && d.cat.size() >= 1 && d.cat.size() <= 40))   // v0.2.5
+        && (!('tpl' in d) || (d.tpl is map && d.tpl.keys().hasOnly(['cf','ig'])
+            && (!('cf' in d.tpl) || texto(d.tpl.cf, 3000)) && (!('ig' in d.tpl) || texto(d.tpl.ig, 3000))))   // v0.4.1
         && d.por == request.auth.uid && d.cuando == request.time;
     }
     // v0.1.3: catálogo de sub-zonas: l = [{n, v}] (nombre y variantes), x = descartadas.
@@ -466,7 +470,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '35';
+      allow get: if verPublico() && v == '36';
     }
     // v0.4.0: respaldos (copias antes de cambiar Configuraciones o importar locales). Solo la administración.
     match /respaldos/{rid} {

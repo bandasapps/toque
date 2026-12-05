@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.4.0">
+<meta name="app-version" content="v0.4.1">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -255,6 +255,9 @@
   .cal-px{color:var(--acc);font-weight:700;margin-right:4px}   /* v0.3.0: "Eventos Próximos:" */
   .empty.cal-e{padding:0 4px 14px}   /* v0.3.1: "No hay fechas ese día" más arriba y con el vínculo al lado, para verlo sin desplazarse */
   .cal-vp{margin:0;text-align:center;white-space:nowrap} .cal-vp button{background:none;border:0;padding:6px 8px;font:inherit;font-weight:600;color:var(--acc);text-decoration:underline;cursor:pointer}
+  .tpl-ta{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.4;min-height:220px}
+  .tplv{display:flex;flex-wrap:wrap;gap:6px}.tplv .pill{padding:5px 10px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .cf-pre.tpl-pv{cursor:default;max-height:40vh}
   .cf-pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45;max-height:52vh;overflow:auto;margin:0 0 10px;cursor:text;border:1px solid transparent}
   .cf-pre:hover{border-color:var(--line)}
   .cf-ta{display:block;width:100%;box-sizing:border-box;min-height:46vh;max-height:52vh;resize:vertical;font-size:15px;line-height:1.45;padding:12px 14px;margin:0 0 10px;border-radius:12px;font-family:inherit}
@@ -769,6 +772,25 @@ const avisoT = (v, t) => { if(v==="" || v===null || v===undefined) return redT(v
   const n = +v, m = n > TICKET.max ? t.avMax : n < TICKET.min ? t.avMin : "";
   if(m) toast(m.replace(/\{min\}/g, fmtT(TICKET.min)).replace(/\{max\}/g, fmtT(TICKET.max)).replace(/\{paso\}/g, "$" + TICKET.paso));
   return redT(v); };
+/* v0.4.1: Plantillas de texto (Compartir por WhatsApp y texto del posteo de Instagram), editables por la administración
+   (Administración → Configuraciones → Plantillas de texto, o "Plantilla (Admin)" en Compartir y en Crear publicación).
+   Se guardan en config/general.tpl = {cf, ig} (solo las que difieren de fábrica). {variable} = dato de la fecha;
+   [[ … ]] = se quita si alguna variable de adentro queda vacía (y si el renglón queda vacío, se quita entero).
+   Los valores de fábrica arman exactamente el texto de la v0.4.0. */
+const TPL_MAX = 3000;
+const TPL0 = {
+  cf: "·\n📢 Próximo *toque*\n▶️· *{cuando}*[[ en *{donde}*]]\n\n\n{bandas}\n\n\n📆· *{cuando}*\n\n🔊· en {lugar_may}\n[[{instagram_local}]]\n[[\n📍 {direccion}]]\n\n{mapa}\n[[\n({barrio_zona})]]\n\n\n\n_{url}_\n·",
+  ig: "🎸 Próximo toque[[ · {grilla_en_armado}]]\n📅 {fecha_larga}[[ · {hora}]]\n📍 {en_lugar}[[ ({ig_local})]]\n[[{direccion}]]\n🎟️ {entradas}\n[[👥 {menores}]]\n\nGrilla:\n{grilla}\n[[• {faltan}]]\n\n{hashtags}\nArmada en TOQUE · {url}"
+};
+const TPL = Object.assign({}, TPL0);
+function aplicarTpl(t){ Object.assign(TPL, TPL0); if(t && typeof t==="object") ["cf","ig"].forEach(k=>{ if(typeof t[k]==="string" && t[k].trim()) TPL[k] = t[k].slice(0, TPL_MAX); }); }
+/* Arma el texto: primero decide los bloques [[ ]] (con la plantilla sin reemplazar), después reemplaza todo de una vez. */
+function tplArmar(t, vars){
+  const SEN = "\u0001", tiene = k => Object.prototype.hasOwnProperty.call(vars, k);
+  let s = String(t||"").replace(/\[\[([\s\S]*?)\]\]/g, (m, a) => [...a.matchAll(/\{([a-z_]+)\}/g)].some(x=>tiene(x[1]) && !String(vars[x[1]]==null ? "" : vars[x[1]]).trim()) ? SEN : a);
+  s = s.replace(/\{([a-z_]+)\}/g, (m, k) => tiene(k) ? String(vars[k]==null ? "" : vars[k]) : m);
+  return s.split("\n").filter(l=>!(l.includes(SEN) && !l.split(SEN).join("").trim())).join("\n").split(SEN).join("");
+}
 /* Aplica config/general (null = valores de fábrica). Se llama al entrar, antes de leer bandas y fechas. */
 function aplicarConfig(c){
   const t = c && c.ticket || {}, ok = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
@@ -794,6 +816,7 @@ function aplicarConfig(c){
   if(BUSCO){ BUSCO = ZONAS.filter(z=>BUSCO.map(nz).includes(z)); if(!BUSCO.length) BUSCO = null; }
   // v0.0.16 (4.1c): ¿la banda oculta ve el aviso en Mi banda? (false = se oculta sin que se entere)
   OC_AVISO = !(c && c.ocAviso === false);
+  aplicarTpl(c && c.tpl);   // v0.4.1: plantillas de texto
 }
 const redT = n => Math.min(TICKET.max, Math.max(TICKET.min, Math.round((+n||0)/TICKET.paso)*TICKET.paso));
 const fmtT = n => +n===0 ? "Entrada libre" : "$" + (+n).toLocaleString("es-AR");
@@ -1059,20 +1082,20 @@ function reusoDe(f){
 const horaHs = h => { h = String(h||"").trim().replace(/^(\d{1,2}):(\d{2})$/, "$1.$2"); return h ? h + " hs" : ""; };   // "21:00" → "21.00 hs" (Compartir y publicaciones)
 const provCorta = s => String(s||"").replace(/Provincia de Buenos Aires/gi, "Prov. de Buenos Aires");   // v0.3.4: Compartir y publicaciones
 const TOQUE_URL = "https://bandasapps.github.io/toque", CF_SUG = "_Sugerencia: Chequear antes la dirección/ubicación del Local_";
-function textoCF(f, dn){
-  const l = f.loc && loc(f.loc), N = s => "*" + String(s||"").replace(/\*/g, "").trim() + "*";
+/* v0.4.1: variables del texto para Compartir (la plantilla está en TPL.cf; de fábrica = el texto de la v0.4.0). */
+function varsCF(f, dn){
+  const l = f.loc && loc(f.loc), L = s => String(s||"").replace(/\*/g, "").trim(), N = s => "*" + L(s) + "*";
   const hora = horaHs(f.hora), cuando = fdia(f.fecha) + (hora ? " " + hora : "");
   const barrio = (l && l.barrio || "").trim(), zona = String(f.zona || (l && l.zona) || "").trim(), donde = barrio || zona;
-  const bandas = f.grilla.map(nombreG).filter(Boolean), L = ["·", "📢 Próximo *toque*", "▶️· " + N(cuando) + (donde ? " en " + N(donde) : ""), "", ""];
-  bandas.forEach((n, i) => { L.push(N(n)); if(i < bandas.length - 1) L.push("+"); });
-  L.push("", "", "📆· " + N(cuando), "", "🔊· en " + String(lugarN(f) || "lugar a definir").toUpperCase());
-  if(l && l.ig) L.push("https://www.instagram.com/" + String(l.ig).replace(/^@/, "").trim());
-  if(l && l.dir) L.push("", "📍 " + provCorta(dn || l.dir));
-  L.push("", l && l.gm ? l.gm : CF_SUG);
-  if(donde) L.push("", "(" + (barrio ? N(barrio) + (zona && zona.toLowerCase()!==barrio.toLowerCase() ? " - " + zona : "") : N(zona)) + ")");
-  L.push("", "", "", "_" + TOQUE_URL + "_", "·");
-  return L.join("\n");
+  const bandas = f.grilla.map(nombreG).filter(Boolean), lugar = String(lugarN(f) || "lugar a definir");
+  return {cuando: L(cuando), dia: L(fdia(f.fecha)), hora: L(hora), donde: L(donde), barrio: L(barrio), zona: L(zona), tipo: TIPOS[f.tipo] || "",
+    bandas: bandas.map(N).join("\n+\n"), bandas_linea: bandas.map(L).join(" + "), lugar, lugar_may: lugar.toUpperCase(),
+    instagram_local: l && l.ig ? "https://www.instagram.com/" + String(l.ig).replace(/^@/, "").trim() : "",
+    direccion: l && l.dir ? provCorta(dn || l.dir) : "", mapa: l && l.gm ? l.gm : CF_SUG, link_maps: l && l.gm || "",
+    barrio_zona: donde ? (barrio ? N(barrio) + (zona && zona.toLowerCase()!==barrio.toLowerCase() ? " - " + zona : "") : N(zona)) : "",
+    entradas: pubEntrada(f.ticket), url: TOQUE_URL};
 }
+function textoCF(f, dn){ return tplArmar(TPL.cf, varsCF(f, dn)); }
 /* Vista previa con la negrita y la itálica como se ven en WhatsApp (solo para la hoja; el texto copiado lleva los signos). */
 const cfVista = t => esc(t).replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,:;+])/gm, "$1<b>$2</b>").replace(/(^|\s)_([^_\n]+)_(?=$|\s)/gm, "$1<i>$2</i>");
 let CF = {id:"", t:""};   // texto que se copia / manda (el actual: el armado o el editado)
@@ -1137,7 +1160,8 @@ function hojaCompartirF(f){
     <div id="cfBox"></div><p class="note" id="cfNota" style="margin:-4px 0 10px" hidden></p>
     <div class="cf-tools"><button class="btn cf-ic" id="cfUndo" data-act="cfUndo" title="Deshacer" aria-label="Deshacer">↶</button><button class="btn cf-ic" id="cfRedo" data-act="cfRedo" title="Rehacer" aria-label="Rehacer">↷</button>
       <button class="btn" id="cfGuardar" data-act="cfGuardar">Guardar Cambios</button><button class="btn" id="cfIni" data-act="cfIni">Volver al Texto Inicial</button></div>
-    <div class="acts"><button class="btn" data-act="cerrar">Cerrar</button><button class="btn" data-act="copiarCF">Copiar texto</button><a class="btn pri" id="cfWa" href="#" target="_blank" rel="noopener">WhatsApp</a></div>`);
+    <div class="acts"><button class="btn" data-act="cerrar">Cerrar</button><button class="btn" data-act="copiarCF">Copiar texto</button><a class="btn pri" id="cfWa" href="#" target="_blank" rel="noopener">WhatsApp</a></div>
+    ${ADMIN && MODO==="real" && !INV ? `<p class="note" style="margin:10px 0 0;text-align:center"><a href="#" data-act="tplCF">✎ Plantilla de este texto (Admin)</a>: cambia el texto inicial de todas las fechas.</p>` : ""}`);
   cfPintar(false);
   if(!(l && l.dir)) return;
   if(g0){ nota(geoNotaCF(g0, l)); return; }
@@ -1740,7 +1764,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov","fotoOc"]);   // fotoOc: v0.3.3 · genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "35";
+const REGLAS_VER = "36";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -2805,6 +2829,7 @@ function pintarAdmin(){
     <div class="mini"><div class="bd">Zonas<div class="note">${ZONAS.length} zona${ZONAS.length!==1?"s":""}: ${esc(ZONAS.map(z=>z + ((ZONA_AL[z]||[]).length ? " (+" + ZONA_AL[z].length + ")" : "")).join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgZ">Editar</button></div>
     <div class="mini"><div class="bd">Sub-zonas (barrios)<div class="note">${SUBZ.l.length} en el catálogo · ${SUBZ.x.length} descartada${SUBZ.x.length!==1?"s":""}${OTRAS.est==="ok" && sueltasSZ().length ? " · <b>" + sueltasSZ().length + " sin revisar</b>" : ""}</div></div><button class="btn sm" data-act="hojaCfgSZ">Editar</button></div>
     <div class="mini"><div class="bd">Aviso a la banda oculta<div class="note">${OC_AVISO ? "Sí: la banda ve “Banda oculta” en Mi banda" : "No: se oculta sin que la banda se entere"}</div></div><button class="btn sm" data-act="hojaCfgO">Editar</button></div>
+    ${Object.keys(TPL_N).map(k=>`<div class="mini"><div class="bd">Plantilla: ${esc(TPL_N[k])}<div class="note">${TPL[k]===TPL0[k] ? "De fábrica" : "Personalizada"} · el texto inicial de cada fecha (después se puede editar en cada una)</div></div><button class="btn sm" data-act="hojaTpl" data-k="${k}">Editar</button></div>`).join("")}
     <p class="note" style="margin:8px 0 0">${CONFIG ? "Valen para todas las bandas: cada una los toma al entrar a la app." : "Hoy rigen los valores de fábrica. Lo que guardes vale para todas las bandas (cada una lo toma al entrar a la app)."}</p></div>`;
   h += `<div class="sec"><h2>Administradores</h2>${ADM.est!=="ok" ? `<p class="note" style="margin:0">${ADM.est==="error" ? "No se pudo traer la lista." : "Buscando…"}</p>`
     : ADM.admins.map(a=>`<div class="mini"><div class="bd">${esc(a.id===S.me ? (me().nombre || "Tu cuenta") + " (vos)" : (band(a.id)||{}).nombre || a.nombre || "Cuenta sin banda")}</div>${a.id===S.me ? "" : `<button class="x" data-act="quitarAdm" data-id="${a.id}" title="Quitar" aria-label="Quitar">✕</button>`}</div>`).join("")}
@@ -2949,7 +2974,8 @@ const cfgActual = () => ({ticket: {paso:TICKET.paso, min:TICKET.min, max:TICKET.
   ...(CONFIG && Array.isArray(CONFIG.cat) && CONFIG.cat.length ? {cat: CONFIG.cat} : {}),   // v0.2.5: ni el catálogo de equipos
   ...(CONFIG && Array.isArray(CONFIG.zonas) && CONFIG.zonas.length ? {zonas: CONFIG.zonas} : {}),   // v0.0.15: no pisar las zonas guardadas
   ...(CONFIG && typeof CONFIG.ocAviso==="boolean" ? {ocAviso: CONFIG.ocAviso} : {}),               // v0.0.16: ni el aviso a la banda oculta
-  ...(CONFIG && Array.isArray(CONFIG.tiposL) && CONFIG.tiposL.length ? {tiposL: CONFIG.tiposL} : {})});   // v0.1.7: ni los tipos de local
+  ...(CONFIG && Array.isArray(CONFIG.tiposL) && CONFIG.tiposL.length ? {tiposL: CONFIG.tiposL} : {}),   // v0.1.7: ni los tipos de local
+  ...(CONFIG && CONFIG.tpl && typeof CONFIG.tpl==="object" && Object.keys(CONFIG.tpl).length ? {tpl: Object.assign({}, CONFIG.tpl)} : {})});   // v0.4.1: ni las plantillas de texto
 function hojaCfgT(fab){
   const t = fab ? TICKET0 : TICKET;
   abrirHoja(`<h3>Tickets</h3><p class="note" style="margin-top:-6px">Valen para Preferencias Lugares para tocar, Publicar fecha y el filtro de Buscar. 0 = Entrada libre.</p>
@@ -3001,7 +3027,7 @@ function pintarCfgE(){
   el.querySelectorAll('[data-k="cu"],[data-k="b"],[data-k="l"]').forEach(c=>c.onchange = ()=>{ leerCfgE(); const x = CFGE[+c.dataset.ce];
     if(x && x.cu && !x.c) x.c = "Cantidad"; pintarCfgE(); });
 }
-async function guardarCfg(t, c){
+async function guardarCfg(t, c, luego){   // luego (v0.4.1): qué hacer después de guardar (ej. volver a Compartir)
   const F = FB.F; t.disabled = true; t.textContent = "Guardando…";
   const doc = Object.assign(c, {por: S.me, cuando: F.serverTimestamp()});
   const imp = !!$("#impAv");   // v0.4.0: guardado desde una planilla
@@ -3012,8 +3038,10 @@ async function guardarCfg(t, c){
   if(typeof c.ocAviso==="boolean") CONFIG.ocAviso = c.ocAviso;
   if(Array.isArray(c.tiposL)) CONFIG.tiposL = c.tiposL;   // v0.1.7
   if(Array.isArray(c.cat)) CONFIG.cat = c.cat;   // v0.2.5
+  if(c.tpl) CONFIG.tpl = c.tpl;   // v0.4.1
   aplicarConfig(CONFIG); if(S && S.bandas) S.bandas.forEach(normZB);
   cerrarHoja(); toast("Configuración guardada"); render();
+  if(typeof luego==="function") luego();
 }
 function guardarCfgT(t){
   const n = id => { const v = $("#"+id).value.trim(); return /^\d+$/.test(v) ? +v : NaN; };
@@ -3124,6 +3152,72 @@ const ACTS41C = {
   cfgOcSel: t => { V.ocAv = t.dataset.v==="1"; pintarCfgO(); },
   guardarCfgO: t => { const c = cfgActual(); c.ocAviso = !!V.ocAv; guardarCfg(t, c); }
 };
+/* ---------- v0.4.1: Administración → Configuraciones → Plantillas de texto (Compartir y texto del posteo) ----------
+   Editor con variables (se suman donde está el cursor), aviso de variables que no existen y de [[ ]] sin par, vista previa
+   con una fecha real (la de donde se abrió, o una vigente) y Valores de fábrica. Se guarda en config/general.tpl con
+   respaldo, como el resto de Configuraciones. También se abre desde Compartir la Fecha y Crear publicación (Admin). */
+const TPL_N = {cf: "texto para Compartir (WhatsApp)", ig: "texto del posteo (Instagram)"};
+const TPL_V = {
+  cf: {cuando:"día y hora (ej. sáb 12/12 21.00 hs)", dia:"día", hora:"hora (21.00 hs)", donde:"barrio del local (o la zona)", barrio:"barrio del local", zona:"zona",
+    tipo:"tipo de fecha (Próximo toque…)", bandas:"bandas, una por renglón en *negrita* con “+” entre ellas", bandas_linea:"bandas en un renglón (A + B)",
+    lugar:"nombre del local", lugar_may:"nombre del local en MAYÚSCULAS", instagram_local:"link al Instagram del local", direccion:"dirección (la validada en el mapa, si se pudo)",
+    mapa:"link de Google Maps del local (o la Sugerencia en itálica)", link_maps:"link de Google Maps del local (vacío si no tiene)", barrio_zona:"*Barrio* - Zona (o *Zona*)",
+    entradas:"Entradas a $X (o Entrada libre)", url:"link de TOQUE"},
+  ig: {fecha_larga:"Sábado 12 de diciembre", dia:"día corto", hora:"hora (21.00 hs)", en_lugar:"en LOCAL (o Lugar a confirmar)", lugar:"nombre del local", ig_local:"@ del local",
+    direccion:"calle, barrio y zona", barrio:"barrio del local", zona:"zona", entradas:"Entradas a $X (o Entrada libre)", menores:"aclaración de menores",
+    grilla:"• banda @instagram, una por renglón", bandas_linea:"bandas en un renglón (A + B)", faltan:"+ N bandas a confirmar", grilla_en_armado:"“grilla en armado” si la grilla está incompleta",
+    tipo:"tipo de fecha (Próximo toque…)", generos:"géneros (Rock · Pop)", hashtags:"tags (géneros, zona, #musicaenvivo, #toque, #toqueok, #Barrio)", url:"link de TOQUE"}
+};
+let TPLE = {k:"cf", f:null, luego:null};
+function tplFechaEj(){ const L = (S && S.fechas || []).filter(f=>!f.cancelada); return L.find(f=>vigente(f) && f.loc) || L.find(vigente) || L[0] || null; }
+const tplPares = t => (t.match(/\[\[/g)||[]).length === (t.match(/\]\]/g)||[]).length;
+function hojaTpl(k, f, luego){
+  TPLE = {k, f: f || tplFechaEj(), luego: luego || null};
+  abrirHoja(`<h3>Plantilla: ${esc(TPL_N[k])}</h3>
+    <p class="note" style="margin-top:-6px">Es el texto con el que arranca cada fecha en <b>${k==="cf" ? "Compartir la Fecha" : "Crear publicación → Texto del posteo"}</b>; en cada fecha se sigue pudiendo editar como siempre. Vale para todas las bandas.</p>
+    <textarea id="tplTa" rows="12" maxlength="${TPL_MAX}" spellcheck="false" aria-label="Plantilla" class="tpl-ta">${esc(TPL[k])}</textarea>
+    <p class="note" id="tplAv" style="margin:4px 0 0"></p>
+    <p class="note" style="margin:8px 0 6px"><b>Variables</b> (tocá una para sumarla donde está el cursor):</p>
+    <div class="tplv">${Object.entries(TPL_V[k]).map(([v,d])=>`<button class="pill" data-act="tplIns" data-v="${v}" title="${esc(d)}">{${v}}</button>`).join("")}</div>
+    <details class="note" style="margin:8px 0"><summary>¿Cómo se usa?</summary><p style="margin:6px 0 0">Cada <b>{variable}</b> se reemplaza por el dato de la fecha (dejá apretada una variable para ver qué trae). Lo que va entre <b>[[</b> y <b>]]</b> se quita si alguna variable de adentro queda vacía, por ejemplo <b>[[👥 {menores}]]</b>; si el renglón queda vacío, se quita entero. Para que un renglón en blanco se vaya junto con el dato, poné el salto de renglón adentro: <b>[[</b>⏎<b>📍 {direccion}]]</b>. Los renglones en blanco se respetan. ${k==="cf" ? "Formato de WhatsApp: <b>*negrita*</b>, <i>_itálica_</i>." : "Instagram no tiene negrita ni itálica."}</p></details>
+    <p class="note" style="margin:10px 0 4px"><b>Vista previa</b>${TPLE.f ? " con la fecha del " + esc(fdia(TPLE.f.fecha)) + " en " + esc(lugarN(TPLE.f) || "lugar a definir") : ""}:</p>
+    <div id="tplPv" class="cf-pre tpl-pv"></div>
+    <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="tplFab">Valores de fábrica</button><button class="btn" data-act="tplVolver">${luego ? "Volver" : "Cancelar"}</button><button class="btn pri" data-act="guardarTpl">Guardar</button></div>`);
+  $("#tplTa").addEventListener("input", tplPrev); tplPrev();
+}
+function tplPrev(){
+  const ta = $("#tplTa"), pv = $("#tplPv"), av = $("#tplAv"); if(!ta || !pv) return;
+  const t = ta.value, k = TPLE.k, f = TPLE.f;
+  const mal = [...new Set([...t.matchAll(/\{([^{}\s]*)\}/g)].map(x=>x[1]).filter(v=>!TPL_V[k][v]))];
+  if(av) av.innerHTML = [mal.length ? "⚠ No existen (quedan escritas tal cual): " + mal.map(v=>"<b>{" + esc(v) + "}</b>").join(", ") : "",
+    tplPares(t) ? "" : "⚠ Los <b>[[</b> y <b>]]</b> tienen que ir de a pares.", t.length > TPL_MAX * 0.9 ? t.length + " de " + TPL_MAX + " caracteres" : ""].filter(Boolean).join("<br>");
+  if(!f){ pv.textContent = "No hay fechas cargadas para la vista previa."; return; }
+  const l = f.loc && loc(f.loc), g = k==="cf" && l ? geoLocal(l) : null;
+  const out = tplArmar(t, k==="cf" ? varsCF(f, g && g.ok && g.zonaOk ? g.txt : "") : varsIG(f));
+  pv.innerHTML = k==="cf" ? cfVista(out) : esc(out);
+}
+function guardarTpl(t){
+  const ta = $("#tplTa"); if(!ta) return;
+  const v = ta.value.replace(/\r/g, "").slice(0, TPL_MAX), k = TPLE.k;
+  if(!v.trim()) return toast("La plantilla no puede quedar vacía (podés usar Valores de fábrica)");
+  if(!tplPares(v)) return toast("Revisá los [[ ]]: tienen que ir de a pares");
+  if(v===TPL[k]) return toast("No hubo cambios");
+  const c = cfgActual(), tp = Object.assign({}, c.tpl || {});
+  if(v===TPL0[k]) delete tp[k]; else tp[k] = v;
+  if(Object.keys(tp).length) c.tpl = tp; else delete c.tpl;
+  guardarCfg(t, c, TPLE.luego);
+}
+const ACTS_TPL = {
+  hojaTpl: t => hojaTpl(t.dataset.k),
+  tplIns: t => { const ta = $("#tplTa"); if(!ta) return; const v = "{" + t.dataset.v + "}", a = ta.selectionStart==null ? ta.value.length : ta.selectionStart, b = ta.selectionEnd==null ? a : ta.selectionEnd;
+    ta.setRangeText(v, a, b, "end"); ta.focus(); ATRAS.sucioH = true; tplPrev(); },
+  tplFab: () => { const ta = $("#tplTa"); if(!ta) return; ta.value = TPL0[TPLE.k]; ATRAS.sucioH = true; tplPrev(); toast("Valores de fábrica cargados: se guardan al tocar Guardar"); },
+  tplVolver: () => { const l = TPLE.luego; cerrarHoja(); if(l) l(); },
+  guardarTpl: t => guardarTpl(t),
+  tplCF: () => { const f = S.fechas.find(x=>x.id===CFM.id); if(!f) return; cfPend(); hojaTpl("cf", f, () => hojaCompartirF(f)); },
+  tplIG: () => { const f = S.fechas.find(x=>x.id===V.pubF); if(!f) return; const antes = pubTexto(f);
+    hojaTpl("ig", f, () => { if(V.paso==="pub" && PUBL.txt===antes){ PUBL.txt = pubTexto(f); const ta = $("#pubTxt"); if(ta) ta.value = PUBL.txt; } }); }
+};
 const ACTS32 = {
   hojaCfgT: () => hojaCfgT(false),
   hojaCfgE: () => hojaCfgE(false),
@@ -3139,6 +3233,7 @@ const ACTS32 = {
   guardarCfgT: t => guardarCfgT(t),
   guardarCfgE: t => guardarCfgE(t),
   chkReglas: t => chkReglas(t),
+  ...ACTS_TPL,
   ...ACTS41C
 };
 const ACTS31 = {
@@ -3537,26 +3632,23 @@ const hashtag = t => "#" + String(t).normalize("NFD").replace(/[\u0300-\u036f]/g
 const hashtagP = t => "#" + String(t).normalize("NFD").replace(/\p{M}/gu, "").split(/[^A-Za-z0-9]+/).filter(Boolean)
   .map((w, i, a)=>a.length > 1 ? w[0].toUpperCase() + w.slice(1) : w).join("");
 const tagsToque = f => { const l = f && f.loc && loc(f.loc), b = l && String(l.barrio||"").trim(); return ["#toque", "#" + TOQUE_IG, b ? hashtagP(b) : ""]; };
-function pubTexto(f){
-  const D = pubDatos(f), l = f.loc && loc(f.loc), lig = l && l.ig ? " (@" + String(l.ig).replace(/^@/, "") + ")" : "";
-  const tags = [...(f.generos || []).slice(0, 4).map(g=>hashtag(g.replace(/\s*\(.*\)\s*$/, ""))), D.zona ? hashtag(D.zona) : "", "#musicaenvivo", ...tagsToque(f)].filter(x=>x && x!=="#");
+/* v0.4.1: tags de un género: "Experimental (Experiencia)" → #experimental y #experiencia (lo de afuera y lo del paréntesis). */
+const genTags = g => { const m = String(g).match(/^(.*?)\s*\((.*)\)\s*$/); return m ? [hashtag(m[1]), hashtag(m[2])] : [hashtag(g)]; };
+function pubTags(f){
+  const D = pubDatos(f), tags = [...(f.generos || []).slice(0, 4).flatMap(genTags), D.zona ? hashtag(D.zona) : "", "#musicaenvivo", ...tagsToque(f)].filter(x=>x && x!=="#");
   const vt = new Set(); for(let i=tags.length-1; i>=0; i--){ const k = tags[i].toLowerCase(); if(vt.has(k)) tags.splice(i, 1); else vt.add(k); }   // sin repetir (sin importar mayúsculas)
-  return [
-    f.tipo==="cerrada" ? "🎸 Próximo toque" : "🎸 Próximo toque · grilla en armado",
-    "📅 " + D.sem + " " + D.dia + " de " + D.mes.toLowerCase() + (D.hora ? " · " + D.hora : ""),
-    "📍 " + D.lugar + lig,
-    D.dir || null,
-    "🎟️ " + D.ticket,
-    D.men ? "👥 " + D.men : null,
-    "",
-    "Grilla:",
-    ...D.bandas.map(it=>"• " + it.n + (it.ig ? " @" + it.ig : "")),
-    D.falta ? "• " + D.falta : null,
-    "",
-    [...new Set(tags)].join(" "),
-    "Armada en TOQUE · https://" + PUB_URL + "/"
-  ].filter(x=>x!==null).join("\n");
+  return [...new Set(tags)].join(" ");
 }
+/* v0.4.1: variables del texto del posteo (la plantilla está en TPL.ig; de fábrica = el texto de la v0.4.0). */
+function varsIG(f){
+  const D = pubDatos(f), l = f.loc && loc(f.loc);
+  return {fecha_larga: D.sem + " " + D.dia + " de " + D.mes.toLowerCase(), dia: fdia(f.fecha), hora: D.hora, en_lugar: D.lugar, lugar: lugarN(f) || "",
+    ig_local: l && l.ig ? "@" + String(l.ig).replace(/^@/, "") : "", direccion: D.dir || "", barrio: (l && l.barrio || "").trim(), zona: D.zona,
+    entradas: D.ticket, menores: D.men, grilla: D.bandas.map(it=>"• " + it.n + (it.ig ? " @" + it.ig : "")).join("\n"),
+    bandas_linea: D.bandas.map(it=>it.n).join(" + "), faltan: D.falta, grilla_en_armado: f.tipo==="cerrada" ? "" : "grilla en armado",
+    tipo: TIPOS[f.tipo] || "", generos: D.gen, hashtags: pubTags(f), url: "https://" + PUB_URL + "/"};
+}
+function pubTexto(f){ return tplArmar(TPL.ig, varsIG(f)); }
 
 function abrirPub(id, de){
   const f = S.fechas.find(x=>x.id===id);
@@ -3582,7 +3674,7 @@ function vPub(){
     <div id="pubFotos"></div>
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="pubUrl" ${PUBL.url?"checked":""} style="width:20px;height:20px"> Mostrar la dirección de TOQUE en la imagen</label>
     <h2 class="pubh">Texto del posteo</h2><textarea id="pubTxt" rows="9">${esc(PUBL.txt)}</textarea>
-    <p class="note" style="margin:6px 0 0">Podés cambiarlo antes de copiar · <a href="#" data-act="pubTxtRe">Volver al texto armado</a></p>
+    <p class="note" style="margin:6px 0 0">Podés cambiarlo antes de copiar · <a href="#" data-act="pubTxtRe">Volver al texto armado</a>${pubAdmin(f) ? ' · <a href="#" data-act="tplIG">✎ Plantilla (Admin)</a>' : ""}</p>
     <div class="acts"><button class="btn pri" data-act="pubShare">Compartir</button><button class="btn" data-act="pubBajar">Descargar</button></div>
     <button class="btn" style="width:100%;margin-top:10px" data-act="pubCopiar">Copiar texto</button>
     <p class="note" style="margin-top:14px">Con <b>Compartir</b> se abre el menú del celular: elegí Instagram (Historia, Feed o Reel). El texto se copia solo, para pegarlo como descripción. En la PC, usá <b>Descargar</b>. TOQUE no publica directo en Instagram.</p>
@@ -4535,7 +4627,7 @@ const contactoB = b => [b.ig ? "@" + String(b.ig).replace(/^@/, "") : "", b.wa ?
 /* ---------- Respaldos ---------- */
 let RESP = {est:"", l:[], t:0};
 const TIPO_R = {general:"Configuraciones", subzonas:"Sub-zonas (barrios)", locales:"Locales (planilla)"};
-const NOM_CFG = {ticket:"Tickets", cat:"Catálogo de equipos", eqNota:"Catálogo de equipos", zonas:"Zonas", tiposL:"Tipos de local", ocAviso:"Aviso a la banda oculta"};
+const NOM_CFG = {ticket:"Tickets", cat:"Catálogo de equipos", eqNota:"Catálogo de equipos", zonas:"Zonas", tiposL:"Tipos de local", ocAviso:"Aviso a la banda oculta", tpl:"Plantillas de texto"};
 /* Guarda nuevo en ref y, en el mismo lote, la copia de lo que había (si había algo). Con reglas viejas (sin respaldos),
    guarda como antes para no dejar Configuraciones sin poder usarse. */
 async function conRespaldo(tipo, ref, nuevo, nota, n){
