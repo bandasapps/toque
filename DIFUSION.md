@@ -3,7 +3,7 @@
 > Resumen de funcionalidades para compartir con contactos (WhatsApp, redes, mail) e invitarlos a usar la app.
 > Está en formato WhatsApp: `*negrita*` y `_cursiva_`. Para pegarlo en otro lado, sacar los asteriscos.
 > **Mantenerlo al día**: al cerrar una etapa que agregue algo que le sirva a una banda (no lo de Administración), sumarlo acá en una línea. No poner lo que todavía no anda (ej. músicos libres, avisos push).
-> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.4.4 (2026-12-05).
+> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.4.5 (2026-12-05).
 
 ---
 
@@ -25,7 +25,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 • Publicá tu fecha como *Se busca banda* (tenés la idea o el lugar), *Grilla incompleta* (faltan bandas) o *Próximo toque* (todo armado, para que vaya gente).
 • Postulate con un toque a las fechas de otras bandas; quien organiza arma la grilla.
 • Indicá qué géneros buscás, el precio de la entrada y el arreglo de la puerta.
-• ¿Esa noche no va todo tu repertorio? Ajustá los géneros de tu banda solo para esa fecha, sin tocar tu perfil.
+• ¿Esa noche no va todo tu repertorio? Organices o toques en la grilla, ajustá los géneros de tu banda solo para esa fecha, sin tocar tu perfil.
 • Si cambia el día, la hora o el lugar, las bandas anotadas ven el aviso.
 • *Mis fechas* y *Calendario* con colores: dónde podés postularte, dónde ya te postulaste y qué tenés confirmado. Si hoy no hay nada, te muestra los próximos eventos.
 • ¿Una fecha que ya pasó o se canceló? *Volvé a activarla* con día nuevo o *reutilizala* para armar otra con los mismos datos.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.4.4">
+<meta name="app-version" content="v0.4.5">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -474,7 +474,11 @@ const genFechas = b => genBuscoB(b).length ? genBuscoB(b) : b.generos.slice();
 /* v0.3.8: géneros propios de la banda que organiza en una fecha = los de su perfil (Lo básico) menos los omitidos en esa
    fecha (genOm, guardado en la fecha). El perfil no cambia; un género nuevo del perfil aparece solo en las fechas. */
 const genOmF = f => (f && Array.isArray(f.genOm) ? f.genOm : []);
-const genPropF = (f, b) => { b = b || band(f.org); return b ? b.generos.filter(g=>!genOmF(f).includes(g)) : []; };
+/* v0.4.5: cada banda de la grilla omite también los suyos (genOmB: {uid: [géneros]}; lo escribe solo esa banda).
+   Quien organiza sigue con genOm (se ajusta en Publicar / Editar). */
+const genOmBF = (f, id) => !f || !id ? [] : id===f.org ? genOmF(f) : (f.genOmB && Array.isArray(f.genOmB[id]) ? f.genOmB[id] : []);
+const genOmBDe = o => { const r = {}; if(o && typeof o==="object" && !Array.isArray(o)) Object.keys(o).slice(0,14).forEach(k=>{ const l = Array.isArray(o[k]) ? o[k].filter(g=>typeof g==="string").slice(0,16) : []; if(l.length) r[k] = l; }); return r; };
+const genPropF = (f, b) => { b = b || band(f.org); return b ? b.generos.filter(g=>!genOmBF(f, b.id).includes(g)) : []; };
 const locB = b => b && b.localidad && (ZONA_AL[b.zona]||[]).includes(b.localidad) ? b.localidad : "";
 const zonaB = b => b.zona + (locB(b) ? " · " + locB(b) : "");
 const zonaTxt = z => z + (ZONA_D[z] ? " (" + ZONA_D[z] + ")" : "");
@@ -539,10 +543,10 @@ const tribT = b => b && b.genTribT==="hom" ? "hom" : "trib";
 const tribPh = t => "Nombre de la Banda o Artista del " + (t==="hom" ? "homenaje" : "tributo") + "...";
 const tribRot = b => tribT(b)==="hom" ? "Homenaje a" : "Tributo a";
 /* Texto "Tributo a X" de una banda (vacío si no tiene el género marcado o no escribió a quién; en la fecha de quien
-   organiza, también vacío si omitió el género en esa fecha). */
+   organiza o de una banda de su grilla, también vacío si esa banda omitió el género en esa fecha). */
 function tribTxt(b, f){
   if(!b || !Array.isArray(b.generos) || !b.generos.includes(G_TRIB)) return "";
-  if(f && b.id===f.org && genOmF(f).includes(G_TRIB)) return "";
+  if(f && genOmBF(f, b.id).includes(G_TRIB)) return "";   // v0.4.5: también las demás bandas de la grilla
   const v = String(b.genTrib||"").replace(/\s+/g," ").trim().slice(0,GD_MAX);
   return v ? tribRot(b) + " " + v : "";
 }
@@ -560,6 +564,10 @@ function onGenDet(b){
 }
 /* v0.4.4: BIO de la banda (descripción larga, opcional; campo bio, hasta BIO_MAX). Se ve en la ficha. */
 const BIO_MAX = 1500;
+/* v0.4.5: Nota de la fecha con saltos de renglón (hasta NOTA_MAX, contados como caracteres) y contador. */
+const NOTA_MAX = 200;
+const notaF = t => String(t||"").replace(/\r/g,"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim().slice(0,NOTA_MAX);
+const notaCont = n => n + " de " + NOTA_MAX + " caracteres (los saltos de renglón cuentan como uno).";
 const bioB = b => String(b && b.bio || "").replace(/\r/g,"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim().slice(0,BIO_MAX);
 const ESTADOS = {disp:"Disponible",vac:"De vacaciones",grab:"Grabando disco",inac:"Inactiva",busca:"Buscando músico"};
 const INSTR = ["Voz","Guitarra","Bajo","Batería","Teclados","Vientos","Percusión","DJ / Máquinas"];
@@ -954,10 +962,11 @@ function vFecha(f){
     ${INV && vigente(f) && !f.cancelada ? `<p class="aviso">Sólo ver: estás de visita como Invitad@. Para ${f.tipo==="cerrada" ? "participar" : "postularte"}, ingresá con la cuenta de tu banda.</p>` : ""}
     ${sv && vigente(f) && !INV ? `<p class="aviso">Sólo ver: esta fecha es de ${esc(f.zona)}, fuera de tu <b>Busco en</b>. Para ${f.tipo==="cerrada" ? "participar" : "postularte"}, sumá esa zona en Busco en.</p>` : ""}
     <div class="sec"><h2>Grilla</h2>
-      ${f.grilla.map(g=>{ const bb = g.id && (g.id===m.id ? m : band(g.id)), gt = bb ? (g.id===f.org ? genPropF(f, bb) : bb.generos).join(" · ") : "";   // v0.3.8: géneros (los de quien organiza, sin los omitidos)
+      ${f.grilla.map(g=>{ const bb = g.id && (g.id===m.id ? m : band(g.id)), gt = bb ? genPropF(f, bb).join(" · ") : "";   // v0.3.8: géneros sin los omitidos (v0.4.5: de cada banda)
         const nm = esc(nombreG(g)) + tribH(bb, f) + (gt ? `<small class="gG">${esc(gt)}</small>` : "");   // v0.4.4: Tributo / Homenaje a…
         return g.id&&g.id!==m.id&&band(g.id)?`<button class="kv lk" data-det="${g.id}"><span>${nm}</span><b>${g.id===f.org?"organiza ":""}›</b></button>`:`<div class="kv"><span>${nm}</span><b>${g.id===f.org?"organiza":""}</b></div>`; }).join("")}
       ${Array.from({length:f.libres},()=>`<div class="kv libre"><span>Lugar libre</span><b>¿tu banda?</b></div>`).join("")}</div>
+    ${(soy || estoy) && !INV && vigente(f) && !f.cancelada && m.generos.length > 1 ? `<div class="sec"><h2>Géneros de tu banda en esta fecha</h2><p class="s" style="margin:0 0 10px">Son los de <b>Mi banda → Lo básico</b>. Tocá un género para omitirlo <b>solo en esta fecha</b> (tu perfil no cambia; al menos uno queda). Así se ven en la Grilla.</p><div class="chips">${m.generos.map(g=>`<button class="chip ${genOmBF(f, m.id).includes(g)?"":"on"}" data-gob="${esc(g)}" ${ocup}>${esc(g)}</button>`).join("")}</div></div>` : ""}
     ${f.tipo!=="cerrada"?`<div class="sec"><h2>Qué buscan</h2><div class="tags" style="margin-bottom:8px">${f.generos.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div>
       ${f.pub?`<div class="kv"><span>Público esperado</span><b>~${f.pub} personas</b></div>`:""}
       ${f.ticket?`<div class="kv"><span>Ticket</span><b>${fmt$(f.ticket)}</b></div>`:""}
@@ -966,7 +975,7 @@ function vFecha(f){
     ${f.equipo.length?`<div class="sec"><h2>Equipos que hay en el lugar</h2><div class="tags">${f.equipo.map(k=>`<span class="tag">${esc(eqN(k))}</span>`).join("")}</div></div>`:""}
     ${secLugar(f)}
     <div class="sec"><h2>Menores de edad</h2><p style="margin:0">${esc(menTxt(f.menores))}</p></div>
-    ${f.nota?`<div class="sec"><h2>Nota</h2><p style="margin:0">${esc(f.nota)}</p></div>`:""}
+    ${f.nota?`<div class="sec"><h2>Nota</h2><p style="margin:0;white-space:pre-line;overflow-wrap:anywhere">${esc(f.nota)}</p></div>`:""}
     ${soy&&f.post.length&&!f.cancelada?`<div class="sec"><h2>Se postularon (${f.post.length})</h2>${f.post.map(id=>`<div class="mini"><div class="bd">${esc((band(id)||{nombre:"Banda"}).nombre)}</div>${band(id)?`<button class="btn sm" data-det="${id}">Ver</button>`:""}<button class="btn sm" data-descartar="${id}" ${ocup}>Descartar</button><button class="btn sm pri" data-sumar="${id}" ${f.libres&&!ocup?"":"disabled"}>Sumar</button></div>`).join("")}</div>`:""}
     ${real && ADMIN && !soy ? `<div class="sec"><h2>Administración</h2><p class="s" style="margin:0 0 10px">Podés quitar esta fecha aunque tenga bandas confirmadas. Antes te muestro a quién afecta y te pido confirmación.</p><button class="btn sm" data-act="quitarFA">Quitar publicación (administración)</button></div>` : ""}
     <div class="sec"><h2>Organiza</h2><button class="kv lk" data-det="${o.id}" ${soy?"disabled":""}><span>${esc(o.nombre)}${soy?" (vos)":""}</span><b>${soy?"":"›"}</b></button></div>
@@ -1066,6 +1075,27 @@ function calVerVinculo(){
   if(r.bottom > lim) scrollBy({top: r.bottom - lim, behavior: "smooth"});
 }
 /* Cancelar la fecha (solo quien organiza): queda publicada con "cancelada" (hora del servidor), sin postulaciones. */
+/* v0.4.5: omitir o volver a sumar un género propio en la fecha, desde la fecha misma. Quien organiza guarda en genOm
+   (igual que en Editar); cada banda de la grilla, solo su entrada de genOmB (las reglas no la dejan tocar nada más). */
+async function genOmBTog(g){
+  const f = S.fechas.find(x=>x.id===V.fecha), m = me(); if(!f || !m || INV || POSTING.has(f.id)) return;
+  const soy = f.org===m.id; if(!soy && !f.grilla.some(x=>x.id===m.id)) return;
+  if(!vigente(f) || f.cancelada || !m.generos.includes(g)) return;
+  const ant = genOmBF(f, m.id), om = (ant.includes(g) ? ant.filter(x=>x!==g) : ant.concat(g)).filter(x=>m.generos.includes(x)).slice(0,16);
+  if(om.length >= m.generos.length) return toast("Dejá al menos un género de tu banda en la fecha");
+  if(MODO==="real"){
+    const F = FB.F, ref = F.doc(FB.db, "fechas", f.id);
+    POSTING.add(f.id); render();
+    try{
+      if(soy) await F.updateDoc(ref, {genOm: om, actualizada: F.serverTimestamp()});
+      else await F.updateDoc(ref, {["genOmB." + m.id]: om.length ? om : F.deleteField()});
+    }catch(e){ console.error(e); toast(errTxt(e)); POSTING.delete(f.id); render(); return; }
+    POSTING.delete(f.id);
+  }
+  if(soy) f.genOm = om; else { f.genOmB = Object.assign({}, f.genOmB); if(om.length) f.genOmB[m.id] = om; else delete f.genOmB[m.id]; }
+  if(MODO!=="real") save();
+  toast(om.includes(g) ? g + ": se omite en esta fecha" : g + ": vuelve a esta fecha"); render();
+}
 async function cancelarF(t){
   const f = S.fechas.find(x=>x.id===V.fecha); if(!f || f.org!==S.me || !vigente(f) || POSTING.has(f.id)) return;
   if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Seguro? Tocá de nuevo"; return; }
@@ -1117,7 +1147,7 @@ async function reactivarF(t){
 function reusoDe(f){
   const m = me(), l = f.loc && loc(f.loc);
   return {tipo:f.tipo, fecha:"", hora:f.hora, zona:f.zona, local:f.local, loc: l && !l.oculto ? f.loc : "", menores:Object.assign({}, f.menores),
-    libres: f.tipo==="cerrada" ? 1 : Math.max(1, f.libres||1), generos:f.generos.slice(), genOm: f.org===m.id ? genOmF(f).slice() : [], pub:f.pub, ticket:f.ticket, arr:f.arr, equipo:f.equipo.slice(), nota:f.nota,   // genOm: v0.3.8 (son de quien organiza)
+    libres: f.tipo==="cerrada" ? 1 : Math.max(1, f.libres||1), generos:f.generos.slice(), genOm: genOmBF(f, m.id).slice(), pub:f.pub, ticket:f.ticket, arr:f.arr, equipo:f.equipo.slice(), nota:f.nota,   // genOm: v0.3.8 (v0.4.5: los que omitía la banda que reutiliza)
     grilla:[{id:m.id}, ...f.grilla.filter(g=>!(g.id && g.id===m.id))]};
 }
 /* ---------- v0.3.0 / v0.3.1: texto para compartir una fecha (formato WhatsApp: *negrita*, _itálica_) ----------
@@ -1338,6 +1368,7 @@ function asegurar(){
       f.loc = l ? l.id : "";
     }
     if(!Array.isArray(f.genOm)) f.genOm = [];   // v0.3.8
+    f.genOmB = genOmBDe(f.genOmB);   // v0.4.5
     zonaViva(f);   // v0.3.8
   });
 }
@@ -1462,7 +1493,8 @@ function formPublicar(ed, tpl){   // v0.3.1: tpl = fecha que se reutiliza
     <div class="two"><div><label class="f">Público esperado</label><input type="number" id="nP" placeholder="100" value="${num(e.pub)}"></div><div><label class="f">Ticket ($, 0 = Entrada libre)</label><input type="number" id="nT" min="${TICKET.min}" max="${TICKET.max}" step="${TICKET.paso}" placeholder="5000" value="${ed || tpl ? e.ticket : ""}"></div></div>
     <div id="boxArr" ${cerr?"hidden":""}><label class="f">Arreglo (% de la puerta para las bandas)</label><input type="number" id="nA" placeholder="70" value="${num(e.arr)}"></div>
     <div id="boxEqF">${eqFechaH(selLoc, e.equipo)}</div>
-    <label class="f">Nota</label><textarea id="nNo" class="autoal" rows="1" maxlength="200" placeholder="Algo más que convenga saber">${esc(e.nota)}</textarea>
+    <label class="f" for="nNo">Nota</label><textarea id="nNo" class="autoal nl" rows="1" maxlength="${NOTA_MAX}" placeholder="Algo más que convenga saber">${esc(e.nota)}</textarea>
+    <p class="note" id="nNoN" data-max="${NOTA_MAX}">${notaCont((e.nota||"").length)}</p>
     <div class="acts" style="margin-top:24px"><button class="btn" data-act="back">Cancelar</button><button class="btn pri" data-act="publicarF">${ed ? "Guardar cambios" : "Publicar"}</button></div>`;
 }
 /* v0.0.18: marca "Cambió" (día, hora o lugar). La ven las bandas anotadas (en la grilla o postuladas) en la lista hasta que
@@ -1819,7 +1851,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov","fotoOc","genTribT","bio"]);   // genTribT/bio: v0.4.4 · fotoOc: v0.3.3 · genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "38";
+const REGLAS_VER = "39";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -2182,6 +2214,7 @@ function fechaDe(id, d){
     grilla: (Array.isArray(d.grilla) ? d.grilla : []).filter(g=>g && (typeof g.id==="string" || typeof g.nombre==="string")).map(g=>g.id ? {id:g.id} : {nombre:g.nombre}),
     generos: (Array.isArray(d.generos) ? d.generos : []).filter(g=>typeof g==="string"),
     genOm: (Array.isArray(d.genOm) ? d.genOm : []).filter(g=>typeof g==="string").slice(0,16),   // v0.3.8
+    genOmB: genOmBDe(d.genOmB),   // v0.4.5
     equipo: Array.isArray(d.equipo) ? d.equipo : [], nota: String(d.nota||""), post: [], cambio: cambioDe(d.cambio), cancelada: d.cancelada ? (d.cancelada.toMillis ? d.cancelada.toMillis() : (+d.cancelada || Date.now())) : 0,
     menores: d.menores && MENORES[d.menores.t] ? {t:d.menores.t, h:entre(d.menores.h, 0, 23)} : {t:"ne", h:22}};
   normEqFecha(f);
@@ -2255,7 +2288,7 @@ async function publicarFecha(t){
   const f = {id: ed ? ed.id : "f"+Date.now(), tipo, org:b.id, fecha:fe, hora:($("#nH").value.trim()||"21:00").slice(0,10), zona, local:tl, loc:l?l.id:"", lugar:nom, lugarD:null,
     grilla:[{id:b.id}, ...sumadas, ...otras.map(n=>({nombre:n}))], libres: tipo==="cerrada" ? 0 : entre($("#nN").value||1, 1, 6), generos:gs, genOm:om,
     pub:entre($("#nP").value, 0, 100000), ticket:avisoT($("#nT").value, TICKET), arr: tipo==="cerrada" ? 0 : entre($("#nA").value, 0, 100),
-    equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe).slice(0, EQF_MAX), nota:$("#nNo").value.trim().slice(0,200),
+    equipo:[...document.querySelectorAll("[data-fe].on")].map(x=>x.dataset.fe).slice(0, EQF_MAX), nota:notaF($("#nNo").value),
     menores:{t:$("#nMe").value, h:entre($("#nMh").value||22, 0, 23)}, post: ed ? ed.post : [], cambio: ed ? ed.cambio : null};
   // Qué cambió para las bandas anotadas (día, hora, lugar). Un local nuevo siempre es otro lugar.
   const lugarCambio = () => (lv==="nuevo" && !dup && !l) ? !viejoMismo(ed, nom, zona) : (f.loc || ed.loc) ? f.loc!==ed.loc : !mismoNom(f.lugar, ed.lugar);
@@ -4679,7 +4712,7 @@ async function cargarInv(u){
   guardado = "ok";
 }
 /* Después de cada pantalla: saca los botones que escriben y deja "Ingresar con tu banda" abajo. */
-const INV_FUERA = ['[data-paso]','[data-like]','[data-pubf]','[data-segf="mias"]','a[href^="https://wa.me/"]'].concat(
+const INV_FUERA = ['[data-paso]','[data-like]','[data-pubf]','[data-segf="mias"]','a[href^="https://wa.me/"]','[data-gob]'].concat(
   ["nuevoLocal","editLocal","histLocal","editBL","exp","reportar","postular","editarF","cancelarF","borrarF","quitarFNo","quitarFA","reactivarF","reusarF","linkPre","editPre","borrarPre"].map(a=>`[data-act="${a}"]`)).join(",");
 function invLimpiar(){
   ["#main","#actin"].forEach(r=>{ const el = $(r); if(el) el.querySelectorAll(INV_FUERA).forEach(x=>x.remove()); });
@@ -5354,6 +5387,7 @@ document.addEventListener("click", e=>{
   if(d.zsel && V.zonas){ tog(V.zSel, d.zsel); return vZonas(); }
   if(d.cmes || d.cdia) return calClick(d);   // v0.1.0
   if(d.act==="cancelarF"){ e.preventDefault(); return cancelarF(t); }
+  if(d.gob!==undefined){ e.preventDefault(); return genOmBTog(d.gob); }   // v0.4.5
   if(d.tab){ tab=d.tab; V={detalle:null,paso:null,fecha:null}; render(); scrollTo(0,0); }
   else if(d.fecha){ V.fecha=d.fecha; render(); scrollTo(0,0); }
   else if(d.loc){ V.local=d.loc; V.detalle=null; render(); scrollTo(0,0); }
@@ -5461,14 +5495,15 @@ document.addEventListener("click", e=>{
   const t = e.target.closest("[data-tab]");
   if(t && S && t.dataset.tab!==tab){ if(ATRAS.pila[ATRAS.pila.length-1]!==tab) ATRAS.pila.push(tab); if(ATRAS.pila.length>12) ATRAS.pila.shift(); }
   const c = e.target.closest(".chip");
-  if(c){ if(c.closest("#shin")) ATRAS.sucioH = true; else if(c.closest("#main")) ATRAS.sucioM = true; }
+  if(c && c.dataset.gob===undefined){ if(c.closest("#shin")) ATRAS.sucioH = true; else if(c.closest("#main")) ATRAS.sucioM = true; }   // v0.4.5: los géneros de la fecha se guardan al tocar
   ATRAS.saliendo = false; armarAtras();
 }, true);
 /* v0.2.11: campos que crecen hacia abajo al escribir (siguen siendo de una sola línea de datos: Enter no corta y los saltos pegados pasan a espacio). */
-function autoAl(el){ if(!el || !el.classList || !el.classList.contains("autoal")) return; if(/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, " "); el.style.height = "auto"; el.style.height = (el.scrollHeight + 2) + "px"; }
+function autoAl(el){ if(!el || !el.classList || !el.classList.contains("autoal")) return; if(!el.classList.contains("nl") && /[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, " ");   // v0.4.5: .nl = admite saltos de renglón
+  if(el.id==="nNo"){ const n = $("#nNoN"); if(n) n.textContent = notaCont(el.value.length); } el.style.height = "auto"; el.style.height = (el.scrollHeight + 2) + "px"; }
 document.addEventListener("input", e=>autoAl(e.target));
 document.addEventListener("focusin", e=>autoAl(e.target));
-document.addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.classList && e.target.classList.contains("autoal")) e.preventDefault(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.classList && e.target.classList.contains("autoal") && !e.target.classList.contains("nl")) e.preventDefault(); });
 document.addEventListener("input", e=>{ const el = e.target; if(!el.closest) return; if(el.closest("#shin")) ATRAS.sucioH = true; else if(el.closest("#main")) ATRAS.sucioM = true; }, true);
 function preguntar(txt, no, si, fn){
   cerrarPreg(false);

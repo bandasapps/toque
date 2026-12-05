@@ -96,6 +96,9 @@ rules_version = '2';
 // reglasVer pasa a 37.
 // v0.4.4: la banda puede guardar genTribT ('hom' = Homenaje; si no está, es Tributo) y bio (descripción larga, hasta 1500
 // caracteres; opcionales). reglasVer pasa a 38.
+// v0.4.5: genOmB en fechas (mapa uid -> géneros propios que esa banda de la grilla omite en la fecha). Lo escribe solo
+// cada banda de la grilla que no organiza, y solo su propia entrada; quien organiza no lo puede cambiar (sigue con genOm
+// para los suyos) y al crear la fecha no va. reglasVer pasa a 39.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -159,7 +162,7 @@ service cloud.firestore {
         && d.actualizada == request.time;
     }
     function fechaValida(d) {
-      return d.keys().hasOnly(['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio','cancelada','genOm'])
+      return d.keys().hasOnly(['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio','cancelada','genOm','genOmB'])
         && d.keys().hasAll(['org','tipo','fecha','hora','zona','local','lugar','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada'])
         && d.org == request.auth.uid
         && d.tipo in ['busca','incompleta','cerrada']
@@ -176,6 +179,7 @@ service cloud.firestore {
         && d.arr is int && d.arr >= 0 && d.arr <= 100
         && d.equipo is list && d.equipo.size() <= 20
         && (!('genOm' in d) || (d.genOm is list && d.genOm.size() <= 16))
+        && (!('genOmB' in d) || (d.genOmB is map && d.genOmB.size() <= 14))
         && (!('lugarD' in d) || (d.lugarD is map && d.lugarD.keys().hasOnly(['ig','carta','comida','acceso','bano'])
             && texto(d.lugarD.get('ig', ''), 60) && texto(d.lugarD.get('carta', ''), 300)))
         && (!('loc' in d) || d.loc == ''
@@ -356,9 +360,11 @@ service cloud.firestore {
     match /fechas/{fid} {
       allow read: if verPublico();
       allow create: if ingresado() && exists(/databases/$(database)/documents/bandas/$(request.auth.uid))
-                    && fechaValida(request.resource.data) && request.resource.data.creada == request.time;
+                    && fechaValida(request.resource.data) && request.resource.data.creada == request.time
+                    && !('genOmB' in request.resource.data);
       allow update: if ingresado() && resource.data.org == request.auth.uid
                     && fechaValida(request.resource.data) && request.resource.data.creada == resource.data.creada
+                    && request.resource.data.get('genOmB', {}) == resource.data.get('genOmB', {})
                     && (('cancelada' in resource.data) ? request.resource.data.get('cancelada', null) == resource.data.cancelada
                         : (!('cancelada' in request.resource.data) || request.resource.data.cancelada == request.time));
       // v0.3.1: Volver a Activar una fecha pasada o cancelada: quien organiza, una banda de la grilla o un administrador.
@@ -373,6 +379,16 @@ service cloud.firestore {
                         && request.resource.data.cambio.c.size() >= 1 && request.resource.data.cambio.c.size() <= 3
                         && request.resource.data.cambio.c.hasOnly(['dia','hora','lugar']) && request.resource.data.cambio.t is timestamp))
                     && request.resource.data.actualizada == request.time;
+      // v0.4.5: cada banda de la grilla (que no organiza) omite sus propios géneros en esta fecha: solo su entrada de genOmB.
+      allow update: if ingresado() && resource.data.org != request.auth.uid
+                    && {'id': request.auth.uid} in resource.data.grilla
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['genOmB'])
+                    && request.resource.data.genOmB is map && request.resource.data.genOmB.size() <= 14
+                    && request.resource.data.genOmB.diff(resource.data.get('genOmB', {})).affectedKeys().hasOnly([request.auth.uid])
+                    && (!(request.auth.uid in request.resource.data.genOmB)
+                        || (request.resource.data.genOmB[request.auth.uid] is list
+                            && request.resource.data.genOmB[request.auth.uid].size() >= 1
+                            && request.resource.data.genOmB[request.auth.uid].size() <= 16));
       // v0.1.3: quien organiza, solo si no hay bandas confirmadas (grilla = su banda); un administrador, siempre.
       allow delete: if (ingresado() && resource.data.org == request.auth.uid && resource.data.grilla.size() <= 1) || esAdmin();
     }
@@ -476,7 +492,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '38';
+      allow get: if verPublico() && v == '39';
     }
     // v0.4.0: respaldos (copias antes de cambiar Configuraciones o importar locales). Solo la administración.
     match /respaldos/{rid} {

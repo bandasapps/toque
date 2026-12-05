@@ -71,9 +71,19 @@ function check(before, after, ops){
       if("cancelada" in nv || !/^\d{4}-\d{2}-\d{2}$/.test(nv.fecha) || typeof nv.hora!=="string" || nv.hora.length>10) throw perm("reactivar: datos");
       continue;
     }
+    // v0.4.5: una banda de la grilla (que no organiza) cambia solo su entrada de genOmB
+    if(col==="fechas" && o.op==="update" && old && old.org!==uid && camF.length && camF.every(k=>k==="genOmB")){
+      if(window.__REGLAS_VIEJAS) throw perm("genOmB (reglas viejas)");
+      if(!(old.grilla||[]).some(g=>g.id===uid)) throw perm("genOmB: no es de la grilla");
+      const a = old.genOmB||{}, b = nv.genOmB||{}, ks = Object.keys(Object.assign({}, a, b)).filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
+      if(ks.some(k=>k!==uid)) throw perm("genOmB ajeno");
+      if(b[uid]!==undefined && (!Array.isArray(b[uid]) || !b[uid].length || b[uid].length > 16)) throw perm("genOmB datos");
+      continue;
+    }
     if(col==="fechas" && o.op!=="delete"){
       if(nv.org!==uid) throw perm("fecha org");
-      const allowed = ['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio'].concat(window.__REGLAS_VIEJAS ? [] : ['cancelada','genOm']);   // genOm: v0.3.8
+      if(old ? JSON.stringify(old.genOmB||{})!==JSON.stringify(nv.genOmB||{}) : nv.genOmB!==undefined) throw perm("genOmB por quien organiza");   // v0.4.5
+      const allowed = ['org','tipo','fecha','hora','zona','local','lugar','loc','lugarD','menores','grilla','libres','generos','pub','ticket','arr','equipo','nota','creada','actualizada','cambio'].concat(window.__REGLAS_VIEJAS ? [] : ['cancelada','genOm','genOmB']);   // genOm: v0.3.8
       if(nv.genOm!==undefined && (!Array.isArray(nv.genOm) || nv.genOm.length > 16)) throw perm("fecha genOm");
       for(const k in nv) if(!allowed.includes(k)) throw perm("fecha campo " + k);
       if(old && old.cancelada && JSON.stringify(nv.cancelada)!==JSON.stringify(old.cancelada)) throw perm("descancelar");
@@ -169,9 +179,12 @@ function check(before, after, ops){
       if(old || !c || c.tok!==nv.tok || nv.uid!==uid || before["bandas/" + uid] || !after["bandas/" + uid] || after["pre/" + id]) throw perm("reclamo"); }
   }
 }
+// v0.4.5: update con "campo.subcampo" (y deleteField adentro)
+function dots(base, d){ const r = Object.assign({}, base); for(const k in d){ const i = k.indexOf("."); if(i < 0){ r[k] = d[k]; continue; }
+  const a = k.slice(0, i), b = k.slice(i + 1), m = Object.assign({}, r[a] || {}); if(d[k]===DEL) delete m[b]; else m[b] = d[k]; r[a] = m; } return r; }
 function apply(ops){ const before = load(), after = JSON.parse(JSON.stringify(before)), now = Date.now();
   for(const o of ops){ if(o.op==="set") after[o.path] = sinDel(o.merge ? Object.assign({}, after[o.path]||{}, fill(o.d, now)) : fill(o.d, now));
-    else if(o.op==="update"){ if(!after[o.path]) { const e = new Error("not-found"); e.code = "not-found"; throw e; } after[o.path] = sinDel(Object.assign({}, after[o.path], fill(o.d, now))); }
+    else if(o.op==="update"){ if(!after[o.path]) { const e = new Error("not-found"); e.code = "not-found"; throw e; } after[o.path] = sinDel(dots(after[o.path], fill(o.d, now))); }
     else if(o.op==="delete") delete after[o.path]; }
   if(window.__FAIL) { const e = window.__FAIL; window.__FAIL = null; throw e; }
   check(before, after, ops); store(after); window.__WRITES.push(...ops.map(o=>o.op + " " + o.path)); }
