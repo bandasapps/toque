@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.4.2">
+<meta name="app-version" content="v0.4.3">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -267,6 +267,14 @@
   .tpl-ta{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.4;min-height:220px}
   .tplv{display:flex;flex-wrap:wrap;gap:6px}.tplv .pill{padding:5px 10px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
   .cf-pre.tpl-pv{cursor:default;max-height:40vh}
+  .tpld-box{margin:8px 0}.tpld-box>summary{cursor:pointer;font-size:14px;padding:4px 0}
+  .tpld-l{display:flex;flex-direction:column;gap:4px;max-height:42vh;overflow:auto;padding-right:2px}
+  .tpld{display:block;text-align:left;background:transparent;border:1px solid var(--line);border-radius:10px;padding:6px 10px;color:inherit;font:inherit;cursor:pointer;line-height:1.35}
+  .tpld:hover,.tpld:focus-visible{border-color:var(--acc)}
+  .tpld-v{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:var(--acc);font-weight:600;margin-right:8px}
+  .tpld-d{font-size:13px}.tpld-e{display:block;font-size:12px;opacity:.8;word-break:break-word;margin-top:2px}.tpld-e b{font-weight:600}
+  .tplt{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px}
+  .tpl-tg{min-height:0;width:100%;box-sizing:border-box}
   .cf-pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45;max-height:52vh;overflow:auto;margin:0 0 10px;cursor:text;border:1px solid transparent}
   .cf-pre:hover{border-color:var(--line)}
   .cf-ta{display:block;width:100%;box-sizing:border-box;min-height:46vh;max-height:52vh;resize:vertical;font-size:15px;line-height:1.45;padding:12px 14px;margin:0 0 10px;border-radius:12px;font-family:inherit}
@@ -785,14 +793,17 @@ const avisoT = (v, t) => { if(v==="" || v===null || v===undefined) return redT(v
    (Administración → Configuraciones → Plantillas de texto, o "Plantilla (Admin)" en Compartir y en Crear publicación).
    Se guardan en config/general.tpl = {cf, ig} (solo las que difieren de fábrica). {variable} = dato de la fecha;
    [[ … ]] = se quita si alguna variable de adentro queda vacía (y si el renglón queda vacío, se quita entero).
-   Los valores de fábrica arman exactamente el texto de la v0.4.0. */
-const TPL_MAX = 3000;
+   Los valores de fábrica arman exactamente el texto de la v0.4.0.
+   v0.4.3: igT = de qué se arman los tags de {hashtags} en el texto del posteo ({generos} {zona} {barrio}… y tags fijos),
+   hasta 300 caracteres; de fábrica = los mismos tags de la v0.4.1. */
+const TPL_MAX = 3000, TPL_MAXT = 300;
 const TPL0 = {
   cf: "·\n📢 Próximo *toque*\n▶️· *{cuando}*[[ en *{donde}*]]\n\n\n{bandas}\n\n\n📆· *{cuando}*\n\n🔊· en {lugar_may}\n[[{instagram_local}]]\n[[\n📍 {direccion}]]\n\n{mapa}\n[[\n({barrio_zona})]]\n\n\n\n_{url}_\n·",
-  ig: "🎸 Próximo toque[[ · {grilla_en_armado}]]\n📅 {fecha_larga}[[ · {hora}]]\n📍 {en_lugar}[[ ({ig_local})]]\n[[{direccion}]]\n🎟️ {entradas}\n[[👥 {menores}]]\n\nGrilla:\n{grilla}\n[[• {faltan}]]\n\n{hashtags}\nArmada en TOQUE · {url}"
+  ig: "🎸 Próximo toque[[ · {grilla_en_armado}]]\n📅 {fecha_larga}[[ · {hora}]]\n📍 {en_lugar}[[ ({ig_local})]]\n[[{direccion}]]\n🎟️ {entradas}\n[[👥 {menores}]]\n\nGrilla:\n{grilla}\n[[• {faltan}]]\n\n{hashtags}\nArmada en TOQUE · {url}",
+  igT: "{generos} {zona} #musicaenvivo #toque #toqueok {barrio}"
 };
 const TPL = Object.assign({}, TPL0);
-function aplicarTpl(t){ Object.assign(TPL, TPL0); if(t && typeof t==="object") ["cf","ig"].forEach(k=>{ if(typeof t[k]==="string" && t[k].trim()) TPL[k] = t[k].slice(0, TPL_MAX); }); }
+function aplicarTpl(t){ Object.assign(TPL, TPL0); if(t && typeof t==="object") ["cf","ig","igT"].forEach(k=>{ if(typeof t[k]==="string" && t[k].trim()) TPL[k] = t[k].slice(0, k==="igT" ? TPL_MAXT : TPL_MAX); }); }
 /* Arma el texto: primero decide los bloques [[ ]] (con la plantilla sin reemplazar), después reemplaza todo de una vez. */
 function tplArmar(t, vars){
   const SEN = "\u0001", tiene = k => Object.prototype.hasOwnProperty.call(vars, k);
@@ -1775,7 +1786,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov","fotoOc"]);   // fotoOc: v0.3.3 · genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "36";
+const REGLAS_VER = "37";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -2913,7 +2924,7 @@ function pintarAdmin(){
     <div class="mini"><div class="bd">Zonas<div class="note">${ZONAS.length} zona${ZONAS.length!==1?"s":""}: ${esc(ZONAS.map(z=>z + ((ZONA_AL[z]||[]).length ? " (+" + ZONA_AL[z].length + ")" : "")).join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgZ">Editar</button></div>
     <div class="mini"><div class="bd">Sub-zonas (barrios)<div class="note">${SUBZ.l.length} en el catálogo · ${SUBZ.x.length} descartada${SUBZ.x.length!==1?"s":""}${OTRAS.est==="ok" && sueltasSZ().length ? " · <b>" + sueltasSZ().length + " sin revisar</b>" : ""}</div></div><button class="btn sm" data-act="hojaCfgSZ">Editar</button></div>
     <div class="mini"><div class="bd">Aviso a la banda oculta<div class="note">${OC_AVISO ? "Sí: la banda ve “Banda oculta” en Mi banda" : "No: se oculta sin que la banda se entere"}</div></div><button class="btn sm" data-act="hojaCfgO">Editar</button></div>
-    ${Object.keys(TPL_N).map(k=>`<div class="mini"><div class="bd">Plantilla: ${esc(TPL_N[k])}<div class="note">${TPL[k]===TPL0[k] ? "De fábrica" : "Personalizada"} · el texto inicial de cada fecha (después se puede editar en cada una)</div></div><button class="btn sm" data-act="hojaTpl" data-k="${k}">Editar</button></div>`).join("")}
+    ${Object.keys(TPL_N).map(k=>`<div class="mini"><div class="bd">Plantilla: ${esc(TPL_N[k])}<div class="note">${TPL[k]===TPL0[k] ? "De fábrica" : "Personalizada"}${k==="ig" ? " · tags " + (TPL.igT===TPL0.igT ? "de fábrica" : "personalizados") : ""} · el texto inicial de cada fecha (después se puede editar en cada una)</div></div><button class="btn sm" data-act="hojaTpl" data-k="${k}">Editar</button></div>`).join("")}
     <p class="note" style="margin:8px 0 0">${CONFIG ? "Valen para todas las bandas: cada una los toma al entrar a la app." : "Hoy rigen los valores de fábrica. Lo que guardes vale para todas las bandas (cada una lo toma al entrar a la app)."}</p></div>`;
   h += `<div class="sec"><h2>Administradores</h2>${ADM.est!=="ok" ? `<p class="note" style="margin:0">${ADM.est==="error" ? "No se pudo traer la lista." : "Buscando…"}</p>`
     : ADM.admins.map(a=>`<div class="mini"><div class="bd">${esc(a.id===S.me ? (me().nombre || "Tu cuenta") + " (vos)" : (band(a.id)||{}).nombre || a.nombre || "Cuenta sin banda")}</div>${a.id===S.me ? "" : `<button class="x" data-act="quitarAdm" data-id="${a.id}" title="Quitar" aria-label="Quitar">✕</button>`}</div>`).join("")}
@@ -3252,6 +3263,24 @@ const TPL_V = {
     grilla:"• banda @instagram, una por renglón", bandas_linea:"bandas en un renglón (A + B)", faltan:"+ N bandas a confirmar", grilla_en_armado:"“grilla en armado” si la grilla está incompleta",
     tipo:"tipo de fecha (Próximo toque…)", generos:"géneros (Rock · Pop)", hashtags:"tags (géneros, zona, #musicaenvivo, #toque, #toqueok, #Barrio)", url:"link de TOQUE"}
 };
+/* v0.4.3: ejemplos fijos del diccionario de variables (se usan si la fecha de la vista previa no tiene ese dato). */
+const TPL_EJ = {
+  cf: {cuando:"sáb, 12 dic 21.00 hs", dia:"sáb, 12 dic", hora:"21.00 hs", donde:"Villa Crespo", barrio:"Villa Crespo", zona:"CABA", tipo:"Próximo toque",
+    bandas:"*Los Ruidos*⏎+⏎*La Siesta*", bandas_linea:"Los Ruidos + La Siesta", lugar:"El Galpón", lugar_may:"EL GALPÓN", instagram_local:"https://www.instagram.com/elgalpon",
+    direccion:"Av. Corrientes 1234, Villa Crespo, CABA", mapa:"https://maps.app.goo.gl/…", link_maps:"https://maps.app.goo.gl/…", barrio_zona:"*Villa Crespo* - CABA",
+    entradas:"Entradas a $5.000", url:"https://bandasapps.github.io/toque/?fecha=…", url_toque:"https://bandasapps.github.io/toque/"},
+  ig: {fecha_larga:"Sábado 12 de diciembre", dia:"sáb, 12 dic", hora:"21.00 hs", en_lugar:"en El Galpón", lugar:"El Galpón", ig_local:"@elgalpon",
+    direccion:"Av. Corrientes 1234, Villa Crespo, CABA", barrio:"Villa Crespo", zona:"CABA", entradas:"Entradas a $5.000", menores:"Menores acompañados a toda hora",
+    grilla:"• Los Ruidos @losruidos⏎• La Siesta", bandas_linea:"Los Ruidos + La Siesta", faltan:"+ 1 banda a confirmar", grilla_en_armado:"grilla en armado",
+    tipo:"Próximo toque", generos:"Rock · Pop", hashtags:"#rock #pop #caba #musicaenvivo #toque #toqueok #VillaCrespo", url:"https://bandasapps.github.io/toque/"},
+  tg: {generos:"#rock #pop", zona:"#caba", barrio:"#VillaCrespo", lugar:"#ElGalpon", bandas:"#LosRuidos #LaSiesta", tipo:"#ProximoToque"}
+};
+/* Valor de ejemplo para el diccionario: el de la fecha de la vista previa (en un renglón, recortado) o el fijo. */
+const tplEjTxt = v => { const t = String(Array.isArray(v) ? v.filter(Boolean).join(" ") : v==null ? "" : v).replace(/\n/g, "⏎").trim(); return t.length > 90 ? t.slice(0, 88) + "…" : t; };
+function tplDicc(defs, vals, ejs, act){
+  return Object.entries(defs).map(([v,d])=>{ const r = vals ? tplEjTxt(vals[v]) : "", e = r || ejs[v] || "";
+    return `<button class="tpld" data-act="${act}" data-v="${v}"><span class="tpld-v">{${v}}</span><span class="tpld-d">${esc(d)}</span><span class="tpld-e">Ej.: <b>${esc(e)}</b>${vals && !r ? " <i>(en esta fecha, vacío)</i>" : ""}</span></button>`; }).join("");
+}
 let TPLE = {k:"cf", f:null, luego:null};
 function tplFechaEj(){ const L = (S && S.fechas || []).filter(f=>!f.cancelada); return L.find(f=>vigente(f) && f.loc) || L.find(vigente) || L[0] || null; }
 const tplPares = t => (t.match(/\[\[/g)||[]).length === (t.match(/\]\]/g)||[]).length;
@@ -3261,13 +3290,19 @@ function hojaTpl(k, f, luego){
     <p class="note" style="margin-top:-6px">Es el texto con el que arranca cada fecha en <b>${k==="cf" ? "Compartir la Fecha" : "Crear publicación → Texto del posteo"}</b>; en cada fecha se sigue pudiendo editar como siempre. Vale para todas las bandas.</p>
     <textarea id="tplTa" rows="12" maxlength="${TPL_MAX}" spellcheck="false" aria-label="Plantilla" class="tpl-ta">${esc(TPL[k])}</textarea>
     <p class="note" id="tplAv" style="margin:4px 0 0"></p>
-    <p class="note" style="margin:8px 0 6px"><b>Variables</b> (tocá una para sumarla donde está el cursor):</p>
-    <div class="tplv">${Object.entries(TPL_V[k]).map(([v,d])=>`<button class="pill" data-act="tplIns" data-v="${v}" title="${esc(d)}">{${v}}</button>`).join("")}</div>
+    <details class="tpld-box" open><summary><b>Diccionario de variables</b> (tocá una para sumarla donde está el cursor)</summary>
+      <p class="note" style="margin:4px 0 6px">${TPLE.f ? "Los ejemplos son los datos de la fecha de la vista previa; si esa fecha no tiene el dato, va un ejemplo inventado." : "Ejemplos inventados (no hay fechas cargadas)."}</p>
+      <div class="tpld-l" id="tplDic"></div></details>
+    ${k==="ig" ? `<div class="tplt"><p class="note" style="margin:0 0 4px"><b>Tags de {hashtags}</b>: de qué se arman. Usá variables de tags (abajo), tags fijos con <b>#</b> (#musicaenvivo) o palabras (se les pone # solo: <b>Villa Crespo</b> → #Villa #Crespo; <b>VillaCrespo</b> → #VillaCrespo). Separados por espacios; no se repiten.</p>
+      <input id="tplTg" type="text" maxlength="${TPL_MAXT}" spellcheck="false" autocomplete="off" aria-label="Tags de hashtags" class="tpl-ta tpl-tg" value="${esc(TPL.igT)}">
+      <p class="note" id="tplTgAv" style="margin:4px 0 0"></p>
+      <p class="note" style="margin:4px 0 0">Quedan: <b id="tplTgR"></b></p>
+      <details class="tpld-box"><summary><b>Variables de tags</b> (tocá una para sumarla a los tags)</summary><div class="tpld-l" id="tplDicT"></div></details></div>` : ""}
     <details class="note" style="margin:8px 0"><summary>¿Cómo se usa?</summary><p style="margin:6px 0 0">Cada <b>{variable}</b> se reemplaza por el dato de la fecha (dejá apretada una variable para ver qué trae). Lo que va entre <b>[[</b> y <b>]]</b> se quita si alguna variable de adentro queda vacía, por ejemplo <b>[[👥 {menores}]]</b>; si el renglón queda vacío, se quita entero. Para que un renglón en blanco se vaya junto con el dato, poné el salto de renglón adentro: <b>[[</b>⏎<b>📍 {direccion}]]</b>. Los renglones en blanco se respetan. ${k==="cf" ? "Formato de WhatsApp: <b>*negrita*</b>, <i>_itálica_</i>." : "Instagram no tiene negrita ni itálica."}</p></details>
     <p class="note" style="margin:10px 0 4px"><b>Vista previa</b>${TPLE.f ? " con la fecha del " + esc(fdia(TPLE.f.fecha)) + " en " + esc(lugarN(TPLE.f) || "lugar a definir") : ""}:</p>
     <div id="tplPv" class="cf-pre tpl-pv"></div>
     <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="tplFab">Valores de fábrica</button><button class="btn" data-act="tplVolver">${luego ? "Volver" : "Cancelar"}</button><button class="btn pri" data-act="guardarTpl">Guardar</button></div>`);
-  $("#tplTa").addEventListener("input", tplPrev); tplPrev();
+  $("#tplTa").addEventListener("input", tplPrev); const tg = $("#tplTg"); if(tg) tg.addEventListener("input", tplPrev); tplPrev();
 }
 function tplPrev(){
   const ta = $("#tplTa"), pv = $("#tplPv"), av = $("#tplAv"); if(!ta || !pv) return;
@@ -3275,9 +3310,18 @@ function tplPrev(){
   const mal = [...new Set([...t.matchAll(/\{([^{}\s]*)\}/g)].map(x=>x[1]).filter(v=>!TPL_V[k][v]))];
   if(av) av.innerHTML = [mal.length ? "⚠ No existen (quedan escritas tal cual): " + mal.map(v=>"<b>{" + esc(v) + "}</b>").join(", ") : "",
     tplPares(t) ? "" : "⚠ Los <b>[[</b> y <b>]]</b> tienen que ir de a pares.", t.length > TPL_MAX * 0.9 ? t.length + " de " + TPL_MAX + " caracteres" : ""].filter(Boolean).join("<br>");
+  const tgI = $("#tplTg"), tg = tgI ? tgI.value : null;
+  if(tgI){   // v0.4.3: tags de {hashtags}
+    const malT = [...new Set(tagsPalabras(tg).map(w=>(w.match(/^\{([^{}\s]*)\}$/)||[])[1]).filter(v=>v!=null && !TAG_V[v]))];
+    const avT = $("#tplTgAv"); if(avT) avT.innerHTML = [malT.length ? "⚠ No existen (no dan tags): " + malT.map(v=>"<b>{" + esc(v) + "}</b>").join(", ") : "",
+      tg.trim() ? "" : "⚠ Sin tags: si no querés tags, sacá <b>{hashtags}</b> del texto.", t.includes("{hashtags}") ? "" : "El texto no usa <b>{hashtags}</b>: estos tags no van a aparecer."].filter(Boolean).join("<br>");
+    const r = $("#tplTgR"); if(r) r.textContent = f ? pubTags(f, tg) || "(ninguno)" : tagsPalabras(tg).map(w=>{ const m = w.match(/^\{([a-z_]+)\}$/); return m ? TPL_EJ.tg[m[1]] || "" : w.charAt(0)==="#" ? w : hashtagP(w); }).filter(Boolean).join(" ");
+    const dt = $("#tplDicT"); if(dt && !dt.childElementCount) dt.innerHTML = tplDicc(TAG_V, f ? tagsVars(f) : null, TPL_EJ.tg, "tplInsT");
+  }
+  const vars = f ? (k==="cf" ? (()=>{ const l = f.loc && loc(f.loc), g = l ? geoLocal(l) : null; return varsCF(f, g && g.ok && g.zonaOk ? g.txt : ""); })() : varsIG(f, tg)) : null;
+  const dic = $("#tplDic"); if(dic) dic.innerHTML = tplDicc(TPL_V[k], vars, TPL_EJ[k], "tplIns");   // v0.4.3: diccionario con ejemplos
   if(!f){ pv.textContent = "No hay fechas cargadas para la vista previa."; return; }
-  const l = f.loc && loc(f.loc), g = k==="cf" && l ? geoLocal(l) : null;
-  const out = tplArmar(t, k==="cf" ? varsCF(f, g && g.ok && g.zonaOk ? g.txt : "") : varsIG(f));
+  const out = tplArmar(t, vars);
   pv.innerHTML = k==="cf" ? cfVista(out) : esc(out);
 }
 function guardarTpl(t){
@@ -3285,9 +3329,12 @@ function guardarTpl(t){
   const v = ta.value.replace(/\r/g, "").slice(0, TPL_MAX), k = TPLE.k;
   if(!v.trim()) return toast("La plantilla no puede quedar vacía (podés usar Valores de fábrica)");
   if(!tplPares(v)) return toast("Revisá los [[ ]]: tienen que ir de a pares");
-  if(v===TPL[k]) return toast("No hubo cambios");
+  const tgI = k==="ig" ? $("#tplTg") : null, tg = tgI ? tgI.value.replace(/\s+/g, " ").trim().slice(0, TPL_MAXT) : null;   // v0.4.3
+  if(tgI && !tg) return toast("Los tags no pueden quedar vacíos (si no querés tags, sacá {hashtags} del texto)");
+  if(v===TPL[k] && (tg==null || tg===TPL.igT)) return toast("No hubo cambios");
   const c = cfgActual(), tp = Object.assign({}, c.tpl || {});
   if(v===TPL0[k]) delete tp[k]; else tp[k] = v;
+  if(tg!=null){ if(tg===TPL0.igT) delete tp.igT; else tp.igT = tg; }
   if(Object.keys(tp).length) c.tpl = tp; else delete c.tpl;
   guardarCfg(t, c, TPLE.luego);
 }
@@ -3295,7 +3342,10 @@ const ACTS_TPL = {
   hojaTpl: t => hojaTpl(t.dataset.k),
   tplIns: t => { const ta = $("#tplTa"); if(!ta) return; const v = "{" + t.dataset.v + "}", a = ta.selectionStart==null ? ta.value.length : ta.selectionStart, b = ta.selectionEnd==null ? a : ta.selectionEnd;
     ta.setRangeText(v, a, b, "end"); ta.focus(); ATRAS.sucioH = true; tplPrev(); },
-  tplFab: () => { const ta = $("#tplTa"); if(!ta) return; ta.value = TPL0[TPLE.k]; ATRAS.sucioH = true; tplPrev(); toast("Valores de fábrica cargados: se guardan al tocar Guardar"); },
+  tplInsT: t => { const ta = $("#tplTg"); if(!ta) return; const a = ta.selectionStart==null ? ta.value.length : ta.selectionStart, b = ta.selectionEnd==null ? a : ta.selectionEnd;
+    const antes = ta.value.slice(0, a), v = (antes && !/\s$/.test(antes) ? " " : "") + "{" + t.dataset.v + "}" + (/^\S/.test(ta.value.slice(b)) ? " " : "");
+    ta.setRangeText(v, a, b, "end"); ta.focus(); ATRAS.sucioH = true; tplPrev(); },   // v0.4.3
+  tplFab: () => { const ta = $("#tplTa"); if(!ta) return; ta.value = TPL0[TPLE.k]; const tg = $("#tplTg"); if(tg) tg.value = TPL0.igT; ATRAS.sucioH = true; tplPrev(); toast("Valores de fábrica cargados: se guardan al tocar Guardar"); },
   tplVolver: () => { const l = TPLE.luego; cerrarHoja(); if(l) l(); },
   guardarTpl: t => guardarTpl(t),
   tplCF: () => { const f = S.fechas.find(x=>x.id===CFM.id); if(!f) return; cfPend(); hojaTpl("cf", f, () => hojaCompartirF(f)); },
@@ -3718,19 +3768,31 @@ const hashtagP = t => "#" + String(t).normalize("NFD").replace(/\p{M}/gu, "").sp
 const tagsToque = f => { const l = f && f.loc && loc(f.loc), b = l && String(l.barrio||"").trim(); return ["#toque", "#" + TOQUE_IG, b ? hashtagP(b) : ""]; };
 /* v0.4.1: tags de un género: "Experimental (Experiencia)" → #experimental y #experiencia (lo de afuera y lo del paréntesis). */
 const genTags = g => { const m = String(g).match(/^(.*?)\s*\((.*)\)\s*$/); return m ? [hashtag(m[1]), hashtag(m[2])] : [hashtag(g)]; };
-function pubTags(f){
-  const D = pubDatos(f), tags = [...(f.generos || []).slice(0, 4).flatMap(genTags), D.zona ? hashtag(D.zona) : "", "#musicaenvivo", ...tagsToque(f)].filter(x=>x && x!=="#");
+/* v0.4.3: variables de los tags de {hashtags} (se definen en la plantilla del posteo: TPL.igT). Cada una da 0, 1 o varios tags. */
+const TAG_V = {generos:"géneros de la fecha (hasta 4; con paréntesis da los dos: #experimental #experiencia)", zona:"zona de la fecha, todo junto en minúscula",
+  barrio:"barrio / sub-zona del local, con mayúscula en cada palabra", lugar:"nombre del local", bandas:"cada banda de la grilla", tipo:"tipo de fecha (Próximo toque…)"};
+function tagsVars(f){
+  const l = f.loc && loc(f.loc), b = l && String(l.barrio||"").trim(), z = f.zona || "";
+  return {generos: (f.generos || []).slice(0, 4).flatMap(genTags), zona: z ? [hashtag(z)] : [], barrio: b ? [hashtagP(b)] : [],
+    lugar: lugarN(f) ? [hashtagP(lugarN(f))] : [], bandas: f.grilla.filter(g=>!(g.id && OCULTAS.has(g.id))).map(nombreG).filter(n=>n && n!=="?").map(hashtagP), tipo: TIPOS[f.tipo] ? [hashtagP(TIPOS[f.tipo])] : []};
+}
+/* Palabras de la plantilla de tags: {variable} = sus tags; #algo = tag fijo; otra palabra = se le pone # (#VillaCrespo). */
+const tagsPalabras = t => String(t||"").match(/\{[^{}\s]*\}|[^\s{}]+/g) || [];
+function pubTags(f, tg){
+  const V0 = tagsVars(f), tags = tagsPalabras(tg==null ? TPL.igT : tg).flatMap(w=>{ const m = w.match(/^\{([a-z_]+)\}$/);
+    if(m) return V0[m[1]] || []; if(/^\{/.test(w)) return [];
+    return [w.charAt(0)==="#" ? "#" + w.slice(1).replace(/[^\p{L}\p{N}_]/gu, "") : hashtagP(w)]; }).filter(x=>x && x!=="#");
   const vt = new Set(); for(let i=tags.length-1; i>=0; i--){ const k = tags[i].toLowerCase(); if(vt.has(k)) tags.splice(i, 1); else vt.add(k); }   // sin repetir (sin importar mayúsculas)
   return [...new Set(tags)].join(" ");
 }
 /* v0.4.1: variables del texto del posteo (la plantilla está en TPL.ig; de fábrica = el texto de la v0.4.0). */
-function varsIG(f){
+function varsIG(f, tg){
   const D = pubDatos(f), l = f.loc && loc(f.loc);
   return {fecha_larga: D.sem + " " + D.dia + " de " + D.mes.toLowerCase(), dia: fdia(f.fecha), hora: D.hora, en_lugar: D.lugar, lugar: lugarN(f) || "",
     ig_local: l && l.ig ? "@" + String(l.ig).replace(/^@/, "") : "", direccion: D.dir || "", barrio: (l && l.barrio || "").trim(), zona: D.zona,
     entradas: D.ticket, menores: D.men, grilla: D.bandas.map(it=>"• " + it.n + (it.ig ? " @" + it.ig : "")).join("\n"),
     bandas_linea: D.bandas.map(it=>it.n).join(" + "), faltan: D.falta, grilla_en_armado: f.tipo==="cerrada" ? "" : "grilla en armado",
-    tipo: TIPOS[f.tipo] || "", generos: D.gen, hashtags: pubTags(f), url: "https://" + PUB_URL + "/"};
+    tipo: TIPOS[f.tipo] || "", generos: D.gen, hashtags: pubTags(f, tg), url: "https://" + PUB_URL + "/"};
 }
 function pubTexto(f){ return tplArmar(TPL.ig, varsIG(f)); }
 

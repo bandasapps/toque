@@ -92,6 +92,8 @@ rules_version = '2';
 // (no se cambian). reglasVer pasa a 35.
 // v0.4.1: config/general.tpl opcional ({cf, ig}: plantillas de texto de Compartir y del posteo de Instagram, hasta 3000
 // caracteres cada una; solo las que difieren de fábrica). reglasVer pasa a 36.
+// v0.4.3: config/general.tpl.igT opcional (de qué se arman los tags de {hashtags} del posteo; hasta 300 caracteres).
+// reglasVer pasa a 37.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -208,8 +210,9 @@ service cloud.firestore {
         && (!('ocAviso' in d) || d.ocAviso is bool)
         && (!('tiposL' in d) || (d.tiposL is list && d.tiposL.size() >= 1 && d.tiposL.size() <= 20))
         && (!('cat' in d) || (d.cat is list && d.cat.size() >= 1 && d.cat.size() <= 40))   // v0.2.5
-        && (!('tpl' in d) || (d.tpl is map && d.tpl.keys().hasOnly(['cf','ig'])
-            && (!('cf' in d.tpl) || texto(d.tpl.cf, 3000)) && (!('ig' in d.tpl) || texto(d.tpl.ig, 3000))))   // v0.4.1
+        && (!('tpl' in d) || (d.tpl is map && d.tpl.keys().hasOnly(['cf','ig','igT'])
+            && (!('cf' in d.tpl) || texto(d.tpl.cf, 3000)) && (!('ig' in d.tpl) || texto(d.tpl.ig, 3000))   // v0.4.1
+            && (!('igT' in d.tpl) || texto(d.tpl.igT, 300))))   // v0.4.3: tags de {hashtags}
         && d.por == request.auth.uid && d.cuando == request.time;
     }
     // v0.1.3: catálogo de sub-zonas: l = [{n, v}] (nombre y variantes), x = descartadas.
@@ -470,7 +473,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '36';
+      allow get: if verPublico() && v == '37';
     }
     // v0.4.0: respaldos (copias antes de cambiar Configuraciones o importar locales). Solo la administración.
     match /respaldos/{rid} {
