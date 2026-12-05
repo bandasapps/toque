@@ -3,7 +3,7 @@
 > Resumen de funcionalidades para compartir con contactos (WhatsApp, redes, mail) e invitarlos a usar la app.
 > Está en formato WhatsApp: `*negrita*` y `_cursiva_`. Para pegarlo en otro lado, sacar los asteriscos.
 > **Mantenerlo al día**: al cerrar una etapa que agregue algo que le sirva a una banda (no lo de Administración), sumarlo acá en una línea. No poner lo que todavía no anda (ej. músicos libres, avisos push).
-> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.4.0 (2026-12-05).
+> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.4.4 (2026-12-05).
 
 ---
 
@@ -29,6 +29,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 • Si cambia el día, la hora o el lugar, las bandas anotadas ven el aviso.
 • *Mis fechas* y *Calendario* con colores: dónde podés postularte, dónde ya te postulaste y qué tenés confirmado. Si hoy no hay nada, te muestra los próximos eventos.
 • ¿Una fecha que ya pasó o se canceló? *Volvé a activarla* con día nuevo o *reutilizala* para armar otra con los mismos datos.
+• Compartí el link directo a *Fechas* o al *Calendario* (abre en el día de hoy) con el botón 🔗 Compartir.
 
 📸 *Difundí tus shows*
 • Creá la publicación para Instagram de tu fecha en segundos: 5 formatos (historia, feed, cuadrado…) y 3 diseños, con las fotos de las bandas.
@@ -50,7 +51,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 • En *Músicos* ves las bandas que buscan integrante y podés avisar que la tuya busca.
 
 🎶 *Tu banda, bien presentada*
-• Perfil con géneros, zona, links a tu música, hasta 4 fotos (elegís cuáles se ven en tu ficha), disponibilidad y contactos.
+• Perfil con géneros (¿son tributo u homenaje? se ve a quién en cada fecha), zona, una *Bio* para contar quiénes son, links a tu música, hasta 4 fotos (elegís cuáles se ven en tu ficha), disponibilidad y contactos.
 • *Así nos ven*: mirá tu ficha tal como la ven las demás bandas.
 • Vos decidís qué se muestra y qué no.
 
