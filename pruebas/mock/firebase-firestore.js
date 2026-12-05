@@ -1,6 +1,8 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.4.0: reglasVer/35; dirV en locales ({k, t, n}; no con __REGLAS_VIEJAS); respaldos/{id} solo administradores (crear con
+// tipo general / subzonas / locales, por = quien escribe; leer y borrar; no se cambian; con __REGLAS_VIEJAS, sin permiso).
 // v0.3.8: reglasVer/34; genOm en fechas (lista de hasta 16; no con __REGLAS_VIEJAS).
 // v0.3.3: reglasVer/33; fotoOc en bandas (lista de f1..f4, hasta 4; no con __REGLAS_VIEJAS).
 // v0.2.5: reglasVer/31; config con cat (hasta 40) y equipos hasta 40; equipo de una fecha hasta 20.
@@ -40,10 +42,11 @@ const wrap = o => { if(o===null || typeof o!=="object") return o; if(o.__ts) ret
 const snap = (path, d) => ({id: path.split("/").pop(), exists:()=>d!==undefined, data:()=>d===undefined?undefined:wrap(d), ref:{path}});
 export async function getDoc(r){ anon(r.path); const db = load();
   if(/^bandas\/[^/]+\/fotos\//.test(r.path) && window.__REGLAS_VIEJAS) throw perm("fotos");
-  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/34")) throw perm("reglasVer");
+  if(r.path.startsWith("reglasVer/") && (window.__REGLAS_VIEJAS || r.path!=="reglasVer/35")) throw perm("reglasVer");
+  if(r.path.startsWith("respaldos/") && (window.__REGLAS_VIEJAS || !load()["admins/" + window.__UID])) throw perm("respaldos");
   if(r.path.startsWith("usuarios/") && (window.__REGLAS_VIEJAS || r.path!=="usuarios/" + window.__UID)) throw perm("usuarios");
   return snap(r.path, db[r.path]); }
-export async function getDocs(qr){ anon(qr.path); if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
+export async function getDocs(qr){ anon(qr.path); if(qr.path==="respaldos" && (window.__REGLAS_VIEJAS || !load()["admins/" + window.__UID])) throw perm("respaldos"); if((qr.path==="ocultas" || /\/fotos$/.test(qr.path)) && window.__REGLAS_VIEJAS) throw perm(qr.path); const db = load(), depth = qr.path.split("/").length + 1; let l = Object.keys(db).filter(k=>k.startsWith(qr.path + "/") && k.split("/").length===depth).map(k=>[k, db[k]]);
   for(const c of (qr.q||[])){ if(c.k==="w") l = l.filter(([k,d])=> c.op==="==" ? d[c.f]===c.v : c.op===">=" ? d[c.f]>=c.v : true);
     if(c.k==="o") l.sort((a,b)=>{ const x=a[1][c.f], y=b[1][c.f], vx = x&&x.__ts||x, vy = y&&y.__ts||y; return (vx>vy?1:vx<vy?-1:0) * (c.d==="desc"?-1:1); });
     if(c.k==="l") l = l.slice(0, c.n); }
@@ -84,7 +87,8 @@ function check(before, after, ops){
       if(!admin || typeof nv.oculto!=="boolean" || nv.ocultoPor!==uid) throw perm("ocultar local");
     } else if(col==="locales" && !sub && o.op!=="delete"){
       const keys = ['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'];
-      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir','gm','blP','blA','blU','blT'];   // v0.3.1: gm   // v0.2.4: blU/blT · v0.1.6: backline (opcional); v0.1.7: barrio y dirección; v0.2.0: blP/blA
+      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir','gm','blP','blA','blU','blT','dirV'];   // v0.4.0: dirV
+      if(nv.dirV!==undefined && (typeof nv.dirV!=="object" || Object.keys(nv.dirV).sort().join()!=="k,n,t" || !nv.dirV.k || !/^\d{4}-\d{2}-\d{2}$/.test(nv.dirV.t) || nv.dirV.n.length>160)) throw perm("local dirV");   // v0.3.1: gm   // v0.2.4: blU/blT · v0.1.6: backline (opcional); v0.1.7: barrio y dirección; v0.2.0: blP/blA
       if(keys.some(k=>!(k in nv)) || Object.keys(nv).some(k=>!keys.includes(k) && !OC.includes(k) && !BLK.includes(k))) throw perm("local campos");
       if(nv.bl!==undefined && (!Array.isArray(nv.bl) || nv.bl.length>20)) throw perm("local bl");
       if(nv.blE!==undefined && !['nc','si','no'].includes(nv.blE)) throw perm("local blE");
@@ -116,6 +120,8 @@ function check(before, after, ops){
         if(Object.keys(v.antes).length!==14) throw perm("copia con campos de más o de menos"); }
     }
     if(col==="locales" && o.op==="delete" && !sub) throw perm("borrar local");
+    if(col==="respaldos"){ if(window.__REGLAS_VIEJAS || !admin || o.op==="update" || (o.op==="set" && (old || nv.por!==uid || !['general','subzonas','locales'].includes(nv.tipo)
+      || typeof nv.nota!=="string" || nv.nota.length>200 || !Number.isInteger(nv.n) || Object.keys(nv).sort().join()!=="cuando,datos,n,nota,por,tipo"))) throw perm("respaldos"); continue; }
     if(col==="resenas" && o.op!=="delete" && id !== nv.loc + "_" + uid) throw perm("resena id");
     const rec = after["reclamos/" + id];
     if(col==="resenas" && o.op==="delete" && id.split("_")[1]!==uid && !admin) throw perm("borrar resena");

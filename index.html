@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.3.8">
+<meta name="app-version" content="v0.4.0">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -325,6 +325,12 @@
   .lerr.ok{color:var(--ok)}
   .llink{border:0;background:none;color:var(--acc);font-size:15px;cursor:pointer;padding:10px 4px}
   .lmut{color:var(--mut);font-size:13px;margin:2px 0 0}
+  .dirv{color:var(--ok)}   /* v0.4.0: dirección validada */
+  .rtab{overflow-x:auto;margin:10px 0 6px;border:1px solid var(--line);border-radius:12px}   /* v0.4.0: Reportes */
+  .rtab table{border-collapse:collapse;font-size:13px;min-width:100%}
+  .rtab th,.rtab td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:top}
+  .rtab th{position:sticky;top:0;background:var(--card);font-weight:600}
+  .rtab td{max-width:320px;overflow:hidden;text-overflow:ellipsis}
   .login .seg{margin-top:18px}
   /* v0.3.5: ingreso con cuenta (naranja sutil, logo de Google) separado de Invitad@ (recuadro propio con su aclaración) */
   .login .btn.lgo{display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(240,122,66,.15);border-color:rgba(240,122,66,.5);color:var(--ink)}
@@ -497,7 +503,7 @@ function aplicarTL(l){
   LOCALES0.forEach(x=>pon(x, true));   // los de fábrica siempre existen (ocultos si no están)
 }
 aplicarTL(null);
-const GENEROS = ["Rock","Pop","Indie","Punk","Metal","Stoner","Blues","Funk","Reggae","Ska","Cumbia","Jazz","Folk","Tango","Hip hop","Electrónica","[Tributo] / [Homenaje]","[Covers]"];
+const GENEROS = ["Rock","Pop","Indie","Punk","Metal","Stoner","Blues","Funk","Reggae","Ska","Cumbia","Jazz","Folk","Tango","Hip hop","Electrónica","Experimental (Experiencia)","[Tributo] / [Homenaje]","[Covers]"];   // v0.4.0: Experimental
 /* v0.1.11: Tributo / Homenaje y Covers piden detallar artistas o géneros (genTrib / genCov en la banda, hasta 120). */
 const G_TRIB = "[Tributo] / [Homenaje]", G_COV = "[Covers]", GD_MAX = 120;
 const GEN_DET = [[G_TRIB, "genTrib", "Tributo / Homenaje a…", "Artistas o géneros (ej. Soda Stereo)"], [G_COV, "genCov", "Covers de…", "Artistas o géneros (ej. rock nacional de los 80)"]];
@@ -1125,7 +1131,7 @@ function hojaCompartirF(f){
   const base = dn => { const t = textoCF(f, dn), sin = st.h.length <= 1; st.t0 = t; if(sin){ st.h = [t]; st.i = 0; } };   // sin cambios del usuario: el texto sigue al armado
   CFM = {id:f.id, ed:false, tmr:0};
   const nota = n => { const e = $("#cfNota"); if(e){ e.textContent = n || ""; e.hidden = !n; } };
-  const g0 = l && l.dir ? geoYa(l) : null;
+  const g0 = geoLocal(l);   // v0.4.0: también la validación guardada en el local
   base(g0 && g0.ok && g0.zonaOk ? g0.txt : "");
   abrirHoja(`<h3>Compartir la Fecha</h3><p class="note" id="cfModo" style="margin-top:-6px"></p>
     <div id="cfBox"></div><p class="note" id="cfNota" style="margin:-4px 0 10px" hidden></p>
@@ -1173,25 +1179,41 @@ function geoTxt(a, dir){
 }
 function pintarDirV(p, r, d){   // resultado de la verificación debajo de Dirección (hoja del local)
   const e = $("#" + p + "DiV"); if(!e) return;
+  if(p==="e" && r && r.ok && r.zonaOk && r.txt) V.dirVN = {k: dirVK(d), t: hoy(), n: provCorta(r.txt).slice(0, DIRV_N)};   // v0.4.0: favorable → se guarda con el local
   const z = esc(d.zona), otra = ` · <a href="#" data-act="verDir" data-p="${p}">Verificar de nuevo</a>`;
   e.innerHTML = (!r ? "No se pudo consultar el mapa (sin conexión o muy ocupado). Probá más tarde."
     : !r.ok ? "⚠ El mapa no encontró esa dirección: revisá calle y altura (o entre qué calles)."
     : !r.zonaOk ? `<b style="color:var(--acc)">⚠ El mapa la ubica en ${esc(r.donde)}, fuera de la zona ${z}.</b> Revisá la dirección, el barrio o la Zona.`
-    : r.txt ? `✓ En la zona ${z}. Al compartir las fechas va así: <b>${esc(provCorta(r.txt))}</b>`
+    : r.txt ? `✓ En la zona ${z}. Al compartir las fechas va así: <b>${esc(provCorta(r.txt))}</b>${p==="e" ? `<br><span class="dirv">✓ Dirección validada en el mapa (OpenStreetMap): queda registrada al tocar ${V.editL ? "Guardar" : "Sumar"}</span>` : ""}`
     : `✓ En la zona ${z} (${esc(r.donde)}), sin la altura exacta: al compartir va como está escrita.`) + otra;
 }
 async function verDir(p){
   const d = Object.assign(dirLeer(p), {zona: ($("#" + p + "Z") || $("#eZ") || {}).value || ""}), e = $("#" + p + "DiV");
   if(!d.dir) return toast("Escribí la dirección primero");
   if(e) e.textContent = "Buscando en el mapa…";
-  pintarDirV(p, await geoBuscar(d), d);
+  pintarDirV(p, await geoBuscar(d, true), d);   // v0.4.0: siempre consulta de nuevo (aunque no cambie nada)
 }
+/* v0.4.0: validación de la dirección guardada en el local (dirV = {k: clave de dirección|barrio|zona validada, t: fecha,
+   n: dirección normalizada}). Se guarda cuando OpenStreetMap devuelve un resultado favorable (calle y altura dentro de la
+   Zona), aunque el local siga con la dirección tal como la escribieron. La leyenda vale mientras dirección, barrio y Zona
+   sean los validados; si cambian, deja de verse (y al guardar se borra). Se puede volver a validar siempre. */
+const DIRV_K = 300, DIRV_N = 160;
+const dirVK = d => sinAc([d.dir, d.barrio, d.zona].join("|")).slice(0, DIRV_K);
+function dirVDe(x){
+  if(!x || typeof x!=="object" || typeof x.k!=="string" || !x.k || !/^\d{4}-\d{2}-\d{2}$/.test(x.t||"")) return null;
+  return {k: x.k.slice(0, DIRV_K), t: x.t, n: typeof x.n==="string" ? x.n.slice(0, DIRV_N) : ""};
+}
+const dirVOk = l => !!(l && l.dir && l.dirV && l.dirV.k===dirVK(l));
+const fmtFA = f => f ? f.split("-").reverse().join("/") : "";
+const dirVTxt = l => "✓ Dirección validada en el mapa (OpenStreetMap) el " + fmtFA(l.dirV.t);
+/* Resultado del mapa para un local: el guardado en el dispositivo o, si no, la validación guardada en el local. */
+const geoLocal = l => !l || !l.dir ? null : geoYa(l) || (dirVOk(l) && l.dirV.n ? {ok:true, zonaOk:true, txt:l.dirV.n, donde:""} : null);
 const geoQ = l => [l.dir, l.barrio || (l.zona==="CABA" ? "Ciudad Autónoma de Buenos Aires" : l.zona)].filter(Boolean).join(", ");
 const geoK = l => sinAc(geoQ(l) + "|" + l.zona);
 const geoYa = l => GEO_C[geoK(l)] || null;
-function geoBuscar(l){
+function geoBuscar(l, otraVez){
   if(!l || !l.dir) return Promise.resolve(null);
-  const k = geoK(l); if(GEO_C[k]) return Promise.resolve(GEO_C[k]);
+  const k = geoK(l); if(GEO_C[k] && !otraVez) return Promise.resolve(GEO_C[k]);
   if(!GEO[k]) GEO[k] = (async()=>{
     const ctl = typeof AbortController==="function" ? new AbortController() : null, to = setTimeout(()=>ctl && ctl.abort(), 7000);
     try{
@@ -1274,7 +1296,7 @@ const est = n => "★".repeat(Math.round(n)) + "☆".repeat(5-Math.round(n));
 const n1 = n => n.toLocaleString("es-AR",{minimumFractionDigits:1,maximumFractionDigits:1});
 const menTxt = m => MENORES[m.t].replace("{h}", m.h);
 function filasLocal(l){
-  return `${l.dir || l.barrio || l.gm ? `<a class="kv" href="${esc(mapaURL(l))}" target="_blank" rel="noopener"><span>${l.dir ? "Dirección" : l.barrio ? "Barrio / zona" : "Ubicación"}${l.dir && l.barrio ? `<span class="note" style="display:block">${esc(l.barrio)}</span>` : ""}</span><b style="text-align:right">${esc(l.dir || l.barrio || "Ver en Google Maps")} ›</b></a>` : ""}
+  return `${l.dir || l.barrio || l.gm ? `<a class="kv" href="${esc(mapaURL(l))}" target="_blank" rel="noopener"><span>${l.dir ? "Dirección" : l.barrio ? "Barrio / zona" : "Ubicación"}${l.dir && l.barrio ? `<span class="note" style="display:block">${esc(l.barrio)}</span>` : ""}</span><b style="text-align:right">${esc(l.dir || l.barrio || "Ver en Google Maps")} ›</b></a>` : ""}${dirVOk(l) ? `<p class="note dirv" style="margin:2px 0 6px">${esc(dirVTxt(l))}</p>` : ""}
     <div class="kv"><span>Comida</span><b>${COMIDA[l.comida]}</b></div>
     <div class="kv"><span>Acceso para movilidad reducida</span><b>${SINO[l.acceso]}</b></div>
     <div class="kv"><span>Baño apto en planta baja</span><b>${SINO[l.bano]}</b></div>
@@ -1606,6 +1628,8 @@ function vPaso(id){
   if(id==="importar") return vImportar();
   if(id==="pub") return vPub();   // v0.1.2 (5.1b)
   if(id==="admin") return vAdmin();
+  if(id==="reportes") return vReportes();   // v0.4.0
+  if(id==="planillas") return vPlanillas();   // v0.4.0
   if(id==="fotos") return vFotos();   // v0.1.1 (5.1a)
   if(V.alta) h = `<p class="paso-n">Alta de tu banda · paso ${id==="estado"?1:2} de 2</p>`
     + (S.reclamo ? `<p class="aviso">Estás reclamando <b>${esc(S.reclamo.nombre)}</b>: revisá los datos que cargamos y completalos</p>` : "");
@@ -1716,7 +1740,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov","fotoOc"]);   // fotoOc: v0.3.3 · genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "34";
+const REGLAS_VER = "35";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -1993,6 +2017,7 @@ async function cargarOtras(forzar){
   }catch(e){ console.error(e); OTRAS = {est:"error", t:0, err:errTxt(e)}; }
   if(MODO==="real" && !V.paso && (V.detalle || V.fecha || ["buscar","musicos","matches","fechas"].includes(tab) || (tab==="banda" && ocCambio))) render(); else badgeM();
   if(V.paso==="admin"){ pintarAdmin(); if(hojaAdm.pinta) hojaAdm.pinta(); if(hojaOcB.pinta) hojaOcB.pinta(); }
+  if(V.paso==="reportes" && !V.detalle) pintarRep();   // v0.4.0
 }
 /* "Me interesa" en la nube: un documento por par, intereses/{de}_{para} (una banda no escribe en la de otra).
    Se marca al instante en pantalla; si la nube lo rechaza, se vuelve atrás. */
@@ -2045,7 +2070,7 @@ const dlBarrio = () => `<datalist id="dlBL">${sugBarrio().map(x=>`<option value=
 function dirForm(x, p){   // p = prefijo de los id (e: hoja del local, l: local nuevo al publicar)
   return `<label class="f">Barrio / zona <span style="font-weight:400;color:var(--mut)">· opcional</span></label><input type="text" id="${p}Ba" list="dlBL" maxlength="${BA_MAX}" placeholder="Ej. Palermo" autocomplete="off" value="${esc(x.barrio||"")}">
     <label class="f">Dirección <span style="font-weight:400;color:var(--mut)">· opcional, exacta o entre qué calles</span></label><input type="text" id="${p}Di" maxlength="${DIR_MAX}" placeholder="Ej. Thames 1234 o Thames y Gorriti" autocomplete="off" value="${esc(x.dir||"")}">
-    <p class="note" id="${p}DiV" style="margin:6px 0 0">${p==="e" ? `<a href="#" data-act="verDir" data-p="${p}">Verificar la dirección en el mapa</a> (OpenStreetMap: también controla que quede en la Zona)` : ""}</p>
+    <p class="note" id="${p}DiV" style="margin:6px 0 0">${p==="e" ? (dirVOk(x) ? `<span class="dirv">${esc(dirVTxt(x))}</span>${x.dirV.n ? `: <b>${esc(x.dirV.n)}</b>` : ""} · <a href="#" data-act="verDir" data-p="${p}">Verificar de nuevo</a>` : `<a href="#" data-act="verDir" data-p="${p}">Verificar la dirección en el mapa</a> (OpenStreetMap: también controla que quede en la Zona)`) : ""}</p>
     <label class="f">Link de Google Maps <span style="font-weight:400;color:var(--mut)">· opcional</span></label><input type="url" id="${p}Gm" maxlength="${GM_MAX}" placeholder="https://maps.app.goo.gl/…" autocomplete="off" value="${esc(x.gm||"")}">
     <p class="note" style="margin:6px 0 0">En Google Maps: buscá el local → <b>Compartir</b> → <b>Copiar vínculo</b> y pegalo acá. Se usa al compartir las fechas.</p>${dlBarrio()}`;
 }
@@ -2102,6 +2127,7 @@ async function cargarFechas(forzar){
     if(pendientesLugar().length){ if(LOC.est==="ok") migrarLugares(); else cargarLocales(false); }
   }catch(e){ console.error(e); FECH = {est:"error", t:0, err:errTxt(e)}; }
   if(MODO==="real" && !V.paso && (V.fecha || (tab==="fechas" && !V.detalle))) render(); else badgeF();
+  if(V.paso==="reportes" && !V.detalle) pintarRep();   // v0.4.0
 }
 function estadoFechas(){
   return FECH.est==="error"
@@ -2229,7 +2255,7 @@ let LOC = {est:"", t:0}, ADMIN = false, LOCING = false;
 const CAMPOS_L = ["nombre","zona","tipo","ig","carta","comida","acceso","bano","bl","blE","blN","barrio","dir","gm"];   // v0.3.1: + gm   // v0.1.6: + backline; v0.1.7: + barrio y dirección
 function localDe(id, d){
   return Object.assign({id, nombre: String(d.nombre||"").slice(0,80) || "Local", zona: nz(d.zona) || ZONAS[0],
-    tipo: tipoOk(d.tipo), creador: String(d.creador||""), por: String(d.por||""), ver: String(d.ver||""), oculto: d.oculto===true, res: []}, lugarDe(d), blDe(d), blMarcasDe(d), dirDe(d));   // blMarcasDe: v0.2.0
+    tipo: tipoOk(d.tipo), creador: String(d.creador||""), por: String(d.por||""), ver: String(d.ver||""), oculto: d.oculto===true, res: []}, lugarDe(d), blDe(d), blMarcasDe(d), dirDe(d), {dirV: dirVDe(d.dirV)});   // blMarcasDe: v0.2.0 · dirV: v0.4.0
 }
 const datosL = l => { const d = {}; CAMPOS_L.forEach(k=>d[k] = l[k]); return d; };
 const mismoC = (a, b) => JSON.stringify(a)===JSON.stringify(b);   // v0.1.6: bl es una lista
@@ -2252,6 +2278,7 @@ async function cargarLocales(forzar){
   if(MODO!=="real") return;
   if(V.paso==="publicar" || V.paso==="editarF") refrescarSelLoc();
   else if(V.paso==="admin"){ pintarAdmin(); if(V.local && !V.detalle) render(); }
+  else if(V.paso==="reportes" && !V.detalle && !V.local) pintarRep();   // v0.4.0
   else if(!V.paso && !V.detalle && (V.local || V.fecha || tab==="fechas")) render();   // v0.3.8: también la lista y el Calendario (nombre, barrio y zona salen del local)
   migrarLugares();
 }
@@ -2293,6 +2320,7 @@ async function migrarLugares(){
 function hojaLocal(l, foco){
   const o = (obj, sel) => Object.entries(obj).map(([k,t])=>`<option value="${k}" ${k===sel?"selected":""}>${esc(t.split(" (")[0])}</option>`).join("");
   const x = Object.assign(l ? {} : {nombre:"", zona:me().zona, tipo:tiposAct()[0] || "bar", ig:"", carta:"", comida:"nc", acceso:"nc", bano:"nc"}, l || {}, blDe(l || {}), dirDe(l || {}));
+  V.dirVN = null;   // v0.4.0: validación favorable de esta hoja (se guarda con el local)
   abrirHoja(`<h3>${l ? "Editar " + esc(l.nombre) : "Sumar un local"}</h3>
     ${l && MODO==="real" ? `<p class="note" style="margin-top:-6px">Cualquier banda puede corregir estos datos. Queda guardada una copia de cómo estaban.</p>` : ""}
     <label class="f">Nombre del local</label><input type="text" id="eN" maxlength="80" value="${esc(x.nombre)}">
@@ -2322,12 +2350,17 @@ async function guardarLocal(t){
     pintarDirV("e", r, d);
     if(r && r.ok && r.txt && !r.zonaOk){ t.dataset.dirOk = d.dir + "|" + d.zona; t.textContent = l ? "Guardar igual" : "Sumar igual";
       $("#eDiV").scrollIntoView({block:"center"}); return toast("Revisá la dirección: el mapa la ubica fuera de la zona " + d.zona); } }
+  // v0.4.0: validación de la dirección (dirV): la favorable de esta hoja si es de estos datos; si cambiaron, la vieja se borra
+  const dvN = V.dirVN && d.dir && V.dirVN.k===dirVK(d) ? V.dirVN : null, dvX = !!(l && l.dirV && l.dirV.k!==dirVK(d));
+  const dvCambia = !!(dvN && !(l && l.dirV && mismoC(l.dirV, dvN))) || dvX;
   const igual = visibles().find(x=>x.id!==(l&&l.id) && x.zona===d.zona && x.nombre.toLowerCase()===nom.toLowerCase());
   if(igual){ cerrarHoja(); V.local = igual.id; render(); scrollTo(0,0); return toast("Ese local ya está cargado en esa zona"); }
-  if(l && CAMPOS_L.every(k=>mismoC(l[k], d[k]))){ cerrarHoja(); return toast("No hubo cambios"); }
+  if(l && CAMPOS_L.every(k=>mismoC(l[k], d[k])) && !dvCambia){ cerrarHoja(); return toast("No hubo cambios"); }
+  const okT = l ? (CAMPOS_L.every(k=>mismoC(l[k], d[k])) ? "Validación de la dirección guardada" : "Datos guardados") : "Local sumado";
   if(MODO!=="real"){
-    if(l){ blAplicar(l, blMarcas(l, d, false)); Object.assign(l, d); } else { const n = Object.assign({id:"l"+Date.now(), res:[]}, d); blAplicar(n, blMarcasN(d, false)); S.locales.push(n); V.local = n.id; }
-    save(); cerrarHoja(); toast(l ? "Datos guardados" : "Local sumado"); render(); scrollTo(0,0); return;
+    const dv = {dirV: dvN || (dvX ? null : (l && l.dirV) || null)};
+    if(l){ blAplicar(l, blMarcas(l, d, false)); Object.assign(l, d, dv); } else { const n = Object.assign({id:"l"+Date.now(), res:[]}, d, dv); blAplicar(n, blMarcasN(d, false)); S.locales.push(n); V.local = n.id; }
+    save(); cerrarHoja(); toast(okT); render(); scrollTo(0,0); return;
   }
   if(LOCING) return; LOCING = true; t.disabled = true; t.textContent = "Guardando…";
   const F = FB.F, uid = S.me;
@@ -2336,15 +2369,15 @@ async function guardarLocal(t){
       const bt = F.writeBatch(FB.db), vref = F.doc(F.collection(FB.db, "locales", l.id, "versiones"));
       bt.set(vref, {antes: datosL(l), por: uid, cuando: F.serverTimestamp()});
       const mk = blMarcas(l, d, ADMIN);   // v0.2.0: resguardo de la administración
-      bt.update(F.doc(FB.db, "locales", l.id), Object.assign({}, d, blFS(mk, F), {por: uid, ver: vref.id, actualizada: F.serverTimestamp()}));
+      bt.update(F.doc(FB.db, "locales", l.id), Object.assign({}, d, blFS(mk, F), dvN ? {dirV: dvN} : dvX ? {dirV: F.deleteField()} : {}, {por: uid, ver: vref.id, actualizada: F.serverTimestamp()}));
       await bt.commit();
-      Object.assign(l, d, {por: uid, ver: vref.id}); blAplicar(l, mk);
+      Object.assign(l, d, {por: uid, ver: vref.id}, dvN ? {dirV: dvN} : dvX ? {dirV: null} : {}); blAplicar(l, mk);
     } else {
       const ref = F.doc(F.collection(FB.db, "locales")), mk = blMarcasN(d, ADMIN);
-      await F.setDoc(ref, Object.assign({}, d, blFS(mk, F), {creador: uid, por: uid, ver: "", creado: F.serverTimestamp(), actualizada: F.serverTimestamp()}));
-      const nl = localDe(ref.id, Object.assign({creador: uid, por: uid}, d)); blAplicar(nl, mk); S.locales.push(nl); V.local = ref.id;
+      await F.setDoc(ref, Object.assign({}, d, blFS(mk, F), dvN ? {dirV: dvN} : {}, {creador: uid, por: uid, ver: "", creado: F.serverTimestamp(), actualizada: F.serverTimestamp()}));
+      const nl = localDe(ref.id, Object.assign({creador: uid, por: uid}, d, dvN ? {dirV: dvN} : {})); blAplicar(nl, mk); S.locales.push(nl); V.local = ref.id;
     }
-    cerrarHoja(); toast(l ? "Datos guardados" : "Local sumado"); render(); scrollTo(0,0);
+    cerrarHoja(); toast(okT); render(); scrollTo(0,0);
   }catch(e){ console.error(e);
     toast(l && /permission/i.test(String(e.code||e.message)) ? "Otra banda cambió este local recién: tocá Actualizar y probá de nuevo" : errTxt(e));
     if(document.body.contains(t)){ t.disabled = false; t.textContent = l ? "Guardar" : "Sumar"; } }
@@ -2527,7 +2560,7 @@ function filasCSV(txt){
   if(idx.nombre==null) return {err:"Falta la columna “nombre” en la primera fila."};
   if(rows.length-1 > 300) return {err:"Hasta 300 bandas por vez."};
   const ya = new Set([...S.bandas.map(b=>sinTilde(b.nombre)+"|"+b.zona), ...IMP.lista.map(x=>sinTilde(x.nombre)+"|"+x.zona)]);
-  const gen = g => GENEROS.find(x=>sinTilde(x)===sinTilde(g));
+  const gen = g => GENEROS.find(x=>sinTilde(x)===sinTilde(g) || sinTilde(x.replace(/\s*\(.*\)\s*$/, ""))===sinTilde(g));   // v0.4.0: "experimental"
   return {filas: rows.slice(1).map((r, n)=>{
     const v = k => idx[k]==null ? "" : String(r[idx[k]]||"").trim(), obs = [];
     const b = {nombre: v("nombre").replace(/\s+/g, " ").slice(0,60)};
@@ -2778,6 +2811,9 @@ function pintarAdmin(){
     <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="hojaAdm">＋ Sumar administrador</button></div>
     <p class="note" style="margin:8px 0 0">Un administrador borra reseñas y fechas (siempre con advertencia y confirmación), suma, edita y oculta locales, normaliza las sub-zonas, oculta bandas, importa y edita bandas precargadas y suma o quita administradores. Nadie puede quitarse a sí mismo.</p></div>`;
   h += `<div class="sec"><h2>Bandas precargadas</h2><button class="opt" data-act="irImportar" style="margin:0">Importar, editar y copiar links<span class="chev">›</span></button></div>`;
+  // v0.4.0: Reportes y Planillas (importar / exportar catálogos y locales, con respaldos)
+  h += `<div class="sec"><h2>Reportes y planillas</h2><button class="opt" data-act="irReportes" style="margin:0 0 8px">Reportes<span class="note" style="margin-left:8px">sub-zonas, direcciones, Instagram, datos para completar</span><span class="chev">›</span></button>
+    <button class="opt" data-act="irPlanillas" style="margin:0">Planillas y respaldos<span class="note" style="margin-left:8px">exportar, importar y volver atrás</span><span class="chev">›</span></button></div>`;
   el.innerHTML = h;
   const q = $("#admLq"); if(q) q.oninput = ()=>{ ADM_LQ = q.value; const ll = $("#admLl"); if(ll) ll.innerHTML = listaLocA(); };
 }
@@ -2968,8 +3004,10 @@ function pintarCfgE(){
 async function guardarCfg(t, c){
   const F = FB.F; t.disabled = true; t.textContent = "Guardando…";
   const doc = Object.assign(c, {por: S.me, cuando: F.serverTimestamp()});
-  try{ await F.setDoc(F.doc(FB.db, "config", "general"), doc); }
+  const imp = !!$("#impAv");   // v0.4.0: guardado desde una planilla
+  try{ await conRespaldo("general", F.doc(FB.db, "config", "general"), doc, notaCfg(c), 0); }   // v0.4.0: con respaldo de lo que había
   catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Guardar"; } return; }
+  if(imp) PLAN = {e:PLAN.e, txt:"", arch:"", res:null};
   CONFIG = {ticket: c.ticket, equipos: c.equipos, eqNota: c.eqNota}; if(c.zonas) CONFIG.zonas = c.zonas;
   if(typeof c.ocAviso==="boolean") CONFIG.ocAviso = c.ocAviso;
   if(Array.isArray(c.tiposL)) CONFIG.tiposL = c.tiposL;   // v0.1.7
@@ -3481,7 +3519,7 @@ function pubFalta(f){ return f.tipo==="incompleta" && f.libres>0 ? (f.libres===1
 /* v0.3.2: renglón de la dirección en las publicaciones: Calle y número (la normalizada con OpenStreetMap si cae en la Zona;
    si no, como está cargada), después el Barrio / sub-zona del local y al final la Zona. Sin repetir. */
 function pubDir(f){
-  const l = f.loc && loc(f.loc), g = l && l.dir ? geoYa(l) : null;
+  const l = f.loc && loc(f.loc), g = geoLocal(l);   // v0.4.0
   const calle = l && l.dir ? (g && g.ok && g.zonaOk && g.txt ? g.txt.split(",")[0] : l.dir) : "";
   const v = [calle, l && l.barrio, f.zona || (l && l.zona)].map(x=>String(x||"").trim()).filter(Boolean);
   return provCorta(v.filter((x, i)=>v.findIndex(y=>sinAc(y)===sinAc(x))===i).join(", "));   // v0.3.4: "Prov. de Buenos Aires"
@@ -3494,9 +3532,15 @@ function pubDatos(f){
     gen: (f.generos || []).slice(0, 4).join(" · "), bandas: pubGrilla(f), falta: pubFalta(f), nFalta: f.tipo==="incompleta" ? +f.libres || 0 : 0};
 }
 const hashtag = t => "#" + String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+/* v0.4.0: tags de cualquier pieza de comunicación: los de antes + #toque #toqueok #Barrio (barrio / sub-zona del local).
+   Varias palabras: sin espacios, con mayúscula al comienzo de cada una para que se lean (#VillaCrespo); sin tildes. */
+const hashtagP = t => "#" + String(t).normalize("NFD").replace(/\p{M}/gu, "").split(/[^A-Za-z0-9]+/).filter(Boolean)
+  .map((w, i, a)=>a.length > 1 ? w[0].toUpperCase() + w.slice(1) : w).join("");
+const tagsToque = f => { const l = f && f.loc && loc(f.loc), b = l && String(l.barrio||"").trim(); return ["#toque", "#" + TOQUE_IG, b ? hashtagP(b) : ""]; };
 function pubTexto(f){
   const D = pubDatos(f), l = f.loc && loc(f.loc), lig = l && l.ig ? " (@" + String(l.ig).replace(/^@/, "") + ")" : "";
-  const tags = [...(f.generos || []).slice(0, 4).map(hashtag), D.zona ? hashtag(D.zona) : "", "#musicaenvivo", "#toque"].filter(x=>x && x!=="#");
+  const tags = [...(f.generos || []).slice(0, 4).map(g=>hashtag(g.replace(/\s*\(.*\)\s*$/, ""))), D.zona ? hashtag(D.zona) : "", "#musicaenvivo", ...tagsToque(f)].filter(x=>x && x!=="#");
+  const vt = new Set(); for(let i=tags.length-1; i>=0; i--){ const k = tags[i].toLowerCase(); if(vt.has(k)) tags.splice(i, 1); else vt.add(k); }   // sin repetir (sin importar mayúsculas)
   return [
     f.tipo==="cerrada" ? "🎸 Próximo toque" : "🎸 Próximo toque · grilla en armado",
     "📅 " + D.sem + " " + D.dia + " de " + D.mes.toLowerCase() + (D.hora ? " · " + D.hora : ""),
@@ -3934,9 +3978,11 @@ async function guardarCfgSZ(t){
   const x = [...new Map(CSZ.x.map(n=>[zk(n), n])).values()].filter(n=>!vistos[zk(n)]).slice(-300);
   t.disabled = true; t.textContent = "Guardando…";
   const F = FB.F;
-  try{ await F.setDoc(F.doc(FB.db, "config", "subzonas"), {l, x, por: S.me, cuando: F.serverTimestamp()}); }
+  const av = $("#impAv"), nota = av && av.dataset.nota || "Antes de guardar Sub-zonas (barrios)";   // v0.4.0
+  try{ await conRespaldo("subzonas", F.doc(FB.db, "config", "subzonas"), {l, x, por: S.me, cuando: F.serverTimestamp()}, nota, l.length); }
   catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Guardar"; } return; }
-  aplicarSZ({l, x}); CSZ = null; cerrarHoja(); toast("Sub-zonas guardadas: valen para todas las bandas"); pintarAdmin();
+  if(av) PLAN = {e:PLAN.e, txt:"", arch:"", res:null};
+  aplicarSZ({l, x}); CSZ = null; cerrarHoja(); toast("Sub-zonas guardadas: valen para todas las bandas"); pintarPlan();
 }
 const ACTS513 = {
   advSi: () => { const fn = ADV; ADV = null; cerrarHoja(); if(fn) fn(); },
@@ -4457,6 +4503,494 @@ const ACTS_CTA = {
     }); }
 };
 
+/* ================== v0.4.0: Reportes, Planillas y Respaldos (Administración) ==================
+   REPORTES: tablas armadas en el navegador con lo que la app ya lee (bandas, precargadas, locales, fechas, sub-zonas):
+   se filtran, se descargan en CSV (";" y UTF-8, como lo abre Excel en español) o se copian para pegar en Google Sheets.
+   No escriben nada.
+   PLANILLAS: exportar e importar Zonas, Sub-zonas (barrios), Catálogo de equipos, Tipos de local y Locales.
+   La planilla exportada es el modelo: se edita y se vuelve a subir. Reglas para no romper nada:
+   · celda vacía = se conserva lo que hay; un guion (-) = se vacía ese dato; columnas que no vienen = no se tocan.
+   · nunca se borra nada: lo que no viene en la planilla queda como está (para sacar algo: Ocultar / Descartar).
+   · Zonas, Sub-zonas, Equipos y Tipos: la planilla se carga en el editor de siempre (Configuraciones) y no se guarda nada
+     hasta tocar Guardar, con las mismas validaciones de siempre.
+   · Locales: revisión fila por fila y Aplicar (con confirmación), en lotes atómicos de Firestore; cada local cambiado
+     guarda además su copia en Historial, como cualquier edición.
+   RESPALDOS (respaldos/{id}): antes de cada cambio de config/general o config/subzonas (desde el editor, una planilla o
+   una restauración) se guarda una copia de lo que había, en el mismo lote que el cambio (o se guardan las dos cosas o
+   ninguna). Antes de importar locales se guarda lo que tenían los campos que cambian y cuáles se crean. Se pueden
+   descargar (JSON), restaurar o borrar. La app nunca queda sin datos: cada escritura reemplaza el documento entero de una
+   vez y las bandas siguen con lo que tenían hasta que leen lo nuevo. */
+const SN = b => b ? "Sí" : "No";
+const siNo = v => { const t = sinTilde(v); return /^(si|s|x|1|true|verdadero)$/.test(t) ? true : /^(no|n|0|false|falso)$/.test(t) ? false : null; };
+const csvCelda = v => { const s = String(v==null ? "" : v); return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const aCSV = (cab, filas) => [cab].concat(filas).map(r=>r.map(csvCelda).join(";")).join("\r\n") + "\r\n";
+const aTSV = (cab, filas) => [cab].concat(filas).map(r=>r.map(v=>String(v==null ? "" : v).replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
+function descargarT(nombre, txt, tipo){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type: tipo || "application/json;charset=utf-8"}));
+  a.download = nombre; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const fhTxt = d => d ? d.toLocaleDateString("es-AR", {day:"2-digit", month:"2-digit", year:"numeric"}) + " " + d.toLocaleTimeString("es-AR", {hour:"2-digit", minute:"2-digit", hourCycle:"h23"}) : "ahora";
+const contactoB = b => [b.ig ? "@" + String(b.ig).replace(/^@/, "") : "", b.wa ? "WA " + b.wa : "", b.mail || ""].filter(Boolean).join(" · ");
+
+/* ---------- Respaldos ---------- */
+let RESP = {est:"", l:[], t:0};
+const TIPO_R = {general:"Configuraciones", subzonas:"Sub-zonas (barrios)", locales:"Locales (planilla)"};
+const NOM_CFG = {ticket:"Tickets", cat:"Catálogo de equipos", eqNota:"Catálogo de equipos", zonas:"Zonas", tiposL:"Tipos de local", ocAviso:"Aviso a la banda oculta"};
+/* Guarda nuevo en ref y, en el mismo lote, la copia de lo que había (si había algo). Con reglas viejas (sin respaldos),
+   guarda como antes para no dejar Configuraciones sin poder usarse. */
+async function conRespaldo(tipo, ref, nuevo, nota, n){
+  const F = FB.F;
+  if(REGLAS_VIEJAS){ await F.setDoc(ref, nuevo); return false; }
+  const a = await F.getDoc(ref), bt = F.writeBatch(FB.db);
+  if(a.exists()){ const datos = Object.assign({}, a.data()); delete datos.por; delete datos.cuando;
+    bt.set(F.doc(F.collection(FB.db, "respaldos")), {tipo, datos, nota: String(nota||"").slice(0,200), n: Math.max(0, n|0), por: S.me, cuando: F.serverTimestamp()}); }
+  bt.set(ref, nuevo); await bt.commit(); RESP.t = 0;
+  return a.exists();
+}
+/* Nota del respaldo de config/general: qué parte se está cambiando (o la de la planilla / restauración). */
+function notaCfg(c){
+  const av = $("#impAv"); if(av && av.dataset.nota) return av.dataset.nota;
+  if(RESP_NOTA){ const n = RESP_NOTA; RESP_NOTA = ""; return n; }
+  const ant = CONFIG || {}, k = [...new Set(Object.keys(NOM_CFG).filter(x=>JSON.stringify(c[x])!==JSON.stringify(ant[x])).map(x=>NOM_CFG[x]))];
+  return "Antes de guardar " + (k.length ? k.join(", ") : "Configuraciones");
+}
+let RESP_NOTA = "";
+async function cargarResp(forzar){
+  if(MODO!=="real" || !ADMIN || RESP.est==="cargando") return;
+  if(!forzar && RESP.est==="ok" && RESP.t && Date.now() - RESP.t < 60000) return;
+  RESP.est = "cargando"; pintarResp();
+  const F = FB.F;
+  try{ const s = await F.getDocs(F.query(F.collection(FB.db, "respaldos"), F.orderBy("cuando", "desc"), F.limit(30))), l = [];
+    s.forEach(x=>{ const d = x.data() || {}; l.push({id:x.id, tipo: TIPO_R[d.tipo] ? d.tipo : "general", datos: d.datos, nota: String(d.nota||""), n: +d.n || 0,
+      por: String(d.por||""), cuando: d.cuando && d.cuando.toDate ? d.cuando.toDate() : null}); });
+    RESP = {est:"ok", l, t:Date.now()}; }
+  catch(e){ console.error(e); RESP = {est:"error", l:[], t:0, err: REGLAS_VIEJAS ? "Faltan publicar las reglas nuevas (v0.4.0) para ver los respaldos." : errTxt(e)}; }
+  pintarResp();
+}
+function pintarResp(){
+  const el = $("#respL"); if(!el) return;
+  const nom = id => id===S.me ? "vos" : ((band(id)||{}).nombre || "otro administrador");
+  el.innerHTML = RESP.est==="error" ? `<p class="note" style="margin:0">${esc(RESP.err)}</p>`
+    : RESP.est!=="ok" ? `<p class="note" style="margin:0">Buscando respaldos…</p>`
+    : RESP.l.map(x=>`<div class="rev"><div><b>${esc(TIPO_R[x.tipo])}</b> <span class="note">· ${esc(fhTxt(x.cuando))} · ${esc(nom(x.por))}</span></div>
+        <div class="note">${esc(x.nota)}${x.n ? " · " + x.n + (x.tipo==="locales" ? " local" + (x.n!==1 ? "es" : "") : " ítem" + (x.n!==1 ? "s" : "")) : ""}</div>
+        <div class="acts" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-act="respBajar" data-id="${x.id}">Descargar</button><button class="btn sm" data-act="respRest" data-id="${x.id}">Restaurar</button><button class="btn sm" data-act="respBorrar" data-id="${x.id}">Borrar</button></div></div>`).join("")
+      || `<p class="note" style="margin:0">Todavía no hay respaldos: se crean solos antes de cada cambio de Configuraciones y de cada importación.</p>`;
+}
+function respBajar(id){
+  const x = RESP.l.find(r=>r.id===id); if(!x) return;
+  descargarT("toque-respaldo-" + x.tipo + "-" + (x.cuando ? x.cuando.toISOString().slice(0,16).replace(/[T:]/g, "-") : hoy()) + ".json",
+    JSON.stringify({app:"TOQUE", tipo:x.tipo, nota:x.nota, cuando: x.cuando ? x.cuando.toISOString() : "", datos:x.datos}, null, 2));
+}
+function respRest(id){
+  const x = RESP.l.find(r=>r.id===id); if(!x) return;
+  const cuando = fhTxt(x.cuando), items = x.tipo==="locales"
+    ? [`Los locales que cambió esa importación vuelven a como estaban (solo los datos que cambió). Si alguien los volvió a cambiar después, se pisa ese cambio.`,
+       `Los locales que creó esa importación se <b>ocultan</b> (no se borran: se pueden volver a mostrar desde Locales).`,
+       "Cada local que cambia guarda su copia en Historial, como cualquier edición."]
+    : [`${esc(TIPO_R[x.tipo])} vuelve a como estaba el ${esc(cuando)}: <b>${esc(x.nota)}</b>.`,
+       "Antes se guarda un respaldo de cómo está ahora, así que también se puede deshacer.",
+       "Las bandas lo toman la próxima vez que entran a la app."];
+  advertir({t:"Restaurar respaldo", si:"Sí, restaurar", items, fn: ()=>restaurarResp(x)});
+}
+async function restaurarResp(x){
+  const nota = "Antes de restaurar el respaldo del " + fhTxt(x.cuando);
+  if(x.tipo==="general"){
+    const c = Object.assign({}, x.datos || {}); ["por","cuando"].forEach(k=>delete c[k]);
+    if(!c.ticket || !Array.isArray(c.equipos)) return toast("Ese respaldo no tiene los datos completos");
+    RESP_NOTA = nota; return guardarCfg(document.createElement("button"), c);
+  }
+  if(x.tipo==="subzonas"){
+    const d = x.datos || {}, l = Array.isArray(d.l) ? d.l : [], xs = Array.isArray(d.x) ? d.x : [], F = FB.F;
+    try{ await conRespaldo("subzonas", F.doc(FB.db, "config", "subzonas"), {l, x: xs, por: S.me, cuando: F.serverTimestamp()}, nota, l.length); }
+    catch(e){ console.error(e); return toast(errTxt(e)); }
+    aplicarSZ({l, x: xs}); toast("Sub-zonas restauradas"); return pintarPlan();
+  }
+  return restaurarLocales(x);
+}
+async function respBorrar(t){
+  if(!t.dataset.ok){ t.dataset.ok = "1"; t.textContent = "¿Borrar? Tocá de nuevo"; return; }
+  t.disabled = true;
+  try{ await FB.F.deleteDoc(FB.F.doc(FB.db, "respaldos", t.dataset.id)); }
+  catch(e){ console.error(e); toast(errTxt(e)); t.disabled = false; return; }
+  RESP.l = RESP.l.filter(r=>r.id!==t.dataset.id); toast("Respaldo borrado"); pintarResp();
+}
+
+/* ---------- Reportes ---------- */
+let REPK = "zonas", REPQ = "";
+const enCatSZ = n => !!SZ_AL[zk(limpSZ(n))];
+const estSZ = n => { const k = zk(limpSZ(n)), c = SZ_AL[k]; return c ? (zk(c)===k ? "Catálogo" : "Variante de " + c) : SZ_X.has(k) ? "Descartada" : "Cargada a mano (sin revisar)"; };
+const REPORTES = {
+  zonas: {t:"Resumen por zona", d:"Bandas, precargadas, locales (con dirección validada) y fechas vigentes de cada zona.", f(){
+    const B = S.bandas.filter(b=>!b.oculta || ADMIN), L = S.locales || [], Fh = (S.fechas || []).filter(vigente);
+    const zs = ZONAS.concat([...new Set(B.map(b=>b.zona).concat(L.map(l=>l.zona)))].filter(z=>z && !ZONAS.includes(z)));
+    return {cab:["Zona","Bandas","Precargadas sin reclamar","Locales","Locales con dirección validada","Locales sin dirección","Fechas vigentes"],
+      filas: zs.map(z=>{ const lz = L.filter(l=>l.zona===z && !l.oculto);
+        return [z + (ZONAS.includes(z) ? "" : " (ya no es zona)"), B.filter(b=>!b.pre && b.zona===z).length, B.filter(b=>b.pre && b.zona===z).length, lz.length,
+          lz.filter(dirVOk).length, lz.filter(l=>!l.dir).length, Fh.filter(f=>f.zona===z).length]; })}; }},
+  subzonas: {t:"Sub-zonas (barrios)", d:"Catálogo, variantes, descartadas y las cargadas a mano, con cuántas bandas y locales las usan.", f(){
+    const B = conSZ(), L = (S.locales || []).filter(l=>!l.oculto), r = {};
+    const pon = (n, k) => { n = limpSZ(n); if(!n) return; const c = SZ_AL[zk(n)] || n, e = r[zk(c)] = r[zk(c)] || {n:c, b:0, l:0, v:new Set()}; e[k]++; if(zk(n)!==zk(c)) e.v.add(n); };
+    SUBZ.l.forEach(e=>{ r[zk(e.n)] = r[zk(e.n)] || {n:e.n, b:0, l:0, v:new Set()}; });
+    SUBZ.x.forEach(n=>{ r[zk(n)] = r[zk(n)] || {n, b:0, l:0, v:new Set()}; });
+    B.forEach(b=>(b.subz||[]).forEach(n=>pon(n, "b"))); L.forEach(l=>pon(l.barrio, "l"));
+    return {cab:["Sub-zona","Estado","Bandas que la usan","Locales con ese barrio","Variantes del catálogo","Escrita también como"],
+      filas: Object.values(r).sort((a,b)=>a.n.localeCompare(b.n, "es")).map(e=>{ const c = SUBZ.l.find(x=>zk(x.n)===zk(e.n));
+        return [e.n, estSZ(e.n), e.b, e.l, c ? c.v.join(" | ") : "", [...e.v].join(" | ")]; })}; }},
+  subzMano: {t:"Bandas con sub-zonas cargadas a mano", d:"Sub-zonas que no están en el catálogo (sin revisar o descartadas): para unificarlas o pedirle a la banda que la cambie.", f(){
+    const filas = []; conSZ().forEach(b=>(b.subz||[]).map(limpSZ).filter(n=>n && !enCatSZ(n)).forEach(n=>filas.push([b.nombre, b.zona, n, estSZ(n), contactoB(b)])));
+    return {cab:["Banda","Zona","Sub-zona escrita","Estado","Contacto"], filas: filas.sort((a,b)=>a[2].localeCompare(b[2], "es") || a[0].localeCompare(b[0], "es"))}; }},
+  localesDir: {t:"Locales: direcciones y barrios", d:"Dirección como se cargó, si está validada con el mapa (OpenStreetMap) y la normalizada; barrio dentro o fuera del catálogo.", f(){
+    return {cab:["Local","Zona","Tipo","Barrio / zona","Barrio en el catálogo","Dirección (como se cargó)","Validada en el mapa","Fecha de validación","Dirección normalizada","Link de Google Maps","Instagram","Oculto","Experiencias"],
+      filas: (S.locales || []).slice().sort((a,b)=>a.zona.localeCompare(b.zona, "es") || a.nombre.localeCompare(b.nombre, "es")).map(l=>[l.nombre, l.zona, tipoN(l.tipo),
+        l.barrio || "", l.barrio ? (enCatSZ(l.barrio) ? estSZ(l.barrio) : "No (" + estSZ(l.barrio).toLowerCase() + ")") : "", l.dir || "",
+        !l.dir ? "Sin dirección" : SN(dirVOk(l)), dirVOk(l) ? fmtFA(l.dirV.t) : "", dirVOk(l) ? l.dirV.n : "", SN(!!l.gm), l.ig ? "@" + l.ig : "", SN(l.oculto), l.res.length])}; }},
+  bandasIg: {t:"Bandas e Instagram", d:"Qué bandas tienen cargada su cuenta de Instagram y cuáles no (y si tienen WhatsApp o email para pedírsela).", f(){
+    return {cab:["Banda","Zona","Instagram","Tiene Instagram","WhatsApp","Email","Precargada (sin reclamar)"],
+      filas: S.bandas.slice().sort((a,b)=>(!!a.ig - !!b.ig) || a.nombre.localeCompare(b.nombre, "es"))
+        .map(b=>[b.nombre, b.zona, b.ig ? "@" + String(b.ig).replace(/^@/, "") : "", SN(!!b.ig), SN(!!b.wa), SN(!!b.mail), SN(!!b.pre)])}; }},
+  bandasFalta: {t:"Bandas: datos para completar", d:"Lo que le falta a cada banda para que su ficha y los matcheos anden mejor, con un texto listo para pedírselo.", f(){
+    const filas = [];
+    S.bandas.forEach(b=>{ const f = [];
+      if(!b.ig) f.push("Instagram"); if(!(b.links||[]).length) f.push("Música (links)"); if(!b.pre && !b.fotoP) f.push("Foto Principal");
+      if(!(b.shows||[]).length) f.push("Preferencias Lugares para tocar"); if(!b.pre && !(b.subz||[]).length) f.push("Barrio / sub-zona");
+      GEN_DET.forEach(([g,k,t])=>{ if((b.generos||[]).includes(g) && !String(b[k]||"").trim()) f.push(t.replace("…", "")); });
+      if(f.length) filas.push([b.nombre, b.zona, SN(!!b.pre), f.length, f.join(", "), contactoB(b),
+        "¡Hola! Para que " + b.nombre + " aparezca mejor en TOQUE, te sugerimos completar en Mi banda: " + f.join(", ") + "."]); });
+    return {cab:["Banda","Zona","Precargada","Datos que faltan","Qué falta","Contacto","Texto sugerido"], filas: filas.sort((a,b)=>b[3]-a[3] || a[0].localeCompare(b[0], "es"))}; }},
+  localesFalta: {t:"Locales: datos para completar", d:"Lo que falta en cada local visible (dirección, validación, barrio, mapa, Instagram, backline y características).", f(){
+    const filas = [];
+    (S.locales || []).filter(l=>!l.oculto).forEach(l=>{ const f = [];
+      if(!l.dir) f.push("Dirección"); else if(!dirVOk(l)) f.push("Validar la dirección en el mapa");
+      if(!l.barrio) f.push("Barrio / zona"); else if(!enCatSZ(l.barrio)) f.push("Barrio fuera del catálogo");
+      if(!l.gm) f.push("Link de Google Maps"); if(!l.ig) f.push("Instagram"); if(l.blE==="nc") f.push(BL_TIT);
+      [["comida","Comida"],["acceso","Acceso"],["bano","Baño"]].forEach(([k,t])=>{ if(l[k]==="nc") f.push(t); });
+      if(f.length) filas.push([l.nombre, l.zona, tipoN(l.tipo), f.length, f.join(", "), l.res.length]); });
+    return {cab:["Local","Zona","Tipo","Datos que faltan","Qué falta","Experiencias"], filas: filas.sort((a,b)=>b[3]-a[3] || a[0].localeCompare(b[0], "es"))}; }},
+};
+function vReportes(){
+  if(!ADMIN || MODO!=="real"){ V.paso = null; return render(); }
+  $("#main").innerHTML = `<h1>Reportes</h1><p class="lead">Tablas para revisar los datos, descargar o pegar en una planilla. <button class="lk2" style="color:var(--acc)" data-act="repAct">Actualizar</button></p>
+    <select id="repSel" aria-label="Reporte">${Object.entries(REPORTES).map(([k,r])=>`<option value="${k}" ${k===REPK ? "selected" : ""}>${esc(r.t)}</option>`).join("")}</select>
+    <p class="note" id="repD" style="margin:6px 0 10px"></p>
+    <input type="text" inputmode="search" id="repQ" placeholder="Filtrar filas (cualquier columna)" value="${esc(REPQ)}" autocomplete="off">
+    <div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn sm" data-act="repCSV">Descargar CSV</button><button class="btn sm" data-act="repCopiar">Copiar para pegar en una planilla</button></div>
+    <div id="repT"></div>`;
+  $("#actin").innerHTML = "";
+  $("#repSel").onchange = e=>{ REPK = e.target.value; pintarRep(); };
+  $("#repQ").oninput = e=>{ REPQ = e.target.value; pintarRep(); };
+  pintarRep(); cargarOtras(false); cargarLocales(false); cargarFechas(false);
+}
+function datosRep(){
+  const r = REPORTES[REPK] || REPORTES.zonas, d = r.f(), q = sinTilde(REPQ);
+  return {r, cab: d.cab, filas: q ? d.filas.filter(f=>f.some(v=>sinTilde(v).includes(q))) : d.filas, total: d.filas.length};
+}
+function pintarRep(){
+  const el = $("#repT"); if(!el) return;
+  const dd = $("#repD"), {r, cab, filas, total} = datosRep(), MAX = 300;
+  if(dd) dd.textContent = r.d;
+  const falta = [OTRAS.est!=="ok" && "bandas", LOC.est!=="ok" && "locales"].filter(Boolean);
+  el.innerHTML = (falta.length ? `<p class="note">Buscando ${falta.join(" y ")}… (la tabla se completa sola)</p>` : "")
+    + (!filas.length ? `<p class="note">${total ? "Ninguna fila coincide con el filtro." : "No hay nada para mostrar."}</p>`
+    : `<div class="rtab"><table><thead><tr>${cab.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${filas.slice(0, MAX).map(f=>`<tr>${f.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <p class="note">${filas.length > MAX ? "Se ven " + MAX + " de " + filas.length + " filas (el CSV y Copiar llevan todas)." : filas.length + " fila" + (filas.length!==1 ? "s" : "") + (filas.length!==total ? " de " + total : "") + "."}</p>`);
+}
+
+/* ---------- Planillas: exportar e importar ---------- */
+const PL_MAX = 400;   // filas por importación
+const lstCel = v => String(v||"").split(/\s*[|,]\s*/).map(x=>x.replace(/\s+/g, " ").trim()).filter(Boolean);
+const COMIDA_I = {"comida y bebida":"comida", comida:"comida", "solo bebida":"bebida", bebida:"bebida", "no confirmado":"nc", nc:"nc"};
+const SINO_I = {si:"si", "sí":"si", no:"no", "no confirmado":"nc", nc:"nc"};
+/* Cada entidad: t (nombre), cols ([clave, título, alias…]), req (clave obligatoria), exp() → filas, rev(filas) → resultado. */
+const PLAN_E = {
+  zonas: {t:"Zonas", req:"zona", cols:[["zona","Zona","nombre","nombre de la zona"],["corto","Nombre corto","corto","abreviatura"],["detalle","Detalle","descripcion"],["alcance","Alcance","localidades","alrededores"]],
+    nota:"Alcance: localidades separadas por coma o “|”. Una zona que no está en la planilla queda como está. Para renombrar o quitar una zona, usá Configuraciones → Zonas.",
+    exp: () => ZONAS.map(z=>[z, ZONA_C[z]||"", ZONA_D[z]||"", (ZONA_AL[z]||[]).join(", ")])},
+  subzonas: {t:"Sub-zonas (barrios)", req:"subzona", cols:[["subzona","Sub-zona","sub-zona","barrio","nombre"],["variantes","Variantes","tambien","otras formas"],["descartada","Descartada"]],
+    nota:"Variantes: otras formas de escribirla (“Palermo Soho | Palermo Hollywood”). Descartada: Sí la saca del catálogo (las bandas ven el aviso para cambiarla); No la vuelve a sumar.",
+    exp: () => SUBZ.l.map(e=>[e.n, e.v.join(" | "), "No"]).concat(SUBZ.x.map(n=>[n, "", "Sí"]))},
+  equipos: {t:"Catálogo de equipos", req:"nombre", cols:[["clave","Clave","id","codigo"],["grupo","Grupo"],["nombre","Nombre","equipo"],["aclaracion","Aclaración","detalle"],["banda","Banda"],["local","Local"],["cantidad","Cantidad","rotulo de la cantidad"],["u1","Unidad singular","unidad"],["u2","Unidad plural"],["oculto","Oculto"]],
+    nota:"Clave: dejala como está (es lo que une lo cargado); vacía = equipo nuevo. Banda / Local / Oculto: Sí o No. Cantidad: el rótulo (ej. “Cantidad de TOMS”); un guion la quita.",
+    exp: () => CAT.map(x=>[x.k, x.g||"", x.n, x.a||"", SN(!!x.b), SN(!!x.l), x.c||"", (x.u||[])[0]||"", (x.u||[])[1]||"", SN(!!x.oc)])},
+  tipos: {t:"Tipos de local", req:"nombre", cols:[["clave","Clave","id","codigo"],["nombre","Nombre","tipo"],["detalle","Detalle","capacidad"],["oculto","Oculto"]],
+    nota:"Clave: dejala como está (la usan los locales, las fechas y las preferencias de las bandas); vacía = tipo nuevo. Oculto: Sí o No.",
+    exp: () => Object.keys(LOCALES).map(k=>[k, TL_N[k], tlD(k), SN(LOC_OC.has(k))])},
+  locales: {t:"Locales", req:"nombre", cols:[["id","ID"],["nombre","Nombre","local"],["zona","Zona"],["tipo","Tipo","tipo de local"],["barrio","Barrio / zona","barrio","subzona"],["dir","Dirección","direccion"],["gm","Link de Google Maps","google maps","mapa","link"],["ig","Instagram"],["carta","Carta"],["comida","Comida"],["acceso","Acceso para movilidad reducida","acceso"],["bano","Baño apto en planta baja","bano","baño"]],
+    nota:"ID: dejalo como está (une la fila con el local); vacío = local nuevo (o el que tenga el mismo nombre en esa zona). Tipo: el nombre del tipo. Comida: Comida y bebida / Sólo bebida / No confirmado. Acceso y Baño: Sí / No / No confirmado. El BACKLINE/Técnica no va en la planilla.",
+    exp: () => (S.locales||[]).map(l=>[l.id, l.nombre, l.zona, tipoN(l.tipo), l.barrio||"", l.dir||"", l.gm||"", l.ig||"", l.carta||"", COMIDA[l.comida], SINO[l.acceso], SINO[l.bano]])},
+};
+let PLAN = {e:"zonas", txt:"", arch:"", res:null};
+function plExportar(e){
+  const E = PLAN_E[e]; if(!E) return;
+  if(e==="locales" && LOC.est!=="ok") return toast("Esperá a que terminen de cargar los locales");
+  descargar("toque-" + e + "-" + hoy() + ".csv", aCSV(E.cols.map(c=>c[1]), E.exp()));
+}
+/* Lee la planilla: títulos → claves de la entidad; cada fila → {clave: valor} (undefined = vacía: no se toca; "" = "-": se vacía). */
+function plFilas(e, txt){
+  const E = PLAN_E[e], rows = parseCSV(txt);
+  if(rows.length < 2) return {err:"La planilla tiene que tener la fila de títulos y al menos una fila de datos."};
+  if(rows.length - 1 > PL_MAX) return {err:"Hasta " + PL_MAX + " filas por vez (la planilla tiene " + (rows.length - 1) + "). Partila en varias."};
+  const hd = rows[0].map(h=>sinTilde(h).replace(/[*:]/g, "").trim()), idx = {};
+  E.cols.forEach(c=>{ const i = hd.findIndex(h=>c.slice(1).concat([c[0]]).some(a=>sinTilde(a)===h)); if(i>=0) idx[c[0]] = i; });
+  if(idx[E.req]===undefined) return {err:"Falta la columna “" + E.cols.find(c=>c[0]===E.req)[1] + "” en la primera fila (títulos)."};
+  const ign = rows[0].filter((h,i)=>h.trim() && !Object.values(idx).includes(i));
+  return {filas: rows.slice(1).map((r,j)=>{ const o = {_n: j + 2}; Object.entries(idx).forEach(([k,i])=>{ const v = String(r[i]==null ? "" : r[i]).replace(/\s+/g, " ").trim(); o[k] = v==="" ? undefined : v==="-" ? "" : v; }); return o; }), ign};
+}
+const plVal = v => v===undefined ? undefined : v;
+/* --- Revisión de cada entidad (no escribe nada) --- */
+function revZonas(F){
+  const an = z => ((CONFIG && Array.isArray(CONFIG.zonas) ? CONFIG.zonas : []).find(x=>x && x.z===z) || {}).an || [];
+  const L = ZONAS.map(z=>({z, c: ZONA_C[z]||"", d: ZONA_D[z]||"", al: (ZONA_AL[z]||[]).join(", "), an: an(z).slice(), orig: z})), r = {nuevos:0, cambian:0, igual:0, err:[]}, toc = new Set();
+  F.forEach(f=>{ if(!f.zona) return r.err.push([f._n, "Falta la zona"]);
+    if(f.zona.length > ZN_MAX) return r.err.push([f._n, "Nombre de más de " + ZN_MAX + " caracteres"]);
+    const al = f.alcance!==undefined ? zLista(f.alcance.replace(/\|/g, ",")) : null;
+    if(al && al.length > ZAL_MAX) return r.err.push([f._n, "Alcance con más de " + ZAL_MAX + " localidades"]);
+    let x = L.find(y=>zk(y.z)===zk(f.zona)) || L.find(y=>y.an.some(a=>zk(a)===zk(f.zona)));
+    if(!x){ x = {z: f.zona, c:"", d:"", al:"", an:[], orig:"", nuevo:true}; L.push(x); }
+    const a = JSON.stringify(x);
+    if(f.corto!==undefined) x.c = f.corto.slice(0, ZC_MAX);
+    if(f.detalle!==undefined) x.d = f.detalle.slice(0, 60);
+    if(al) x.al = al.join(", ");
+    if(!x.nuevo && JSON.stringify(x)!==a) toc.add(x); });
+  r.nuevos = L.filter(x=>x.nuevo).length; r.cambian = toc.size; r.igual = L.length - r.nuevos - r.cambian;
+  r.lista = L.map(x=>({z:x.z, c:x.c, d:x.d, al:x.al, an:x.an, orig:x.orig}));
+  r.det = L.filter(x=>x.nuevo).map(x=>"Nueva: " + x.z).concat([...toc].map(x=>"Cambia: " + x.z));
+  return r;
+}
+function revSZ(F){
+  const C = {l: SUBZ.l.map(e=>({n:e.n, v:e.v.slice()})), x: SUBZ.x.slice()}, r = {nuevos:0, cambian:0, igual:0, err:[]}, det = [];
+  F.forEach(f=>{ const n = limpSZ(f.subzona); if(!n) return r.err.push([f._n, "Falta la sub-zona"]);
+    const ds = f.descartada===undefined || f.descartada==="" ? null : siNo(f.descartada);
+    if(f.descartada && ds===null) return r.err.push([f._n, "Descartada: poné Sí o No"]);
+    const m = mapaSZ(C.l, []), cn = m.al[zk(n)]; let e = cn ? C.l.find(y=>y.n===cn) : null;
+    if(ds===true){ if(e){ C.l.splice(C.l.indexOf(e), 1); C.x.push(e.n, ...e.v); r.cambian++; det.push("Se descarta: " + e.n); }
+      else if(!C.x.some(x=>zk(x)===zk(n))){ C.x.push(n); r.nuevos++; det.push("Nueva descartada: " + n); } else r.igual++;
+      return; }
+    const a = JSON.stringify(C);
+    if(!e){ e = {n, v:[]}; C.l.push(e); C.x = C.x.filter(x=>zk(x)!==zk(n)); }
+    if(f.variantes!==undefined){
+      if(f.variantes==="") e.v = [];
+      for(const v of lstCel(f.variantes).map(limpSZ)){ const k = zk(v), de = mapaSZ(C.l, []).al[k];
+        if(de && de!==e.n){ r.err.push([f._n, "«" + v + "» ya es parte de «" + de + "»: no se sumó"]); continue; }
+        if(k!==zk(e.n) && !e.v.some(y=>zk(y)===k)){ e.v.push(v); C.x = C.x.filter(x=>zk(x)!==k); } } }
+    if(!cn){ r.nuevos++; det.push("Nueva: " + e.n); } else if(JSON.stringify(C)!==a){ r.cambian++; det.push("Cambia: " + e.n); } else r.igual++; });
+  r.lista = C; r.det = det; return r;
+}
+function revEq(F){
+  const L = CAT.map(x=>Object.assign({}, x, {u: x.u ? x.u.slice() : ["", ""], cu: !!x.c, gd: true})), r = {nuevos:0, cambian:0, igual:0, err:[]}, toc = new Set();
+  const bo = (f, k, t) => { if(f[k]===undefined || f[k]==="") return undefined; const v = siNo(f[k]); if(v===null) r.err.push([f._n, t + ": poné Sí o No"]); return v===null ? undefined : v; };
+  F.forEach(f=>{ const nomF = f.nombre, grF = f.grupo, ne = r.err.length;
+    const b = bo(f, "banda", "Banda"), l = bo(f, "local", "Local"), oc = bo(f, "oculto", "Oculto"); if(r.err.length > ne) return;   // fila con error: no se usa
+    let x = f.clave && L.find(y=>y.k===f.clave);
+    if(!x && nomF){ const t = sinTilde((grF ? grF + " " : "") + nomF), c = L.filter(y=>sinTilde(catNom(y))===t || (grF===undefined && sinTilde(y.n)===sinTilde(nomF))); if(c.length===1) x = c[0];
+      else if(c.length > 1) return r.err.push([f._n, "Hay más de un equipo “" + nomF + "”: poné la clave o el grupo"]); }
+    if(!x){ if(!nomF) return r.err.push([f._n, f.clave ? "La clave " + f.clave + " no existe y falta el nombre" : "Falta el nombre"]);
+      if(L.length >= CAT_MAX) return r.err.push([f._n, "El catálogo ya tiene " + CAT_MAX + " equipos (contando los ocultos)"]);
+      const k = f.clave && CAT_RE.test(f.clave) && !L.some(y=>y.k===f.clave) ? f.clave : "e" + Date.now().toString(36) + L.length;
+      x = {k, n:"", g:"", a:"", c:"", u:["", ""], b:true, l:true, cu:false, gd:false, nuevo:true}; L.push(x); }
+    const a = JSON.stringify(x);
+    if(nomF) x.n = nomF.slice(0, EQ_MAX);
+    if(grF!==undefined) x.g = grF.slice(0, CAT_G_MAX);
+    if(f.aclaracion!==undefined) x.a = f.aclaracion.slice(0, CAT_A_MAX);
+    if(f.cantidad!==undefined){ x.c = f.cantidad.slice(0, CAT_C_MAX); x.cu = !!x.c; }
+    if(f.u1!==undefined) x.u[0] = f.u1.slice(0, CAT_U_MAX); if(f.u2!==undefined) x.u[1] = f.u2.slice(0, CAT_U_MAX);
+    if(b!==undefined) x.b = b; if(l!==undefined) x.l = l; if(oc!==undefined) x.oc = oc;
+    if(!x.nuevo && JSON.stringify(x)!==a) toc.add(x); });
+  r.nuevos = L.filter(x=>x.nuevo).length; r.cambian = toc.size; r.igual = L.length - r.nuevos - r.cambian;
+  r.det = L.filter(x=>x.nuevo).map(x=>"Nuevo: " + catNom(x)).concat([...toc].map(x=>"Cambia: " + catNom(x)));
+  L.forEach(x=>delete x.nuevo); r.lista = L; return r;
+}
+function revTL(F){
+  const L = Object.keys(LOCALES).map(k=>({k, n:TL_N[k], d:tlD(k), oc:LOC_OC.has(k), g:true})), r = {nuevos:0, cambian:0, igual:0, err:[]}, toc = new Set();
+  F.forEach(f=>{ const ocV = f.oculto ? siNo(f.oculto) : undefined; if(ocV===null) return r.err.push([f._n, "Oculto: poné Sí o No"]);
+    let x = f.clave && L.find(y=>y.k===f.clave) || (f.nombre && L.find(y=>sinTilde(y.n)===sinTilde(f.nombre)));
+    if(!x){ if(!f.nombre) return r.err.push([f._n, "Falta el nombre"]); if(L.length >= 20) return r.err.push([f._n, "Ya hay 20 tipos (contando los ocultos)"]);
+      const k = f.clave && TL_RE.test(f.clave) && !L.some(y=>y.k===f.clave) ? f.clave : "t" + Date.now().toString(36) + L.length;
+      x = {k, n:"", d:"", oc:false, g:false, nuevo:true}; L.push(x); }
+    const a = JSON.stringify(x);
+    if(f.nombre) x.n = f.nombre.slice(0, 40); if(f.detalle!==undefined) x.d = f.detalle.slice(0, 40);
+    if(ocV!==undefined) x.oc = ocV;
+    if(!x.nuevo && JSON.stringify(x)!==a) toc.add(x); });
+  r.nuevos = L.filter(x=>x.nuevo).length; r.cambian = toc.size; r.igual = L.length - r.nuevos - r.cambian;
+  r.det = L.filter(x=>x.nuevo).map(x=>"Nuevo: " + x.n).concat([...toc].map(x=>"Cambia: " + x.n));
+  L.forEach(x=>delete x.nuevo); r.lista = L; return r;
+}
+const CAMPOS_PL = ["nombre","zona","tipo","barrio","dir","gm","ig","carta","comida","acceso","bano"];
+const NOM_PL = {nombre:"Nombre", zona:"Zona", tipo:"Tipo", barrio:"Barrio", dir:"Dirección", gm:"Link de Google Maps", ig:"Instagram", carta:"Carta", comida:"Comida", acceso:"Acceso", bano:"Baño"};
+function revLoc(F){
+  const r = {nuevos:[], upd:[], igual:0, err:[]}, L = S.locales || [], usados = new Set();
+  const tipoDe = v => { const t = sinTilde(v); return Object.keys(LOCALES).find(k=>k===v || sinTilde(TL_N[k])===t || sinTilde(LOCALES[k])===t) || null; };
+  F.forEach(f=>{ const e = m => r.err.push([f._n, m]), d = {};
+    if(f.zona!==undefined){ const z = nz(f.zona); if(!z || !ZONAS.includes(z)) return e("Zona desconocida: " + f.zona); d.zona = z; }
+    if(f.tipo!==undefined){ const k = tipoDe(f.tipo); if(!k) return e("Tipo de local desconocido: " + f.tipo); d.tipo = k; }
+    if(f.nombre!==undefined){ if(!f.nombre) return e("El nombre no se puede vaciar"); if(f.nombre.length > 80) return e("Nombre de más de 80 caracteres"); d.nombre = f.nombre; }
+    if(f.barrio!==undefined){ if(f.barrio.length > BA_MAX) return e("Barrio de más de " + BA_MAX + " caracteres"); d.barrio = f.barrio; }
+    if(f.dir!==undefined){ if(f.dir.length > DIR_MAX) return e("Dirección de más de " + DIR_MAX + " caracteres"); d.dir = f.dir; }
+    if(f.gm!==undefined){ const g = f.gm.replace(/\s/g, ""); if(g.length > GM_MAX || !gmOk(g)) return e("El Link de Google Maps tiene que ser el de Compartir de Maps"); d.gm = g; }
+    if(f.ig!==undefined){ const g = f.ig.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?].*$/, "").replace(/^@/, ""); if(g.length > 60) return e("Instagram de más de 60 caracteres"); d.ig = g; }
+    if(f.carta!==undefined){ if(f.carta && (!urlOk(f.carta) || f.carta.length > 300)) return e("La carta tiene que ser un link que empiece con http:// o https://"); d.carta = f.carta; }
+    if(f.comida!==undefined){ const v = COMIDA_I[sinTilde(f.comida || "nc")]; if(!v) return e("Comida: Comida y bebida, Sólo bebida o No confirmado"); d.comida = v; }
+    for(const k of ["acceso","bano"]) if(f[k]!==undefined){ const v = SINO_I[sinTilde(f[k] || "nc")]; if(!v) return e(NOM_PL[k] + ": Sí, No o No confirmado"); d[k] = v; }
+    let l = f.id ? L.find(x=>x.id===f.id) : null;
+    if(f.id && !l) return e("No hay un local con el ID " + f.id);
+    if(!l && d.nombre){ const c = L.filter(x=>sinTilde(x.nombre)===sinTilde(d.nombre) && (!d.zona || x.zona===d.zona)); if(c.length===1) l = c[0];
+      else if(c.length > 1) return e("Hay más de un local “" + d.nombre + "”: poné la zona o el ID"); }
+    if(l){ if(usados.has(l.id)) return e("El local " + l.nombre + " está dos veces en la planilla");
+      usados.add(l.id);
+      const c = {}; CAMPOS_PL.forEach(k=>{ if(d[k]!==undefined && d[k]!==(l[k]===undefined ? "" : l[k])) c[k] = d[k]; });
+      const nn = c.nombre || l.nombre, zz = c.zona || l.zona;
+      if((c.nombre || c.zona) && L.some(x=>x.id!==l.id && x.zona===zz && sinTilde(x.nombre)===sinTilde(nn))) return e("Ya hay otro local “" + nn + "” en " + zz);
+      if(Object.keys(c).length) r.upd.push({l, c, n:f._n}); else r.igual++;
+      return; }
+    if(!d.nombre) return e("Falta el nombre"); if(!d.zona) return e("Falta la zona (local nuevo)"); if(!d.tipo) return e("Falta el tipo (local nuevo)");
+    if(r.nuevos.some(x=>x.d.zona===d.zona && sinTilde(x.d.nombre)===sinTilde(d.nombre))) return e("El local " + d.nombre + " está dos veces en la planilla");
+    r.nuevos.push({d: Object.assign({nombre:"", zona:"", tipo:"", ig:"", carta:"", comida:"nc", acceso:"nc", bano:"nc", barrio:"", dir:"", gm:""}, d), n:f._n}); });
+  r.det = r.nuevos.map(x=>"Nuevo: " + x.d.nombre + " (" + x.d.zona + ")")
+    .concat(r.upd.map(u=>"Cambia " + u.l.nombre + ": " + Object.keys(u.c).map(k=>NOM_PL[k] + " → " + (k==="tipo" ? tipoN(u.c[k]) : k==="comida" ? COMIDA[u.c[k]] : (k==="acceso" || k==="bano") ? SINO[u.c[k]] : (u.c[k] || "(vacío)"))).join(" · ")));
+  return r;
+}
+const REV = {zonas:revZonas, subzonas:revSZ, equipos:revEq, tipos:revTL, locales:revLoc};
+function plRevisar(){
+  const t = $("#plT"); PLAN.txt = t ? t.value : PLAN.txt;
+  if(!PLAN.txt.trim()) return toast("Elegí un archivo o pegá el contenido");
+  if(PLAN.e==="locales" && LOC.est!=="ok") return toast("Esperá a que terminen de cargar los locales");
+  if(PLAN.e==="subzonas" && OTRAS.est!=="ok") cargarOtras(false);
+  const p = plFilas(PLAN.e, PLAN.txt);
+  PLAN.res = p.err ? {fatal: p.err} : Object.assign(REV[PLAN.e](p.filas), {ign: p.ign, filas: p.filas});
+  pintarPlanRes(); const el = $("#plRes"); if(el) el.scrollIntoView({block:"start"});
+}
+function pintarPlanRes(){
+  const el = $("#plRes"); if(!el) return;
+  const R = PLAN.res, E = PLAN_E[PLAN.e];
+  if(!R){ el.innerHTML = ""; return; }
+  if(R.fatal){ el.innerHTML = `<div class="sec"><p class="note" style="margin:0;color:var(--acc)">⚠ ${esc(R.fatal)}</p></div>`; return; }
+  const loc = PLAN.e==="locales", nN = loc ? R.nuevos.length : R.nuevos, nC = loc ? R.upd.length : R.cambian, hay = nN + nC;
+  el.innerHTML = `<div class="sec"><h2>Revisión: ${esc(E.t)}</h2>
+    <p style="margin:0 0 8px"><b>${nN}</b> nuevo${nN!==1 ? "s" : ""} · <b>${nC}</b> con cambios · ${R.igual} sin cambios${R.err.length ? ` · <b style="color:var(--acc)">${R.err.length} fila${R.err.length!==1 ? "s" : ""} con error (no se usa${R.err.length!==1 ? "n" : ""})</b>` : ""}</p>
+    ${R.ign && R.ign.length ? `<p class="note" style="margin:0 0 8px">Columnas que no se usan: ${esc(R.ign.join(", "))}.</p>` : ""}
+    ${R.err.length ? `<div class="note" style="margin:0 0 8px">${R.err.slice(0, 40).map(([n, m])=>`Fila ${n}: ${esc(m)}`).join("<br>")}${R.err.length > 40 ? "<br>…" : ""}</div>` : ""}
+    ${R.det.length ? `<div class="note" style="margin:0 0 8px;max-height:220px;overflow:auto">${R.det.slice(0, 200).map(esc).join("<br>")}${R.det.length > 200 ? "<br>…" : ""}</div>` : ""}
+    ${!hay ? `<p class="note" style="margin:0">No hay nada para cambiar.</p>`
+      : loc ? `<p class="note" style="margin:0 0 8px">Al aplicar, primero se guarda un respaldo (Administración → Planillas → Respaldos) con lo que tenían los datos que cambian, para poder volver atrás. Cada local que cambia guarda además su copia en Historial.</p>
+          <div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn" data-act="plCancelar">Cancelar</button><button class="btn pri" data-act="plAplicar">Aplicar ${nN + nC} cambio${nN + nC!==1 ? "s" : ""}</button></div>`
+      : `<p class="note" style="margin:0 0 8px">Se abre el editor de ${esc(E.t)} con la planilla cargada: <b>todavía no se guarda nada</b>. Revisá y tocá Guardar (con las validaciones de siempre). Antes de guardar se hace un respaldo de lo que hay ahora.</p>
+          <div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn" data-act="plCancelar">Cancelar</button><button class="btn pri" data-act="plEditor">Continuar en el editor</button></div>`}</div>`;
+}
+/* Abre el editor de Configuraciones con la lista de la planilla (nada se guarda hasta tocar Guardar). */
+function plEditor(){
+  const R = PLAN.res; if(!R || R.fatal) return;
+  const E = PLAN_E[PLAN.e], nota = ("Antes de importar " + E.t + " desde planilla" + (PLAN.arch ? " (" + PLAN.arch + ")" : "")).slice(0, 200);
+  if(PLAN.e==="zonas"){ hojaCfgZ(false); CFGZ = R.lista.map(x=>Object.assign({}, x, {an: x.an.slice()})); }
+  else if(PLAN.e==="subzonas"){ hojaCfgSZ(); CSZ = {l: R.lista.l.map(e=>({n:e.n, v:e.v.slice()})), x: R.lista.x.slice()}; }
+  else if(PLAN.e==="equipos"){ hojaCfgE(false); CFGE = R.lista.map(x=>Object.assign({}, x, {u: x.u.slice()})); }
+  else if(PLAN.e==="tipos"){ hojaCfgTL(false); CFGTL = R.lista.map(x=>Object.assign({}, x)); }
+  const h = $("#shin h3"); if(h) h.insertAdjacentHTML("afterend", `<p class="aviso" id="impAv" style="border-radius:12px;display:block">📄 Cargado desde la planilla${PLAN.arch ? " <b>" + esc(PLAN.arch) + "</b>" : ""}: ${R.nuevos} nuevo${R.nuevos!==1 ? "s" : ""}, ${R.cambian} con cambios. <b>Todavía no se guardó nada</b>: revisá y tocá Guardar (antes se guarda un respaldo de lo que hay ahora).</p>`);
+  const av = $("#impAv"); if(av) av.dataset.nota = nota;
+  ({zonas:pintarCfgZ, subzonas:pintarCfgSZ, equipos:pintarCfgE, tipos:pintarCfgTL})[PLAN.e]();
+}
+function plAplicar(){
+  const R = PLAN.res; if(!R || R.fatal || PLAN.e!=="locales") return;
+  if(REGLAS_VIEJAS) return toast("Primero tienen que estar publicadas las reglas nuevas (v0.4.0): sin ellas no se puede guardar el respaldo");
+  const n = R.nuevos.length + R.upd.length;
+  advertir({t:"Aplicar la planilla de locales", si:"Sí, aplicar", fn: ()=>aplicarLocales(),
+    items: [`Se ${R.nuevos.length===1 ? "crea 1 local" : "crean " + R.nuevos.length + " locales"} y ${R.upd.length===1 ? "cambia 1" : "cambian " + R.upd.length}. Lo que no está en la planilla queda como está.`,
+      "Antes se guarda un respaldo para poder volver atrás (Respaldos → Restaurar).",
+      R.err.length ? `Las ${R.err.length} filas con error no se usan.` : "Las bandas ven los cambios la próxima vez que se actualizan los locales."]});
+}
+async function aplicarLocales(){
+  const F = FB.F, uid = S.me;
+  toast("Actualizando los locales antes de aplicar…");
+  LOC.t = 0; await cargarLocales(true);
+  if(LOC.est!=="ok") return toast("No se pudieron leer los locales: probá de nuevo");
+  const R = revLoc(plFilas("locales", PLAN.txt).filas || []);   // se vuelve a revisar con los datos recién leídos
+  PLAN.res = Object.assign(R, {ign: (PLAN.res||{}).ign}); pintarPlanRes();
+  if(!R.nuevos.length && !R.upd.length) return toast("No hay nada para cambiar");
+  const nuevos = R.nuevos.map(x=>({x, ref: F.doc(F.collection(FB.db, "locales"))}));
+  const DIRK = ["dir","barrio","zona"], borraDV = u => !!(u.l.dirV && DIRK.some(k=>k in u.c));
+  const antes = R.upd.map(u=>({id: u.l.id, c: Object.fromEntries(Object.keys(u.c).map(k=>[k, u.l[k]===undefined || u.l[k]===null ? "" : u.l[k]])), dv: borraDV(u) ? u.l.dirV : null}));
+  const nota = ("Antes de importar Locales desde planilla" + (PLAN.arch ? " (" + PLAN.arch + ")" : "")).slice(0, 200);
+  try{ await F.setDoc(F.doc(F.collection(FB.db, "respaldos")), {tipo:"locales", datos:{antes, nuevos: nuevos.map(y=>y.ref.id)}, nota, n: antes.length + nuevos.length, por: uid, cuando: F.serverTimestamp()}); RESP.t = 0; }
+  catch(e){ console.error(e); return toast("No se pudo guardar el respaldo, así que no se cambió nada: " + errTxt(e)); }
+  const ops = [];
+  R.upd.forEach(u=>ops.push(bt=>{ const vref = F.doc(F.collection(FB.db, "locales", u.l.id, "versiones"));
+    bt.set(vref, {antes: datosL(u.l), por: uid, cuando: F.serverTimestamp()});
+    bt.update(F.doc(FB.db, "locales", u.l.id), Object.assign({}, u.c, borraDV(u) ? {dirV: F.deleteField()} : {}, {por: uid, ver: vref.id, actualizada: F.serverTimestamp()}));
+    return ()=>{ Object.assign(u.l, u.c, {por: uid, ver: vref.id}, borraDV(u) ? {dirV: null} : {}); }; }));
+  nuevos.forEach(({x, ref})=>ops.push(bt=>{ bt.set(ref, Object.assign({}, x.d, {creador: uid, por: uid, ver: "", creado: F.serverTimestamp(), actualizada: F.serverTimestamp()}));
+    return ()=>{ S.locales.push(localDe(ref.id, Object.assign({creador: uid, por: uid}, x.d))); }; }));
+  let hechos = 0;
+  try{ for(let i=0; i<ops.length; i+=200){ const bt = F.writeBatch(FB.db), parte = ops.slice(i, i+200), fin = parte.map(fn=>fn(bt)); await bt.commit(); fin.forEach(f=>f()); hechos += parte.length; } }
+  catch(e){ console.error(e); toast((hechos ? "Se aplicaron " + hechos + " de " + ops.length + ". " : "No se aplicó nada. ") + errTxt(e) + (hechos ? " Podés volver atrás desde Respaldos." : "")); PLAN.res = null; return pintarPlan(); }
+  PLAN = {e:"locales", txt:"", arch:"", res:null}; ATRAS.sucioM = false;
+  toast("Listo: " + ops.length + " local" + (ops.length!==1 ? "es" : "") + " (" + nuevos.length + " nuevo" + (nuevos.length!==1 ? "s" : "") + ")"); pintarPlan();
+}
+async function restaurarLocales(x){
+  const F = FB.F, uid = S.me, d = x.datos || {}, A = Array.isArray(d.antes) ? d.antes : [], N = Array.isArray(d.nuevos) ? d.nuevos : [];
+  LOC.t = 0; await cargarLocales(true); if(LOC.est!=="ok") return toast("No se pudieron leer los locales: probá de nuevo");
+  const ops = []; let falta = 0;
+  A.forEach(a=>{ const l = loc(a.id); if(!l || !a.c){ falta++; return; }
+    const c = {}; Object.entries(a.c).forEach(([k,v])=>{ if(CAMPOS_PL.includes(k) && !mismoC(l[k], v)) c[k] = v; });
+    const dvK = ["dir","barrio","zona"].some(k=>k in a.c), dv = dvK && a.dv ? dirVDe(a.dv) : null;
+    if(dv && !mismoC(l.dirV, dv)) c.dirV = dv;
+    if(!Object.keys(c).length) return;
+    ops.push(bt=>{ const vref = F.doc(F.collection(FB.db, "locales", l.id, "versiones"));
+      bt.set(vref, {antes: datosL(l), por: uid, cuando: F.serverTimestamp()});
+      const sinDV = dvK && !dv && l.dirV;
+      bt.update(F.doc(FB.db, "locales", l.id), Object.assign({}, c, sinDV ? {dirV: F.deleteField()} : {}, {por: uid, ver: vref.id, actualizada: F.serverTimestamp()}));
+      return ()=>{ Object.assign(l, c, {por: uid, ver: vref.id}, sinDV ? {dirV: null} : {}); }; }); });
+  N.forEach(id=>{ const l = loc(id); if(!l || l.oculto) return;
+    ops.push(bt=>{ bt.update(F.doc(FB.db, "locales", id), {oculto: true, ocultoPor: uid, ocultoCuando: F.serverTimestamp()}); return ()=>{ l.oculto = true; }; }); });
+  if(!ops.length) return toast("Los locales ya estaban como en el respaldo");
+  let hechos = 0;
+  try{ for(let i=0; i<ops.length; i+=200){ const bt = F.writeBatch(FB.db), parte = ops.slice(i, i+200), fin = parte.map(fn=>fn(bt)); await bt.commit(); fin.forEach(f=>f()); hechos += parte.length; } }
+  catch(e){ console.error(e); toast("Se restauraron " + hechos + " de " + ops.length + ": " + errTxt(e)); return pintarPlan(); }
+  toast("Respaldo restaurado: " + ops.length + " local" + (ops.length!==1 ? "es" : "") + (falta ? " (" + falta + " ya no existe" + (falta!==1 ? "n" : "") + ")" : "")); pintarPlan();
+}
+function vPlanillas(){
+  if(!ADMIN || MODO!=="real"){ V.paso = null; return render(); }
+  $("#main").innerHTML = `<h1>Planillas y respaldos</h1><p class="lead">Exportar e importar catálogos y locales desde planillas (CSV), sin romper lo cargado.</p>${avisoReglas()}
+    <div class="sec"><h2>Exportar</h2><p class="note" style="margin:0 0 10px">La planilla exportada es también el modelo para importar: editala en Excel o Google Sheets y volvé a subirla.</p>
+      <div class="acts" style="justify-content:flex-start;flex-wrap:wrap">${Object.entries(PLAN_E).map(([k,E])=>`<button class="btn sm" data-act="plExp" data-e="${k}">${esc(E.t)}</button>`).join("")}</div></div>
+    <div class="sec"><h2>Importar</h2>
+      <label class="f" for="plE">Qué importar</label><select id="plE">${Object.entries(PLAN_E).map(([k,E])=>`<option value="${k}" ${k===PLAN.e ? "selected" : ""}>${esc(E.t)}</option>`).join("")}</select>
+      <p class="note" id="plN" style="margin:6px 0 0"></p>
+      <label class="f" for="plF">Archivo CSV (Excel: Guardar como → CSV; Google Sheets: Archivo → Descargar → CSV)</label><input type="file" id="plF" accept=".csv,.tsv,.txt,text/csv,text/plain">
+      <label class="f" for="plT">O pegá las celdas (copiadas de la planilla, con la fila de títulos)</label><textarea id="plT" class="csv" rows="5">${esc(PLAN.txt)}</textarea>
+      <p class="note" style="margin:6px 0 0"><b>Celda vacía</b> = se conserva lo que hay · <b>un guion (-)</b> = se vacía ese dato · lo que no está en la planilla <b>no se borra</b>.</p>
+      <div class="acts"><button class="btn pri" data-act="plRevisar">Revisar</button></div></div>
+    <div id="plRes"></div>
+    <div class="sec"><h2>Respaldos</h2><p class="note" style="margin:0 0 10px">Se guardan solos antes de cada cambio de Configuraciones (zonas, sub-zonas, equipos, tipos, tickets, aviso) y de cada importación de locales. Se ven los últimos 30. <button class="lk2" style="color:var(--acc)" data-act="respAct">Actualizar</button></p><div id="respL"></div></div>`;
+  $("#actin").innerHTML = "";
+  const nt = () => { const E = PLAN_E[PLAN.e], el = $("#plN"); if(el) el.innerHTML = "Columnas: <b>" + E.cols.map(c=>esc(c[1])).join("</b>, <b>") + "</b> (obligatoria: " + esc(E.cols.find(c=>c[0]===E.req)[1]) + "). " + esc(E.nota); };
+  $("#plE").onchange = e=>{ PLAN.e = e.target.value; PLAN.res = null; nt(); pintarPlanRes(); };
+  $("#plF").onchange = async e=>{ const f = e.target.files && e.target.files[0]; if(!f) return;
+    if(f.size > 1024*1024) return toast("El archivo es muy grande (hasta 1 MB)");
+    const buf = await f.arrayBuffer(); let txt = new TextDecoder("utf-8").decode(buf);
+    if(txt.includes("�")) txt = new TextDecoder("windows-1252").decode(buf);   // CSV de Excel sin UTF-8
+    $("#plT").value = PLAN.txt = txt; PLAN.arch = f.name.slice(0, 80); PLAN.res = null; pintarPlanRes(); };
+  $("#plT").oninput = e=>{ PLAN.txt = e.target.value; PLAN.arch = ""; };
+  nt(); pintarPlanRes(); pintarResp(); cargarResp(false); cargarLocales(false); cargarOtras(false);
+}
+function pintarPlan(){ if(V.paso==="planillas" && !V.detalle && !V.local) vPlanillas(); else if(V.paso==="admin") pintarAdmin(); }
+const ACTS40 = {
+  irReportes: () => { cerrarHoja(); V = {detalle:null, paso:"reportes", fecha:null, local:null}; render(); scrollTo(0,0); },
+  irPlanillas: () => { cerrarHoja(); V = {detalle:null, paso:"planillas", fecha:null, local:null}; render(); scrollTo(0,0); },
+  repAct: () => { cargarOtras(true); LOC.t = 0; cargarLocales(true); cargarFechas(true); pintarRep(); },
+  repCSV: () => { const {r, cab, filas} = datosRep(); if(!filas.length) return toast("No hay filas para descargar");
+    descargar("toque-reporte-" + REPK + "-" + hoy() + ".csv", aCSV(cab, filas)); },
+  repCopiar: () => { const {cab, filas} = datosRep(); if(!filas.length) return toast("No hay filas para copiar");
+    copiar(aTSV(cab, filas), "Tabla copiada: pegala en Google Sheets o Excel"); },
+  plExp: t => plExportar(t.dataset.e),
+  plRevisar: () => plRevisar(),
+  plCancelar: () => { PLAN.res = null; pintarPlanRes(); },
+  plEditor: () => plEditor(),
+  plAplicar: () => plAplicar(),
+  respAct: () => cargarResp(true),
+  respBajar: t => respBajar(t.dataset.id),
+  respRest: t => respRest(t.dataset.id),
+  respBorrar: t => respBorrar(t),
+};
+
 /* ---------- Eventos ---------- */
 const tog = (arr, v) => { const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
 document.addEventListener("click", e=>{
@@ -4479,6 +5013,7 @@ document.addEventListener("click", e=>{
   if(d.act && ACTS514[d.act]){ e.preventDefault(); return ACTS514[d.act](t); }   // v0.1.4
   if(d.act && ACTS516[d.act]){ e.preventDefault(); return ACTS516[d.act](t); }   // v0.1.6
   if(d.act && ACTS517[d.act] && MODO==="real"){ e.preventDefault(); return ACTS517[d.act](t); }   // v0.1.7
+  if(d.act && ACTS40[d.act] && MODO==="real" && ADMIN){ e.preventDefault(); return ACTS40[d.act](t); }   // v0.4.0: Reportes, Planillas y Respaldos
   if(d.asiz && V.paso==="asi"){ ASI_Z = d.asiz; return render(); }   // v0.1.4
   if(d.loct!==undefined && t.classList.contains("pill")){ LOCT = d.loct; return render(); }   // v0.1.3: tipo en Mejores locales
   if(d.pubf || d.pfmt || d.pdis) return pubClick(d);   // v0.1.2 (5.1b)
@@ -4519,7 +5054,7 @@ document.addEventListener("click", e=>{
   else if(d.del){ b[d.del].splice(+d.i,1); V.lkEdit=V.shEdit=null; save(); render(); }
   else if(d.act){
     const a = d.act;
-    if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else if(V.paso==="admin" && (V.local||V.detalle)){ V.local=null; V.detalle=null; } else if(V.paso==="importar" && !V.detalle && ADMIN) V.paso="admin"; else if(V.paso==="editarF"){ tab="fechas"; V={detalle:null,paso:null,fecha:V.editF,local:null}; } else if(V.paso==="pub"){ tab="fechas"; V={detalle:null,paso:null,fecha:V.pubDe==="fecha"?V.pubF:null,local:null}; } else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
+    if(a==="back"){ if(V.detalle && (V.fecha||V.local)) V.detalle=null; else if(V.local && V.fecha) V.local=null; else if(V.paso==="admin" && (V.local||V.detalle)){ V.local=null; V.detalle=null; } else if(V.paso==="importar" && !V.detalle && ADMIN) V.paso="admin"; else if((V.paso==="reportes" || V.paso==="planillas") && !V.detalle && !V.local && ADMIN) V.paso="admin"; else if(V.paso==="editarF"){ tab="fechas"; V={detalle:null,paso:null,fecha:V.editF,local:null}; } else if(V.paso==="pub"){ tab="fechas"; V={detalle:null,paso:null,fecha:V.pubDe==="fecha"?V.pubF:null,local:null}; } else { if(V.paso==="publicar") tab="fechas"; V={detalle:null,paso:null,fecha:null,local:null}; } render(); scrollTo(0,0); }
     else if(a==="postular" && S.fechas.some(x=>x.id===V.fecha && soloVer(x, b))) toast("Sólo ver: para postularte, sumá esa zona en Busco en");   // v0.2.0
     else if(a==="postular" && MODO==="real"){ const f=S.fechas.find(x=>x.id===V.fecha); if(f) postular(f); }
     else if(a==="postular"){ const f=S.fechas.find(x=>x.id===V.fecha); tog(f.post,b.id); save(); toast(f.post.includes(b.id)?"Te postulaste: le avisamos a "+band(f.org).nombre:"Postulación retirada"); render(); }
@@ -4637,7 +5172,7 @@ function atras(){
   if(V.alta) return salirApp();
   const v = q("#hd [data-act=back]");
   if(v){
-    if(ATRAS.sucioM && (V.paso==="publicar" || V.paso==="editarF" || V.paso==="importar"))
+    if(ATRAS.sucioM && (V.paso==="publicar" || V.paso==="editarF" || V.paso==="importar" || (V.paso==="planillas" && PLAN.txt.trim())))
       return preguntar(V.paso==="publicar" ? "¿Descartar la fecha que estabas cargando?" : V.paso==="editarF" ? "¿Descartar los cambios de la fecha?" : "¿Descartar lo que estabas importando?", "Seguir", "Descartar", ()=>v.click());
     return v.click();
   }

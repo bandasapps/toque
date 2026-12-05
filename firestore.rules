@@ -86,6 +86,10 @@ rules_version = '2';
 // opcional). La app no las muestra en la ficha; las fotos se siguen leyendo igual (como antes). reglasVer pasa a 33.
 // v0.3.8: la fecha puede guardar genOm (géneros propios de la banda que organiza que se omiten solo en esa fecha;
 // lista de hasta 16, opcional). reglasVer pasa a 34.
+// v0.4.0: locales con dirV opcional ({k, t, n}: validación favorable de la dirección con OpenStreetMap; no entra en la copia
+// de cada edición). respaldos/{id}: copias de lo que había antes de cada cambio de Configuraciones (config/general y
+// config/subzonas) y de cada importación de locales desde planillas; solo la administración los crea, los lee y los borra
+// (no se cambian). reglasVer pasa a 35.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -264,8 +268,14 @@ service cloud.firestore {
       return (blCopia(n) == blCopia(a) && n.get('blU', null) == a.get('blU', null) && n.get('blT', null) == a.get('blT', null))
         || (blCopia(n) != blCopia(a) && n.get('blU', '') == request.auth.uid && n.get('blT', null) == request.time);
     }
+    // v0.4.0: validación de la dirección: clave de lo validado, fecha (AAAA-MM-DD) y dirección normalizada.
+    function dirValOk(x) {
+      return x is map && x.keys().hasOnly(['k','t','n']) && x.keys().hasAll(['k','t','n'])
+        && texto(x.k, 300) && x.k.size() > 0 && x.t is string && x.t.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && texto(x.n, 160);
+    }
     function localValido(d) {
-      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN','barrio','dir','gm','blP','blA','blU','blT'])
+      return d.keys().hasOnly(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada','oculto','ocultoPor','ocultoCuando','bl','blE','blN','barrio','dir','gm','blP','blA','blU','blT','dirV'])
+        && (!('dirV' in d) || dirValOk(d.dirV))
         && d.keys().hasAll(['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'])
         && texto(d.nombre, 80) && d.nombre.size() > 0
         && zonaOk(d.zona)
@@ -456,7 +466,17 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '34';
+      allow get: if verPublico() && v == '35';
+    }
+    // v0.4.0: respaldos (copias antes de cambiar Configuraciones o importar locales). Solo la administración.
+    match /respaldos/{rid} {
+      allow read, delete: if esAdmin();
+      allow create: if esAdmin()
+        && request.resource.data.keys().hasOnly(['tipo','datos','nota','n','por','cuando'])
+        && request.resource.data.keys().hasAll(['tipo','datos','nota','n','por','cuando'])
+        && request.resource.data.tipo in ['general','subzonas','locales']
+        && texto(request.resource.data.nota, 200) && request.resource.data.n is int
+        && request.resource.data.por == request.auth.uid && request.resource.data.cuando == request.time;
     }
     // v0.0.14 (4.1a): "Busco en" de cada cuenta (1er filtro por zona). Solo la lee y la escribe esa cuenta.
     match /usuarios/{uid} {

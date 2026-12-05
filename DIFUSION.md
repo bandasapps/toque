@@ -3,7 +3,7 @@
 > Resumen de funcionalidades para compartir con contactos (WhatsApp, redes, mail) e invitarlos a usar la app.
 > Está en formato WhatsApp: `*negrita*` y `_cursiva_`. Para pegarlo en otro lado, sacar los asteriscos.
 > **Mantenerlo al día**: al cerrar una etapa que agregue algo que le sirva a una banda (no lo de Administración), sumarlo acá en una línea. No poner lo que todavía no anda (ej. músicos libres, avisos push).
-> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.3.8 (2026-12-05).
+> Versión de la app al escribirlo: v0.2.11 (2026-12-03). Actualizado: v0.4.0 (2026-12-05).
 
 ---
 
@@ -19,7 +19,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 • Cada banda te muestra su % de afinidad con la tuya.
 • Escuchá su música, mirá sus fotos y escribiles por WhatsApp o Instagram.
 • Marcá *Me interesa*: si es mutuo, es *Match* 🤝
-• También para bandas de Tributo / Homenaje y Covers.
+• También para bandas de Tributo / Homenaje, Covers y Experimental.
 
 📅 *Armá y conseguí fechas*
 • Publicá tu fecha como *Se busca banda* (tenés la idea o el lugar), *Grilla incompleta* (faltan bandas) o *Próximo toque* (todo armado, para que vaya gente).
@@ -32,12 +32,12 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 
 📸 *Difundí tus shows*
 • Creá la publicación para Instagram de tu fecha en segundos: 5 formatos (historia, feed, cuadrado…) y 3 diseños, con las fotos de las bandas.
-• Compartila, descargala o copiá el texto del posteo con los @ de todas las bandas.
+• Compartila, descargala o copiá el texto del posteo con los @ de todas las bandas y los hashtags (#toque, #toqueok y el barrio del local).
 • Compartí tu *Próximo toque* por WhatsApp con un texto listo (y editable): bandas, día, hora, local, dirección verificada en el mapa y link de Google Maps.
 
 🏠 *Conocé los locales antes de tocar*
 • *Mejores locales*: puntajes y reseñas de bandas que ya tocaron ahí, con ranking por tipo de local.
-• Barrio, dirección (con control de que quede en su zona), link de Google Maps y *BACKLINE / Técnica*: qué equipos ofrece el lugar.
+• Barrio, dirección validada en el mapa (con control de que quede en su zona), link de Google Maps y *BACKLINE / Técnica*: qué equipos ofrece el lugar.
 • Al armar tu fecha ves qué equipos hay en el lugar y qué hay que llevar.
 
 🥁 *Equipo compartido*
