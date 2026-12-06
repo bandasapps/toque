@@ -23,6 +23,7 @@ with sync_playwright() as pw:
     ctx = br.new_context(viewport={"width":400,"height":860}); ctx.route("**/*", route)
     p = ctx.new_page()
     p.on("pageerror", lambda e: p.url.startswith("https://toque.test") and errs.append(str(e)))   # al salir queda about:blank (sin localStorage)
+    p.add_init_script("['u1','u2','u3','u4','inv','demo','anon1'].forEach(k=>localStorage.getItem('toque_radar_'+k)||localStorage.setItem('toque_radar_'+k,'{\"on\":false}'));")   # v0.5.0: sin el Radar al iniciar (esta prueba es de antes)
     p.add_init_script(f"window.__UID='u1'; window.TOQUE_FB_BASE='https://mock.test/'; window.__REGLAS_VIEJAS=false; localStorage.setItem('toque_busco_u1', '{json.dumps(ZS)}');")
     p.goto("https://toque.test/"); p.evaluate("db => localStorage.setItem('__DB', JSON.stringify(db))", DB); p.reload(); p.wait_for_timeout(1500)
     atras = lambda: (p.evaluate("history.back()"), p.wait_for_timeout(350))
