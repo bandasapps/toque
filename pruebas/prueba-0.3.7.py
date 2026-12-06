@@ -42,6 +42,7 @@ with sync_playwright() as pw:
     ctx = br.new_context(viewport={"width":412,"height":780}); ctx.route("**/*", route)
     p = ctx.new_page(); p.on("pageerror", lambda e: errs.append(str(e)))
     p.on("console", lambda m: m.type=="error" and "Failed to load resource" not in m.text and "MIME type" not in m.text and "permission" not in m.text and errs.append("console: "+m.text))
+    p.add_init_script("['u1','u2','u3','u4','inv','demo','anon1'].forEach(k=>localStorage.getItem('toque_radar_'+k)||localStorage.setItem('toque_radar_'+k,'{\"on\":false}'));")   # v0.5.0: sin el Radar al iniciar (esta prueba es de antes)
     p.add_init_script("window.__MULTI=true; window.TOQUE_FB_BASE='https://mock.test/'; window.__REGLAS_VIEJAS=false; ['u1','u2','u3'].forEach(u=>localStorage.setItem('toque_busco_'+u,'[\"CABA\"]'));")
     p.goto("https://toque.test/"); p.evaluate("db => { localStorage.clear(); localStorage.setItem('__DB', JSON.stringify(db)); localStorage.setItem('__U','u2'); }", DB); p.reload(); p.wait_for_timeout(1500)
     C = lambda: p.evaluate("JSON.parse(localStorage.getItem('toque_cuentas')||'{}')")

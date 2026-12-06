@@ -26,6 +26,7 @@ with sync_playwright() as pw:
     ctx = br.new_context(viewport={"width":360,"height":800}); ctx.route("**/*", route)
     p = ctx.new_page(); p.on("pageerror", lambda e: errs.append(str(e)))
     p.on("console", lambda m: m.type=="error" and "Failed to load resource" not in m.text and "MIME type" not in m.text and "permission" not in m.text and errs.append("console: "+m.text))
+    p.add_init_script("['u1','u2','u3','u4','inv','demo','anon1'].forEach(k=>localStorage.getItem('toque_radar_'+k)||localStorage.setItem('toque_radar_'+k,'{\"on\":false}'));")   # v0.5.0: sin el Radar al iniciar (esta prueba es de antes)
     p.add_init_script("window.__UID=localStorage.getItem('__U')||''; window.__ANON=localStorage.getItem('__ANON')==='1'; window.TOQUE_FB_BASE='https://mock.test/'; window.__REGLAS_VIEJAS=localStorage.getItem('__RV')==='1'; navigator.share = async d => { window.__SHARE = d; };")
     p.goto("https://toque.test/"); p.evaluate("db => { localStorage.clear(); localStorage.setItem('__DB', JSON.stringify(db)); localStorage.setItem('__U','u1'); localStorage.setItem('toque_busco_u1','[\"CABA\"]'); }", DB)
     p.reload(); p.wait_for_timeout(1800)
@@ -82,7 +83,7 @@ with sync_playwright() as pw:
     p.evaluate("localStorage.setItem('__ANON','1'); localStorage.setItem('__U','anon1'); localStorage.setItem('toque_busco_inv','[\"CABA\"]')"); p.reload(); p.wait_for_timeout(1800)
     check("Invitad@: ícono no es botón", p.query_selector("#hd [data-act=icono]") is None and p.query_selector("#hd .logo") is not None)
     p.click("#hd [data-act=quien]"); p.wait_for_timeout(300)
-    check("Invitad@: su hoja sin Ajustes y sigue en Buscar", "Invitad@" in sheet() and "Ajustes" not in sheet() and tab()=="buscar", tab())
+    check("Invitad@: su hoja con Ajustes (Radar) (v0.5.0) y sigue en Buscar", "Invitad@" in sheet() and "Ajustes (Radar)" in sheet() and tab()=="buscar", tab())
     p.evaluate("document.querySelector('#ov').click()"); p.wait_for_timeout(150)
     # 8) Demo
     p.evaluate("localStorage.clear(); localStorage.setItem('toque_modo','demo'); localStorage.setItem('toque_busco_demo','[\"CABA\"]')"); p.reload(); p.wait_for_timeout(1500)
