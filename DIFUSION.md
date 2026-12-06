@@ -30,7 +30,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 • *Mis fechas* y *Calendario* con colores: dónde podés postularte, dónde ya te postulaste y qué tenés confirmado. Si hoy no hay nada, te muestra los próximos eventos.
 • ¿Una fecha que ya pasó o se canceló? *Volvé a activarla* con día nuevo o *reutilizala* para armar otra con los mismos datos.
 • Compartí el link directo a *Fechas* o al *Calendario* (abre en el día de hoy) con el botón 🔗 Compartir.
-• 📡 *Radar*: al abrir TOQUE ves las fechas cerca tuyo (tu barrio y tu localidad), por *Hoy*, *Mañana*, *Esta semana*, *Semana que viene* y *Próximas semanas*. Elegí tus barrios y localidades en Ajustes → *Personalizar Radar* (o apagalo si preferís abrir en tu banda).
+• 📡 *Radar*: al abrir TOQUE ves las fechas cerca tuyo (*En "tus Barrios"* y *En "Tu Localidad"*) y, en *Por Bandas*, las de todas las zonas con un buscador por nombre de banda; por *Hoy*, *Mañana*, *Esta semana*, *Semana que viene* y *Próximas semanas*. Elegí tus barrios, localidades y las bandas que no querés ver en Ajustes → *Personalizar Radar* (o apagalo si preferís abrir en tu banda).
 
 📸 *Difundí tus shows*
 • Creá la publicación para Instagram de tu fecha en segundos: 5 formatos (historia, feed, cuadrado…) y 3 diseños, con las fotos de las bandas.

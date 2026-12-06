@@ -103,6 +103,8 @@ rules_version = '2';
 // municipios / zonas; listas de hasta 40}); locales con loca opcional (Localidad / Municipio, hasta 60; no entra en la copia de
 // cada edición, como dirV); config/localidades = catálogo de Localidades / Municipios ({l: [{n, p}] hasta 2500, por, cuando}),
 // lo escribe solo un administrador y lo leen todos (también Invitad@). reglasVer pasa a 40.
+// v0.5.1 (Radar): "radar" suma x (bandas excluidas: lista de hasta 100 ids, opcional) y xe (casilla "Excluir bandas" del
+// Radar, opcional). reglasVer pasa a 41.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -234,8 +236,9 @@ service cloud.firestore {
     }
     // v0.5.0: preferencias del Radar en usuarios/{uid}.
     function radarValido(r) {
-      return r is map && r.keys().hasOnly(['on','p','b','l']) && r.keys().hasAll(['on','p','b','l'])
-        && r.on is bool && r.p is bool && r.b is list && r.b.size() <= 40 && r.l is list && r.l.size() <= 40;
+      return r is map && r.keys().hasOnly(['on','p','b','l','x','xe']) && r.keys().hasAll(['on','p','b','l'])
+        && r.on is bool && r.p is bool && r.b is list && r.b.size() <= 40 && r.l is list && r.l.size() <= 40
+        && (!('x' in r) || (r.x is list && r.x.size() <= 100)) && (!('xe' in r) || r.xe is bool);   // v0.5.1
     }
     // v0.1.3: catálogo de sub-zonas: l = [{n, v}] (nombre y variantes), x = descartadas.
     function subzValida(d) {
@@ -509,7 +512,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '40';
+      allow get: if verPublico() && v == '41';
     }
     // v0.4.0: respaldos (copias antes de cambiar Configuraciones o importar locales). Solo la administración.
     match /respaldos/{rid} {

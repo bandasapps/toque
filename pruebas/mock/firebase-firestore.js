@@ -1,6 +1,7 @@
 // Firestore simulado: base en localStorage.__DB ({ "col/id": {...}, "col/id/sub/id2": {...} }).
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
+// v0.5.1: radar con x (bandas excluidas, hasta 100) y xe (bool), opcionales.
 // v0.5.0: reglasVer/40 (acepta 37 a 49); usuarios con radar ({on, p, b, l}); loca en locales (hasta 60; no en la copia);
 // config/localidades solo administradores ({l hasta 2500, por, cuando}).
 // v0.4.3: reglasVer/37; tpl también con igT (tags de {hashtags}, hasta 300).
@@ -176,7 +177,7 @@ function check(before, after, ops){
     if(col==="resenas" && o.op!=="delete" && nv && nv.tl!==undefined && !/^[a-z0-9]{1,24}$/.test(nv.tl)) throw perm("resena tl");
     if(col==="usuarios" && (window.__REGLAS_VIEJAS || id!==uid || (o.op!=="delete" && (!Array.isArray(nv.buscoEn) || !nv.buscoEn.length
       || Object.keys(nv).some(k=>!['buscoEn','actualizada','icono','radar'].includes(k))
-      || (nv.radar!==undefined && (typeof nv.radar!=="object" || Object.keys(nv.radar).sort().join()!=="b,l,on,p" || typeof nv.radar.on!=="boolean" || typeof nv.radar.p!=="boolean" || !Array.isArray(nv.radar.b) || nv.radar.b.length>40 || !Array.isArray(nv.radar.l) || nv.radar.l.length>40))
+      || (nv.radar!==undefined && (typeof nv.radar!=="object" || !["b","l","on","p"].every(k=>k in nv.radar) || Object.keys(nv.radar).some(k=>!["b","l","on","p","x","xe"].includes(k)) || typeof nv.radar.on!=="boolean" || typeof nv.radar.p!=="boolean" || !Array.isArray(nv.radar.b) || nv.radar.b.length>40 || !Array.isArray(nv.radar.l) || nv.radar.l.length>40 || (nv.radar.x!==undefined && (!Array.isArray(nv.radar.x) || nv.radar.x.length>100)) || (nv.radar.xe!==undefined && typeof nv.radar.xe!=="boolean")))
       || (nv.icono!==undefined && !['menu','fechas','banda','invitar'].includes(nv.icono)))))) throw perm("usuarios");   // v0.2.2: icono
     if(col==="ocultas" && (window.__REGLAS_VIEJAS || !admin || (o.op!=="delete" && (old || nv.por!==uid || !before["bandas/" + id]
       || Object.keys(nv).some(k=>!['por','cuando'].includes(k)))))) throw perm("ocultas");

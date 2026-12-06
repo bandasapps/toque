@@ -145,7 +145,7 @@ with sync_playwright() as pw:
     p.fill("#rdFl", "beri"); p.wait_for_timeout(200); p.click("#rdSl [data-rdl=Berisso]"); p.wait_for_timeout(200)
     p.click("#shin [data-act=rdGuardar]"); p.wait_for_timeout(500)
     r = dbq()["usuarios/u1"]["radar"]
-    check("Guardar → radar {on, p, b, l}", r == {"on":True, "p":True, "b":["Palermo","Moreno"], "l":["Berisso"]}, r)
+    check("Guardar → radar {on, p, b, l} (v0.5.1: + x, xe)", r == {"on":True, "p":True, "b":["Palermo","Moreno"], "l":["Berisso"], "x":[], "xe":True}, r)
     p.click("#tabbar [data-tab=radar]"); p.wait_for_timeout(500)
     p.click("[data-rdp=l]"); p.wait_for_timeout(300)
     c = cuenta(); check("Tu Localidad = solo Berisso (fD)", sum(c.values()) == 1 and "Tus localidades: Berisso" in p.inner_text(".rdcr"), c)

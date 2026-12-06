@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.5.0">
+<meta name="app-version" content="v0.5.1">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -423,6 +423,14 @@
   .rdg{font-size:13px;color:var(--mut);margin:14px 2px 6px;text-transform:capitalize}
   .b-rd{background:var(--accs);color:var(--acc)}
   .rdpie{text-align:center;margin:18px 0 6px}.rdpie .note{margin:0 0 10px}
+  /* v0.5.1: 3 pestañas del Radar, casilla Excluir bandas y buscador de Por Bandas */
+  .seg.rdp button{padding:6px 2px;font-size:13px;line-height:1.15;white-space:normal;min-height:40px}
+  .rdxw{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:-2px 2px 12px;font-size:13px}.rdxw a{color:var(--acc)}
+  .rdx{display:flex;align-items:center;gap:8px;background:none;border:0;padding:4px 0;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+  .rdx .bx{flex:none;width:20px;height:20px;border:2px solid var(--mut);border-radius:5px;display:grid;place-items:center;font-size:13px;font-weight:700;line-height:1}
+  .rdx.on .bx{background:var(--acc);border-color:var(--acc);color:#16130f}
+  .rdq{margin:0 0 6px}.rdq input{width:100%}
+  .rdp .nw{white-space:nowrap}
   .rdsel{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto;padding:2px 0 4px}
   .rdsel .chip small{opacity:.7;font-size:11px;margin-left:4px}
   @media (prefers-reduced-motion:reduce){.rdc{transition:none}}
@@ -1662,7 +1670,7 @@ function hoja(cual){
     <label class="f" style="margin-top:${INV ? 4 : 18}px">Radar: fechas cerca tuyo</label>
     <button class="opt ${rc.on?"on":""}" data-rdon="1"><span>Abrir TOQUE con el Radar <span class="note">(por defecto)</span></span><span class="ck">${rc.on?"✓":""}</span></button>
     <button class="opt ${rc.on?"":"on"}" data-rdon="0"><span>No: abrir como siempre (${INV ? "Buscar" : "Mi banda"})</span><span class="ck">${rc.on?"":"✓"}</span></button>
-    <button class="opt" data-act="radarP"><span>Personalizar Radar<span class="note" style="display:block">${rc.p ? "Elegidos: " + (rc.b.length ? rc.b.length + " barrio" + (rc.b.length!==1 ? "s" : "") : "barrios de " + (INV ? "fábrica" : "Mi banda")) + " · " + (rc.l.length ? rc.l.length + " localidad" + (rc.l.length!==1 ? "es" : "") : "Busco en") : "Sin personalizar: barrios de " + (INV ? "tu banda" : "Mi banda") + " y zonas de Busco en"}</span></span><span class="chev">›</span></button>
+    <button class="opt" data-act="radarP"><span>Personalizar Radar<span class="note" style="display:block">${rc.p ? "Elegidos: " + (rc.b.length ? rc.b.length + " barrio" + (rc.b.length!==1 ? "s" : "") : "barrios de " + (INV ? "fábrica" : "Mi banda")) + " · " + (rc.l.length ? rc.l.length + " localidad" + (rc.l.length!==1 ? "es" : "") : "Busco en") : "Sin personalizar: barrios de " + (INV ? "tu banda" : "Mi banda") + " y zonas de Busco en"}${rc.x.length ? " · " + rc.x.length + " banda" + (rc.x.length!==1 ? "s" : "") + " excluida" + (rc.x.length!==1 ? "s" : "") : ""}</span></span><span class="chev">›</span></button>
     <p class="note" style="margin:10px 0 0">El Radar también está en la barra de abajo y en Fechas (3er botón). Links y atajos abren directo donde apuntan.</p>`; }   // v0.2.2 (Etapa B) · v0.5.0: Radar
   if(cual==="cuenta"){ ctaActualizar(); const u = FB.user, g = u.providerData.some(x=>x.providerId==="google.com");
     h = `<div class="cuHead"><div><h3>Tu cuenta</h3><p class="note" style="margin-top:-6px">${esc(u.email||"")} · ${g?"Google":"Email"}</p></div>${cuFoto()}</div>
@@ -1889,7 +1897,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov","fotoOc","genTribT","bio"]);   // genTribT/bio: v0.4.4 · fotoOc: v0.3.3 · genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "40";
+const REGLAS_VER = "41";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -5404,7 +5412,7 @@ const ACTS40 = {
 };
 
 /* ---------- v0.5.0: Radar (pantalla de inicio con las fechas cercanas) ----------
-   Dos pestañas: Tu Barrio (barrios elegidos en Ajustes → Personalizar Radar; sin elegir, las sub-zonas de Mi banda) y
+   Dos pestañas (v0.5.1: tres, con nombres nuevos En "tus Barrios", En "Tu Localidad" y Por Bandas): Tu Barrio (barrios elegidos en Ajustes → Personalizar Radar; sin elegir, las sub-zonas de Mi banda) y
    Tu Localidad (localidades / municipios / zonas elegidos; sin elegir, las zonas de Busco en, con un aviso para personalizar).
    Una fecha entra si su local (Barrio / zona, Localidad / Municipio) o su Zona coincide con lo elegido (sin tildes ni
    mayúsculas; los barrios, con las variantes del catálogo de Sub-zonas). Hasta 2 meses, en pestañas de tiempo Hoy /
@@ -5416,18 +5424,20 @@ const ACTS40 = {
    R2 (en la misma versión): Localidad / Municipio del local (loca; se completa sola al verificar la dirección con
    OpenStreetMap), catálogo de Localidades / Municipios en config/localidades (la administración lo importa de Georef, la
    API oficial del Estado, o lo carga a mano) y "Completar Localidad de los locales" en Planillas (1 consulta por segundo). */
-const RADAR_MESES = 2, RD_MAX = 40, RD_LARGO = 60, LOCA_TOPE = 2500;
+const RADAR_MESES = 2, RD_MAX = 40, RD_LARGO = 60, LOCA_TOPE = 2500, RD_XMAX = 100;   // v0.5.1: RD_XMAX = bandas excluidas
 const BARRIOS_CABA = ["Agronomía","Almagro","Balvanera","Barracas","Belgrano","Boedo","Caballito","Chacarita","Coghlan","Colegiales","Constitución","Flores","Floresta","La Boca","La Paternal","Liniers","Mataderos","Monte Castro","Montserrat","Nueva Pompeya","Núñez","Palermo","Parque Avellaneda","Parque Chacabuco","Parque Chas","Parque Patricios","Puerto Madero","Recoleta","Retiro","Saavedra","San Cristóbal","San Nicolás","San Telmo","Vélez Sarsfield","Versalles","Villa Crespo","Villa del Parque","Villa Devoto","Villa General Mitre","Villa Lugano","Villa Luro","Villa Ortúzar","Villa Pueyrredón","Villa Real","Villa Riachuelo","Villa Santa Rita","Villa Soldati","Villa Urquiza"];
 const LOCA_DEMO = [["La Matanza","Buenos Aires"],["Morón","Buenos Aires"],["Lomas de Zamora","Buenos Aires"],["Quilmes","Buenos Aires"],["Avellaneda","Buenos Aires"],["Lanús","Buenos Aires"],["Tigre","Buenos Aires"],["San Isidro","Buenos Aires"],["Vicente López","Buenos Aires"],["Berisso","Buenos Aires"],["Ensenada","Buenos Aires"],["Ciudad Autónoma de Buenos Aires","Ciudad Autónoma de Buenos Aires"]].map(([n,p])=>({n,p}));
 const rdKB = x => sinAc(normSZ(x) || limpSZ(x));                                   // clave de barrio (con las variantes del catálogo)
 const rdKL = x => { const k = sinAc(x); return k==="caba" || k==="capital federal" ? CABA_N : k; };   // clave de localidad / zona
 const rdLimp = (l, max) => { const m = new Map(); (Array.isArray(l) ? l : []).forEach(x=>{ if(typeof x!=="string") return; x = x.replace(/\s+/g, " ").trim().slice(0, max); if(x && !m.has(sinAc(x))) m.set(sinAc(x), x); });
   return [...m.values()].slice(0, RD_MAX); };
-const radarOk = v => !v || typeof v!=="object" ? null : {on: v.on!==false, p: v.p===true, b: rdLimp(v.b, SZ_LARGO), l: rdLimp(v.l, RD_LARGO)};
-const RD0 = () => ({on:true, p:false, b:[], l:[]});
+/* v0.5.1: x = bandas excluidas (ids), xe = casilla "Excluir bandas" del Radar (marcada por defecto) */
+const rdXLimp = l => [...new Set((Array.isArray(l) ? l : []).filter(i=>typeof i==="string" && /^[\w-]{1,128}$/.test(i)))].slice(0, RD_XMAX);
+const radarOk = v => !v || typeof v!=="object" ? null : {on: v.on!==false, p: v.p===true, b: rdLimp(v.b, SZ_LARGO), l: rdLimp(v.l, RD_LARGO), x: rdXLimp(v.x), xe: v.xe!==false};
+const RD0 = () => ({on:true, p:false, b:[], l:[], x:[], xe:true});
 const RD_KEY = id => "toque_radar_" + id;
 let RADAR_N = null;   // {uid, v}: lo leído de usuarios/{uid}.radar al entrar (v null = no tiene)
-let RAD = {p:"", t:"", pa:true, ta:true};   // pestañas elegidas (pa / ta: todavía las elige la app)
+let RAD = {p:"", t:"", pa:true, ta:true, q:""};   // pestañas elegidas (pa / ta: todavía las elige la app); q = buscador de Por Bandas (v0.5.1)
 const rdId = () => MODO==="demo" ? "demo" : INV ? "inv" : MODO==="real" && FB && FB.user ? FB.user.uid : "";
 const leerRadarLocal = id => { try{ return radarOk(JSON.parse(localStorage.getItem(RD_KEY(id)) || "null")); }catch(e){ return null; } };
 function radarCfg(){ const id = rdId(); if(!id) return RD0();
@@ -5443,13 +5453,17 @@ function fijarRadar(v){
 }
 /* ¿Abre con el Radar al iniciar? No si viene por un link (?fecha=, ?ver=, ?banda=) o un atajo (?tab=), ni en el alta. */
 const radarAbre = () => radarCfg().on && !LINK && !TAB_INI;
-function radarInicio(){ RAD = {p:"", t:"", pa:true, ta:true}; }
+function radarInicio(){ RAD = {p:"", t:"", pa:true, ta:true, q:""}; }
 /* Lo elegido (o lo de la banda) para cada pestaña */
 function radarCrit(){
   const c = radarCfg(), m = me(), pb = c.p && c.b.length, pl = c.p && c.l.length;
   const b = pb ? c.b : (INV ? [] : subzB(m)), l = pl ? c.l : (BUSCO || ZONAS).slice();
-  return {b, l, defB: !pb, defL: !pl, kb: new Set(b.map(rdKB)), kl: new Set(l.map(rdKL))};
+  return {b, l, defB: !pb, defL: !pl, kb: new Set(b.map(rdKB)), kl: new Set(l.map(rdKL)), xe: c.xe, xn: c.x.length, x: new Set(c.xe ? c.x : [])};
 }
+/* v0.5.1: con la casilla marcada, fuera las fechas donde organiza o toca una banda excluida (las tuyas siempre quedan) */
+const rdExcl = (f, cr) => !!cr.x.size && !(!INV && me() && estoyF(f, me())) && (cr.x.has(f.org) || (f.grilla || []).some(g=>g.id && cr.x.has(g.id)));
+/* v0.5.1: Por Bandas = todas las zonas; el buscador filtra por el nombre de alguna banda de la grilla */
+const rdEnN = f => { const q = sinAc(RAD.q.trim()); return !q || (f.grilla || []).some(g=>sinAc(nombreG(g) || "").includes(q)); };
 const rdEnB = (f, cr) => { const l = f.loc && loc(f.loc); return !!(l && l.barrio && cr.kb.has(rdKB(l.barrio))); };
 const rdEnL = (f, cr) => { const l = f.loc && loc(f.loc); return [f.zona, l && l.loca, l && l.barrio].some(x=>x && cr.kl.has(rdKL(x))); };
 /* Pestañas de tiempo: Hoy, Mañana, Esta semana (hasta el domingo), Semana que viene (lunes a domingo), Próximas semanas (hasta 2 meses) */
@@ -5462,7 +5476,7 @@ function rdRangos(){ const h = hoyL(), dw = (new Date(h + "T12:00").getDay() + 6
 const rdGrupo = (k, R) => k===R.h ? "hoy" : k===R.m ? "man" : k<=R.fs ? "sem" : k>=R.ls && k<=R.ds ? "sig" : "prox";
 function rdFechas(cual, cr){
   const R = rdRangos(), g = {hoy:[], man:[], sem:[], sig:[], prox:[]};
-  (S.fechas || []).forEach(f=>{ if(!f.fecha || f.fecha<R.h || f.fecha>R.tope || !orgVis(f) || !(cual==="b" ? rdEnB(f, cr) : rdEnL(f, cr))) return;
+  (S.fechas || []).forEach(f=>{ if(!f.fecha || f.fecha<R.h || f.fecha>R.tope || !orgVis(f) || !(cual==="b" ? rdEnB(f, cr) : cual==="bn" ? rdEnN(f) : rdEnL(f, cr)) || rdExcl(f, cr)) return;
     const k = rdGrupo(f.fecha, R); if(f.cancelada && k==="prox") return; g[k].push(f); });
   Object.values(g).forEach(a=>a.sort((x,y)=>finF(x)-finF(y)));
   return g;
@@ -5471,7 +5485,7 @@ const rdN = g => g ? Object.values(g).reduce((a,x)=>a + x.length, 0) : 0;
 function rdMarcas(f, cr){
   const m = me(), o = [];
   if(!INV && estoyF(f, m)) o.push(`<span class="badge b-confirmada">${f.org===m.id ? "Organizás" : "Tocás"}</span>`);
-  if(RAD.p==="l" && rdEnB(f, cr)) o.push(`<span class="badge b-rd">📍 Tu barrio</span>`);
+  if(RAD.p!=="b" && rdEnB(f, cr)) o.push(`<span class="badge b-rd">📍 Tu barrio</span>`);
   return o.join("");
 }
 const rdTarj = (f, cr) => tarjetaF(f).replace('<div class="bd">', '<div class="bd">' + rdMarcas(f, cr));
@@ -5483,35 +5497,58 @@ function rdComp(f, cr){
 function rdCont(g, cr){
   if(!g) return MODO==="real" && FECH.est==="error" ? estadoFechas() : `<div class="empty">Buscando fechas…</div>`;
   const l = g[RAD.t] || [];
-  if(!l.length) return `<div class="empty">${RD_VACIO[RAD.t]}${RAD.t!=="prox" ? `<br><span class="note">Deslizá ${matchMedia("(hover:hover) and (pointer:fine)").matches ? "o usá las flechas " : ""}para ver los otros días.</span>` : ""}</div>`;
+  if(!l.length) return `<div class="empty">${RD_VACIO[RAD.t]}${RAD.p==="bn" && RAD.q.trim() ? `<br>Ninguna con una banda que tenga “${esc(RAD.q.trim())}” en el nombre.` : ""}${RAD.t!=="prox" ? `<br><span class="note">Deslizá ${matchMedia("(hover:hover) and (pointer:fine)").matches ? "o usá las flechas " : ""}para ver los otros días.</span>` : ""}</div>`;
   if(["hoy","man","sem"].includes(RAD.t)) return l.map(f=>rdTarj(f, cr)).join("");
   let dia = "", h = "";   // Semana que viene y Próximas semanas: compactas, por día
   l.forEach(f=>{ if(f.fecha!==dia){ dia = f.fecha; h += `<p class="rdg">${esc(new Date(dia + "T12:00").toLocaleDateString("es-AR", {weekday:"long", day:"numeric", month:"long"}))}</p>`; } h += rdComp(f, cr); });
   return h;
 }
-function vRadar(){
+/* v0.5.1: datos del Radar (pestaña y grupos de tiempo); la elección automática de pestañas, como en la v0.5.0 */
+function rdDatos(){
   const real = MODO==="real", cr = radarCrit();
   const carga = real && (FECH.est!=="ok" || LOC.est==="" || LOC.est==="cargando");
-  const gB = carga ? null : rdFechas("b", cr), gL = carga ? null : rdFechas("l", cr);
+  const gB = carga ? null : rdFechas("b", cr), gL = carga ? null : rdFechas("l", cr), gN = carga ? null : rdFechas("bn", cr);
   if(RAD.pa || !RAD.p) RAD.p = cr.b.length && (carga || rdN(gB)) ? "b" : "l";
-  const g = RAD.p==="b" ? gB : gL;
+  const g = RAD.p==="b" ? gB : RAD.p==="bn" ? gN : gL;
   if(RAD.ta || !RAD.t) RAD.t = g ? (RD_T.map(x=>x[0]).find(k=>g[k].length) || "hoy") : "hoy";
+  return {cr, gB, gL, gN, g};
+}
+/* Pestañas de tiempo + tarjetas (al escribir en el buscador de Por Bandas se repinta solo esto: el teclado no se cierra) */
+function rdCuerpo(D){
+  const {cr, g} = D;
+  if(RAD.p==="b" && !cr.b.length) return `<div class="empty">Todavía no elegiste barrios para el Radar${INV ? "" : " ni cargaste barrios en Mi banda → Lo básico"}.<br><button class="btn sm pri" style="margin-top:12px" data-act="radarP">Personalizar Radar</button></div>`;
+  const ii = RD_T.findIndex(x=>x[0]===RAD.t);
+  return `<div class="rdt" id="rdT" role="tablist">${RD_T.map(([k,t])=>`<button role="tab" data-rdt="${k}" class="${RAD.t===k ? "on" : ""}${g && !g[k].length ? " vacio" : ""}" aria-selected="${RAD.t===k}">${t}<b>${g ? g[k].length : "…"}</b></button>`).join("")}</div>
+        <div class="rdw" id="rdW"><div class="rdc" id="rdC">${rdCont(g, cr)}</div></div>
+        <button class="rdf a" data-rdf="-1" aria-label="Anterior" ${ii<=0 ? "disabled" : ""}>‹</button><button class="rdf b" data-rdf="1" aria-label="Siguiente" ${ii>=RD_T.length-1 ? "disabled" : ""}>›</button>`;
+}
+const RD_P = [["b", 'En <span class="nw">"tus Barrios"</span>', "gB"], ["l", 'En <span class="nw">"Tu Localidad"</span>', "gL"], ["bn", "Por Bandas", "gN"]];   // v0.5.1: nombres nuevos + Por Bandas
+function vRadar(){
+  const real = MODO==="real", D = rdDatos(), {cr} = D;
   const per = `<a href="#" data-act="radarP">Personalizar</a>`, lst = l => esc(l.join(" · "));
   const crit = RAD.p==="b"
     ? (cr.b.length ? `${cr.defB ? "Barrios de Mi banda" : "Tus barrios"}: ${lst(cr.b)} · ${per}` : "")
+    : RAD.p==="bn" ? ""
     : `${cr.defL ? "Busco en" : "Tus localidades"}: ${lst(cr.l.map(x=>ZONAS.includes(x) ? zonaC(x) : x))} · ${per}`;
-  const ii = RD_T.findIndex(x=>x[0]===RAD.t);
+  const leyenda = (RAD.p==="b" && cr.defB) || (RAD.p==="l" && cr.defL);   // v0.5.1: también en En "tus Barrios"
+  const xH = `<div class="rdxw"><button class="rdx${cr.xe ? " on" : ""}" data-rdxe="1" role="checkbox" aria-checked="${cr.xe}"><span class="bx">${cr.xe ? "✓" : ""}</span><span>Excluir bandas elegidas en Personalizar Radar${cr.xn ? ` <span class="note">(${cr.xn})</span>` : ""}</span></button>${cr.xn ? "" : `<a href="#" data-act="radarP">Elegir bandas</a>`}</div>`;
   $("#main").innerHTML = `<h1>Radar</h1><p class="lead">Lo que se viene cerca tuyo.</p>${segFLH()}
-    <div class="seg rdp"><button data-rdp="b" class="${RAD.p==="b" ? "on" : ""}">Tu Barrio<span class="n">${gB ? rdN(gB) : ""}</span></button><button data-rdp="l" class="${RAD.p==="l" ? "on" : ""}">Tu Localidad<span class="n">${gL ? rdN(gL) : ""}</span></button></div>
+    <div class="seg rdp">${RD_P.map(([k,t,gk])=>`<button data-rdp="${k}" class="${RAD.p===k ? "on" : ""}">${t}<span class="n">${D[gk] ? rdN(D[gk]) : ""}</span></button>`).join("")}</div>
     ${crit ? `<p class="rdcr">${crit}</p>` : ""}
-    ${RAD.p==="l" && cr.defL ? `<p class="note" style="margin:-4px 2px 12px">💡 Para mejorar la precisión, se recomienda <a href="#" data-act="radarP">“Personalizar Radar”</a> en Ajustes.</p>` : ""}
-    ${RAD.p==="b" && !cr.b.length ? `<div class="empty">Todavía no elegiste barrios para el Radar${INV ? "" : " ni cargaste barrios en Mi banda → Lo básico"}.<br><button class="btn sm pri" style="margin-top:12px" data-act="radarP">Personalizar Radar</button></div>`
-      : `<div class="rdt" id="rdT" role="tablist">${RD_T.map(([k,t])=>`<button role="tab" data-rdt="${k}" class="${RAD.t===k ? "on" : ""}${g && !g[k].length ? " vacio" : ""}" aria-selected="${RAD.t===k}">${t}<b>${g ? g[k].length : "…"}</b></button>`).join("")}</div>
-        <div class="rdw" id="rdW"><div class="rdc" id="rdC">${rdCont(g, cr)}</div></div>
-        <button class="rdf a" data-rdf="-1" aria-label="Anterior" ${ii<=0 ? "disabled" : ""}>‹</button><button class="rdf b" data-rdf="1" aria-label="Siguiente" ${ii>=RD_T.length-1 ? "disabled" : ""}>›</button>`}
+    ${RAD.p==="bn" ? `<div class="rdq"><input type="search" id="rdQ" placeholder="Filtrar por nombre de banda…" autocomplete="off" enterkeyhint="search" value="${esc(RAD.q)}"></div><p class="rdcr">Fechas de todas las zonas.</p>` : ""}
+    ${leyenda ? `<p class="note" style="margin:-4px 2px 12px">Para mejorar la precisión se recomienda <a href="#" data-act="radarP">'Personalizar Radar'</a> en Ajustes.</p>` : ""}
+    ${xH}
+    <div id="rdCuerpo">${rdCuerpo(D)}</div>
     <div class="rdpie"><p class="note">Eso es todo por ahora.</p><button class="btn" data-act="rdSeguir">Seguir a ${INV ? "Buscar" : "Mi banda"} ›</button></div>
     ${real ? `<p class="proto">Fechas reales de TOQUE · <a href="#" data-act="actualizarF">Actualizar</a> · <a href="#" data-act="ajustes">Ajustes del Radar</a></p>` : `<p class="proto"><a href="#" data-act="ajustes">Ajustes del Radar</a></p>`}`;
   $("#actin").innerHTML = "";
+  const q = $("#rdQ"); if(q){ q.oninput = e=>{ RAD.q = e.target.value.slice(0, 60); RAD.ta = true; rdRepintar(); }; q.onkeydown = e=>{ if(e.key==="Enter") q.blur(); }; }
+  rdSwipe(); rdCentrar();
+}
+function rdRepintar(){
+  const c = $("#rdCuerpo"); if(!c) return render();
+  const D = rdDatos(); c.innerHTML = rdCuerpo(D);
+  RD_P.forEach(([k,,gk])=>{ const n = document.querySelector(`[data-rdp="${k}"] .n`); if(n) n.textContent = D[gk] ? rdN(D[gk]) : ""; });
   rdSwipe(); rdCentrar();
 }
 function rdCentrar(){ const b = document.querySelector("#rdT .on"); if(b){ const p = b.parentElement; p.scrollLeft = b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2; } }
@@ -5558,23 +5595,52 @@ function pintarRdSel(cual){
     const n = $("#rdN" + c); if(n) n.textContent = CRD[c].length ? "· " + CRD[c].length + " elegido" + (CRD[c].length!==1 ? "s" : "") : "";
   });
 }
+/* v0.5.1: Excluir bandas (las de TOQUE menos la propia; una excluida que ya no se ve queda como "Banda no disponible") */
+function rdOpcX(){
+  const m = new Map(); (S.bandas || []).forEach(b=>{ if(b && b.id && b.id!==S.me && b.nombre) m.set(b.id, {id: b.id, n: b.nombre, s: b.zona ? zonaC(b.zona) : ""}); });
+  (CRD ? CRD.x : []).forEach(id=>{ if(!m.has(id)) m.set(id, {id, n: "Banda no disponible", s: ""}); });
+  return [...m.values()].sort((a,b)=>a.n.localeCompare(b.n, "es"));
+}
+function pintarRdX(){
+  const el = $("#rdSx"); if(!CRD || !el) return;
+  const sel = new Set(CRD.x), q = sinAc(CRD.fx || "");
+  let ops = rdOpcX(); ops = q ? ops.filter(x=>sinAc(x.n).includes(q) || sel.has(x.id)) : ops;
+  ops = ops.filter(x=>sel.has(x.id)).concat(ops.filter(x=>!sel.has(x.id)));
+  const tope = 150, vis = ops.slice(0, tope);
+  el.innerHTML = vis.map(x=>`<button class="chip ${sel.has(x.id) ? "on" : ""}" data-rdxb="${esc(x.id)}">${sel.has(x.id) ? "✕ " : ""}${esc(x.n)}${x.s ? `<small>${esc(x.s)}</small>` : ""}</button>`).join("")
+    + (ops.length > tope ? `<p class="note" style="width:100%;margin:4px 0 0">… y ${ops.length - tope} más: escribí para buscar.</p>` : "")
+    + (!vis.length ? `<p class="note" style="margin:0">${q ? "Nada con “" + esc(CRD.fx) + "”." : MODO==="real" && OTRAS.est!=="ok" ? "Buscando las bandas…" : "Todavía no hay otras bandas."}</p>` : "");
+  const n = $("#rdNx"); if(n) n.textContent = CRD.x.length ? "· " + CRD.x.length + " excluida" + (CRD.x.length!==1 ? "s" : "") : "";
+}
+function rdTogX(id){
+  if(!CRD) return; const i = CRD.x.indexOf(id);
+  if(i>=0) CRD.x.splice(i, 1); else { if(CRD.x.length >= RD_XMAX) return toast("Hasta " + RD_XMAX); CRD.x.push(id); }
+  ATRAS.sucioH = true; pintarRdX();
+}
+const rdFirma = (l, K) => l.map(K).sort().join("|");
 function hojaRadarP(){
   const cr = radarCrit();
-  CRD = {b: cr.b.slice(), l: cr.l.slice(), fb: "", fl: ""};
-  abrirHoja(`<h3>Personalizar Radar</h3><p class="note" style="margin-top:-6px">Elegí los barrios y las localidades / municipios que querés ver en el Radar: una fecha aparece si su local queda en alguno (o, en Tu Localidad, si es de esa Zona). Hasta ${RD_MAX} de cada uno.</p>
-    <label class="f">Tu Barrio <span class="note" id="rdNb" style="font-weight:400"></span></label>
+  CRD = {b: cr.b.slice(), l: cr.l.slice(), fb: "", fl: "", x: radarCfg().x.slice(), fx: "",
+    db: cr.defB ? rdFirma(cr.b, rdKB) : null, dl: cr.defL ? rdFirma(cr.l, rdKL) : null};   // v0.5.1: lo que vino por defecto (si no se toca, sigue por defecto)
+  abrirHoja(`<h3>Personalizar Radar</h3><p class="note" style="margin-top:-6px">Elegí los barrios y las localidades / municipios que querés ver en el Radar: una fecha aparece si su local queda en alguno (o, en En "Tu Localidad", si es de esa Zona). Hasta ${RD_MAX} de cada uno.</p>
+    <label class="f">En "tus Barrios" <span class="note" id="rdNb" style="font-weight:400"></span></label>
     <input type="text" id="rdFb" placeholder="Buscar barrio…" autocomplete="off" enterkeyhint="search">
     <div class="rdsel" id="rdSb" style="margin-top:8px"></div>
-    <label class="f">Tu Localidad <span class="note" id="rdNl" style="font-weight:400"></span></label>
+    <label class="f">En "Tu Localidad" <span class="note" id="rdNl" style="font-weight:400"></span></label>
     <input type="text" id="rdFl" placeholder="Buscar localidad, municipio o zona…" autocomplete="off" enterkeyhint="search">
     <div class="rdsel" id="rdSl" style="margin-top:8px"></div>
-    <p class="note" style="margin:10px 0 0">Sin nada elegido, Tu Barrio usa los barrios de ${INV ? "tu banda (cuando entres con ella)" : "Mi banda → Lo básico"} y Tu Localidad, tus zonas de <b>Busco en</b>.${INV ? " Como Invitad@, se guarda en este dispositivo." : ""}</p>
+    <label class="f">Excluir bandas <span class="note" id="rdNx" style="font-weight:400"></span></label>
+    <p class="note" style="margin:-2px 0 6px">Con la casilla <b>Excluir bandas</b> del Radar marcada, no aparecen las fechas donde organiza o toca alguna de estas${INV ? "" : " (las de tu banda, siempre)"}. Vale para las 3 pestañas. Hasta ${RD_XMAX}.</p>
+    <input type="text" id="rdFx" placeholder="Buscar banda…" autocomplete="off" enterkeyhint="search">
+    <div class="rdsel" id="rdSx" style="margin-top:8px"></div>
+    <p class="note" style="margin:10px 0 0">Sin nada elegido, En "tus Barrios" usa los barrios de ${INV ? "tu banda (cuando entres con ella)" : "Mi banda → Lo básico"} y En "Tu Localidad", tus zonas de <b>Busco en</b>.${INV ? " Como Invitad@, se guarda en este dispositivo." : ""}</p>
     <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="rdDefecto">Volver a lo de ${INV ? "fábrica" : "mi banda"}</button><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="rdGuardar">Guardar</button></div>`);
   ATRAS.hFiltro = false;
-  pintarRdSel();
+  pintarRdSel(); pintarRdX();
   ["b","l"].forEach(c=>{ const i = $("#rdF" + c); if(i) i.oninput = e=>{ CRD["f" + c] = e.target.value; pintarRdSel(c); }; });
+  { const i = $("#rdFx"); if(i) i.oninput = e=>{ CRD.fx = e.target.value; pintarRdX(); }; }   // v0.5.1
   cargarLoca().then(()=>pintarRdSel("l"));
-  if(MODO==="real"){ cargarLocales(false); }
+  if(MODO==="real"){ cargarLocales(false); Promise.resolve(cargarOtras(false)).then(()=>pintarRdX()); }
 }
 function rdTog(c, n){
   if(!CRD) return; const K = c==="b" ? rdKB : rdKL, k = K(n), i = CRD[c].findIndex(x=>K(x)===k);
@@ -5582,7 +5648,10 @@ function rdTog(c, n){
   ATRAS.sucioH = true; pintarRdSel(c);
 }
 function rdGuardar(def){
-  const c = radarCfg(), v = def ? {on: c.on, p: false, b: [], l: []} : {on: c.on, p: !!(CRD && (CRD.b.length || CRD.l.length)), b: CRD ? CRD.b : [], l: CRD ? CRD.l : []};
+  const c = radarCfg(), x = CRD ? CRD.x : c.x;   // v0.5.1: las bandas excluidas no vuelven a fábrica con "Volver a lo de…"
+  // v0.5.1: una lista que quedó igual a la de por defecto no se guarda como personalizada (p. ej., si solo se eligieron bandas para excluir)
+  const b = !CRD ? [] : CRD.db!==null && rdFirma(CRD.b, rdKB)===CRD.db ? [] : CRD.b, l = !CRD ? [] : CRD.dl!==null && rdFirma(CRD.l, rdKL)===CRD.dl ? [] : CRD.l;
+  const v = def ? {on: c.on, p: false, b: [], l: [], x, xe: c.xe} : {on: c.on, p: !!(b.length || l.length), b, l, x, xe: c.xe};
   fijarRadar(v); RAD.pa = RAD.ta = true; CRD = null; cerrarHoja();
   toast(def || !v.p ? "Radar con lo de " + (INV ? "fábrica" : "tu banda") : "Radar personalizado"); if(tab==="radar" && !V.paso) render();
 }
@@ -5598,6 +5667,8 @@ function rdClick(d){
   if(d.rdf){ rdIr(+d.rdf); return true; }
   if(d.rdb!==undefined){ rdTog("b", d.rdb); return true; }
   if(d.rdl!==undefined){ rdTog("l", d.rdl); return true; }
+  if(d.rdxb!==undefined){ rdTogX(d.rdxb); return true; }   // v0.5.1
+  if(d.rdxe!==undefined){ const c = radarCfg(); c.xe = !c.xe; fijarRadar(c); RAD.ta = true; render(); toast(c.xe ? (c.x.length ? "Sin las fechas de las bandas excluidas" : "Elegí las bandas en Personalizar Radar") : "Con todas las bandas"); return true; }
   if(d.rdon!==undefined){ const c = radarCfg(); c.on = d.rdon==="1"; fijarRadar(c); hoja("ajustes"); toast(c.on ? "TOQUE abre con el Radar" : "TOQUE abre como siempre (" + (INV ? "Buscar" : "Mi banda") + ")"); return true; }
   return false;
 }
@@ -5637,7 +5708,7 @@ const PROVS = [["02","Ciudad Autónoma de Buenos Aires"],["06","Buenos Aires"],[
 let CLO = null;   // copia de trabajo del catálogo
 function hojaCfgLoca(){
   CLO = {l: LOCA.l.map(e=>Object.assign({}, e)), q: "", prov: ["06","02"], est: ""};
-  abrirHoja(`<h3>Localidades / Municipios</h3><p class="note" style="margin-top:-6px">Catálogo para <b>Personalizar Radar</b> (Tu Localidad) y para la <b>Localidad / Municipio</b> de los locales (también la completa el mapa al verificar la dirección). Las Zonas y su alcance se suman solos.</p>
+  abrirHoja(`<h3>Localidades / Municipios</h3><p class="note" style="margin-top:-6px">Catálogo para <b>Personalizar Radar</b> (En "Tu Localidad") y para la <b>Localidad / Municipio</b> de los locales (también la completa el mapa al verificar la dirección). Las Zonas y su alcance se suman solos.</p>
     <div class="sec" style="margin:10px 0"><h2 style="font-size:15px">Importar de Georef (API oficial del Estado)</h2>
       <p class="note" style="margin:0 0 8px">Trae los municipios de las provincias que marques (en la de Buenos Aires, los partidos). Se suman a lo que hay, sin repetir. Fuente: Georef, datos.gob.ar (CC BY 4.0).</p>
       <div class="chips" id="cloP">${PROVS.map(([id,n])=>`<button class="chip ${CLO.prov.includes(id) ? "on" : ""}" data-clp="${id}">${esc(n)}</button>`).join("")}</div>
