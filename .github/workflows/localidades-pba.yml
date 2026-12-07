@@ -36,7 +36,7 @@ jobs:
           def pedir(recurso, params):
               err = None
               for base in BASES:
-                  for intento in range(4):
+                  for intento in range(3):
                       try:
                           url = base + recurso + "?" + urllib.parse.urlencode(params)
                           req = urllib.request.Request(url, headers={"User-Agent": "toque-localidades/1.0"})
@@ -66,8 +66,37 @@ jobs:
                   s = " ".join(w if (i and w in MIN) else w[:1].upper() + w[1:] for i, w in enumerate(ps))
               return s
 
-          deps = todos("departamentos", "departamentos", {"provincia": "06", "campos": "id,nombre"})
-          locs = todos("localidades", "localidades", {"provincia": "06", "campos": "id,nombre,departamento.id,departamento.nombre"})
+          def leer(url):
+              req = urllib.request.Request(url, headers={"User-Agent": "toque-localidades/1.0"})
+              with urllib.request.urlopen(req, timeout=120) as r:
+                  return json.load(r)
+
+          def descarga():
+              # Plan B: los archivos completos de Georef publicados en datos.gob.ar (mismo contenido que la API).
+              urls = {}
+              for pid in ["modernizacion-servicio-normalizacion-datos-geograficos"]:
+                  try:
+                      pk = leer("https://datos.gob.ar/api/3/action/package_show?id=" + pid)
+                      for r in pk["result"]["resources"]:
+                          u = r.get("url") or ""
+                          for k in ("localidades", "departamentos"):
+                              if u.endswith("/" + k + ".json"):
+                                  urls[k] = u
+                  except Exception as e:
+                      print("CKAN", pid, e)
+              print("Descargas:", urls)
+              if len(urls) < 2:
+                  sys.exit("No se encontraron las descargas de Georef")
+              dj, lj = leer(urls["departamentos"]), leer(urls["localidades"])
+              en06 = lambda x: str((x.get("provincia") or {}).get("id")) == "06"
+              return [d for d in dj["departamentos"] if en06(d)], [l for l in lj["localidades"] if en06(l)]
+
+          try:
+              deps = todos("departamentos", "departamentos", {"provincia": "06", "campos": "id,nombre"})
+              locs = todos("localidades", "localidades", {"provincia": "06", "campos": "id,nombre,departamento.id,departamento.nombre"})
+          except SystemExit as e:
+              print("API Georef sin respuesta:", e, "→ descargas completas")
+              deps, locs = descarga()
           print("Partidos:", len(deps), "Localidades:", len(locs))
           if len(deps) < 130 or len(locs) < 500:
               sys.exit("Georef devolvió menos datos de lo esperado")
