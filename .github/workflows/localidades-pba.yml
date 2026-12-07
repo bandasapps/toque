@@ -29,7 +29,7 @@ jobs:
       - name: Traer de Georef y armar el JSON
         shell: python
         run: |
-          import json, time, urllib.request, urllib.parse, datetime, re, sys
+          import json, time, urllib.request, urllib.parse, datetime, re, sys, os
 
           BASES = ["https://apis.datos.gob.ar/georef/api/v2.0/", "https://apis.datos.gob.ar/georef/api/"]
 
@@ -73,8 +73,9 @@ jobs:
 
           def descarga():
               # Plan B: los archivos completos de Georef publicados en datos.gob.ar (mismo contenido que la API).
-              urls = {}
-              for pid in ["modernizacion-servicio-normalizacion-datos-geograficos"]:
+              urls = {"departamentos": "https://infra.datos.gob.ar/georef/departamentos.json",
+                      "localidades": "https://infra.datos.gob.ar/georef/localidades.json"}
+              for pid in ([] if urls else ["servicio-de-normalizacion-de-direcciones-y-unidades-territoriales-de-argentina1"]):
                   try:
                       pk = leer("https://datos.gob.ar/api/3/action/package_show?id=" + pid)
                       for r in pk["result"]["resources"]:
@@ -85,13 +86,21 @@ jobs:
                   except Exception as e:
                       print("CKAN", pid, e)
               print("Descargas:", urls)
+              def leer2(u):
+                  for i in range(4):
+                      try:
+                          return leer(u)
+                      except Exception as e:
+                          print("Reintento descarga", u, e); time.sleep(10)
+                  sys.exit("No se pudo descargar " + u)
               if len(urls) < 2:
                   sys.exit("No se encontraron las descargas de Georef")
-              dj, lj = leer(urls["departamentos"]), leer(urls["localidades"])
+              dj, lj = leer2(urls["departamentos"]), leer2(urls["localidades"])
               en06 = lambda x: str((x.get("provincia") or {}).get("id")) == "06"
               return [d for d in dj["departamentos"] if en06(d)], [l for l in lj["localidades"] if en06(l)]
 
           try:
+              if os.environ.get("SOLO_DESCARGA"): sys.exit("solo descarga")
               deps = todos("departamentos", "departamentos", {"provincia": "06", "campos": "id,nombre"})
               locs = todos("localidades", "localidades", {"provincia": "06", "campos": "id,nombre,departamento.id,departamento.nombre"})
           except SystemExit as e:
