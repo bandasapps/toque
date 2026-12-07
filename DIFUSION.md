@@ -40,7 +40,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 
 🏠 *Conocé los locales antes de tocar*
 • *Mejores locales*: puntajes y reseñas de bandas que ya tocaron ahí, con ranking por tipo de local.
-• Barrio, dirección validada en el mapa (con control de que quede en su zona), link de Google Maps y *BACKLINE / Técnica*: qué equipos ofrece el lugar.
+• Barrio (en CABA, de la lista oficial), *Partido* y *Localidad* (en la provincia, se buscan y se eligen de la lista), dirección validada en el mapa (con control de que quede en su zona), link de Google Maps y *BACKLINE / Técnica*: qué equipos ofrece el lugar.
 • Al armar tu fecha ves qué equipos hay en el lugar y qué hay que llevar.
 
 🥁 *Equipo compartido*

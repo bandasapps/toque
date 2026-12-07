@@ -45,8 +45,8 @@ with sync_playwright() as pw:
     locales(); p.click("[data-loc=L1]"); p.wait_for_timeout(500); t = main()
     check("local de antes: sin Dirección", "Dirección" not in t and "Bar Uno" in t)
     p.click("[data-act=editLocal]"); p.wait_for_timeout(400)
-    check("hoja con Barrio / zona y Dirección (con sugerencias)", p.query_selector("#eBa") is not None and p.query_selector("#eDi") is not None and p.get_attribute("#eBa", "list")=="dlBL")
-    p.fill("#eBa", "  Palermo "); p.fill("#eDi", "Thames y Gorriti"); p.click("[data-act=guardarLocal]"); p.wait_for_timeout(800); d = db(); L1 = d["locales/L1"]
+    check("hoja con Barrio / zona y Dirección (con sugerencias)", p.query_selector("#eBc.cbq") is not None and p.query_selector("#eDi") is not None)   # v0.5.2: en CABA, buscador de barrios
+    p.fill("#eBc", "  Palermo "); p.press("#eBc", "Enter"); p.fill("#eDi", "Thames y Gorriti"); p.click("[data-act=guardarLocal]"); p.wait_for_timeout(800); d = db(); L1 = d["locales/L1"]
     check("guardado: barrio y dir", L1.get("barrio")=="Palermo" and L1.get("dir")=="Thames y Gorriti", L1)
     vs = [d[k] for k in d if k.startswith("locales/L1/versiones/")]
     check("copia con barrio y dir vacíos (13 campos)", len(vs)==1 and vs[0]["antes"].get("barrio")=="" and vs[0]["antes"].get("dir")=="", vs)
@@ -65,7 +65,7 @@ with sync_playwright() as pw:
     p.select_option("#nLoc", "nuevo"); p.wait_for_timeout(200)
     opts = p.evaluate("[...document.querySelectorAll('#dlBL option')].map(o=>o.value)")
     check("sugerencias de barrio (incluye los de los locales)", "Palermo" in opts, opts)
-    p.fill("#lN", "La Nueva Sala"); p.fill("#lBa", "Villa Crespo"); p.fill("#lDi", "Av. Corrientes 5000")
+    p.fill("#lN", "La Nueva Sala"); p.fill("#lBc", "Villa Crespo"); p.press("#lBc", "Enter"); p.fill("#lDi", "Av. Corrientes 5000")
     p.click("[data-act=publicarF]"); p.wait_for_timeout(900); d = db()
     nl = [d[k] for k in d if k.startswith("locales/") and k.count("/")==1 and d[k]["nombre"]=="La Nueva Sala"]
     check("local nuevo al publicar con barrio y dirección", len(nl)==1 and nl[0].get("barrio")=="Villa Crespo" and nl[0].get("dir")=="Av. Corrientes 5000", nl)
@@ -137,7 +137,7 @@ with sync_playwright() as pw:
     locales(); t = main()
     check("demo: barrios de ejemplo en Mejores locales", "Palermo" in t and "Almagro" in t)
     p.click("[data-loc=l4]"); p.wait_for_timeout(300); p.click("[data-act=editLocal]"); p.wait_for_timeout(300)
-    p.fill("#eBa", "San Telmo"); p.fill("#eDi", "Defensa 900"); p.click("[data-act=guardarLocal]"); p.wait_for_timeout(400)
+    p.fill("#eBc", "San Telmo"); p.press("#eBc", "Enter"); p.fill("#eDi", "Defensa 900"); p.click("[data-act=guardarLocal]"); p.wait_for_timeout(400)
     check("demo: guarda barrio y dirección", "San Telmo" in main() and "Defensa 900" in main())
     check("sin errores", not errs, errs[-3:])
     br.close()

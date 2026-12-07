@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.5.1">
+<meta name="app-version" content="v0.5.2">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -122,6 +122,10 @@
   .kv:first-of-type{border-top:0}
   .kv b{font-weight:500;text-align:right}
   .note{font-size:14px;color:var(--mut)}
+  .cbx{position:relative;display:flex;align-items:center}.cbx .cbq{flex:1;min-width:0;padding-right:40px}.cbx0{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mut);font-size:16px;cursor:pointer;padding:6px 10px}
+  .cbl{border:1px solid var(--line);border-radius:12px;background:var(--card);margin-top:4px;max-height:250px;overflow:auto;-webkit-overflow-scrolling:touch}
+  .cbo{padding:10px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:1px solid var(--line)}.cbo:first-child{border-top:0}.cbo span{color:var(--mut);font-size:13px;text-align:right}.cbo:hover,.cbo.on{background:var(--accs)}
+  .cbh{padding:8px 12px;font-size:13px;color:var(--mut);font-weight:600}.cbh:empty,.cbn:empty{display:none}
   .tags{display:flex;flex-wrap:wrap;gap:6px}
   .tag{background:var(--bg);border-radius:999px;padding:4px 12px;font-size:14px}
   .bar{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(247,246,243,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
@@ -513,7 +517,7 @@ const genOmBF = (f, id) => !f || !id ? [] : id===f.org ? genOmF(f) : (f.genOmB &
 const genOmBDe = o => { const r = {}; if(o && typeof o==="object" && !Array.isArray(o)) Object.keys(o).slice(0,14).forEach(k=>{ const l = Array.isArray(o[k]) ? o[k].filter(g=>typeof g==="string").slice(0,16) : []; if(l.length) r[k] = l; }); return r; };
 const genPropF = (f, b) => { b = b || band(f.org); return b ? b.generos.filter(g=>!genOmBF(f, b.id).includes(g)) : []; };
 const locB = b => b && b.localidad && (ZONA_AL[b.zona]||[]).includes(b.localidad) ? b.localidad : "";
-const zonaB = b => b.zona + (locB(b) ? " · " + locB(b) : "");
+const zonaB = b => b.zona + (locB(b) ? " · " + locB(b) : "") + ((t => t && t!==locB(b) ? " · " + t : "")(bUbiC(b)));   // v0.5.2: + Localidad (o Partido)
 const zonaTxt = z => z + (ZONA_D[z] ? " (" + ZONA_D[z] + ")" : "");
 function normZB(b){ const a = JSON.stringify([b.zona, b.shows, b.equipoZonas]);
   b.zona = nz(b.zona) || ZONAS[0]; (b.shows||[]).forEach(s=>{ if(s) s.zona = nz(s.zona); });
@@ -1324,13 +1328,13 @@ function pintarDirV(p, r, d){   // resultado de la verificación debajo de Direc
   const e = $("#" + p + "DiV"); if(!e) return;
   if(p==="e" && r && r.ok && r.zonaOk && r.txt) V.dirVN = {k: dirVK(d), t: hoy(), n: provCorta(r.txt).slice(0, DIRV_N)};   // v0.4.0: favorable → se guarda con el local
   const z = esc(d.zona), otra = ` · <a href="#" data-act="verDir" data-p="${p}">Verificar de nuevo</a>`;
-  const lo = $("#" + p + "Lo"), loN = r && r.ok && r.zonaOk && r.loca && lo && !lo.value.trim() ? r.loca : "";   // v0.5.0: completa la Localidad / Municipio vacía
-  if(loN){ lo.value = loN; ATRAS.sucioH = true; }
+  const loN = r && r.ok && r.zonaOk ? ubiMapaForm(p, r) : "";   // v0.5.0: completa la Localidad vacía · v0.5.2: Partido, Localidad o Barrio de CABA
+  if(loN) ATRAS.sucioH = true;
   e.innerHTML = (!r ? "No se pudo consultar el mapa (sin conexión o muy ocupado). Probá más tarde."
     : !r.ok ? "⚠ El mapa no encontró esa dirección: revisá calle y altura (o entre qué calles)."
     : !r.zonaOk ? `<b style="color:var(--acc)">⚠ El mapa la ubica en ${esc(r.donde)}, fuera de la zona ${z}.</b> Revisá la dirección, el barrio o la Zona.`
     : r.txt ? `✓ En la zona ${z}. Al compartir las fechas va así: <b>${esc(provCorta(r.txt))}</b>${p==="e" ? `<br><span class="dirv">✓ Dirección validada en el mapa (OpenStreetMap): queda registrada al tocar ${V.editL ? "Guardar" : "Sumar"}</span>` : ""}`
-    : `✓ En la zona ${z} (${esc(r.donde)}), sin la altura exacta: al compartir va como está escrita.`) + (loN ? `<br>Localidad / Municipio completada por el mapa: <b>${esc(loN)}</b> (revisala)` : "") + otra;
+    : `✓ En la zona ${z} (${esc(r.donde)}), sin la altura exacta: al compartir va como está escrita.`) + (loN ? `<br>Completado por el mapa: <b>${esc(loN)}</b> (revisalo)` : "") + otra;
 }
 async function verDir(p){
   const d = Object.assign(dirLeer(p), {zona: ($("#" + p + "Z") || $("#eZ") || {}).value || ""}), e = $("#" + p + "DiV");
@@ -1365,7 +1369,8 @@ function geoBuscar(l, otraVez){
       const r = await fetch(GEO_URL + "?format=jsonv2&addressdetails=1&limit=1&countrycodes=ar&accept-language=es&q=" + encodeURIComponent(geoQ(l) + ", Argentina"), ctl ? {signal:ctl.signal} : {});
       if(!r.ok) throw new Error("geo " + r.status);
       const j = await r.json(), x = Array.isArray(j) && j[0], a = x && x.address;
-      const res = a ? {ok:true, txt:geoTxt(a, l.dir), zonaOk:geoZona(a, l.zona), donde:[geoLocd(a), geoProv(a)].filter(Boolean).join(", "), loca:geoLoca(a)} : {ok:false};   // v0.5.0: + loca
+      if(a) await cargarPBA();   // v0.5.2: para normalizar Partido y Localidad
+      const res = a ? Object.assign({ok:true, txt:geoTxt(a, l.dir), zonaOk:geoZona(a, l.zona), donde:[geoLocd(a), geoProv(a)].filter(Boolean).join(", ")}, geoUbiA(a)) : {ok:false};   // v0.5.0: + loca · v0.5.2: v, part, loca, barrio
       GEO_C[k] = res; const ks = Object.keys(GEO_C); if(ks.length>60) delete GEO_C[ks[0]];
       try{ localStorage.setItem("toque_geo", JSON.stringify(GEO_C)); }catch(e){}
       return res;
@@ -1467,7 +1472,7 @@ function vLocal(l){
   const p = prom(l), mias = l.res.find(r=>r.b===S.me), nC = resCat(l).length, rk = rankTipo(l);
   const prox = S.fechas.filter(f=>f.loc===l.id && f.fecha>=hoy() && orgVis(f)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
   $("#main").innerHTML = `
-    <div class="hero"><h1>${esc(l.nombre)}</h1><div class="s">${l.oculto?'<span class="sinrec" style="margin:0">oculto</span> · ':""}${esc(l.zona)}${l.barrio ? " · " + esc(l.barrio) : ""}${l.loca && rdKL(l.loca)!==rdKL(l.zona) && rdKL(l.loca)!==rdKL(l.barrio||"") ? " · " + esc(l.loca) : ""} · ${esc(tipoN(l.tipo))}</div></div>
+    <div class="hero"><h1>${esc(l.nombre)}</h1><div class="s">${l.oculto?'<span class="sinrec" style="margin:0">oculto</span> · ':""}${esc(l.zona)}${l.barrio ? " · " + esc(l.barrio) : ""}${(t => t && rdKL(t)!==rdKL(l.zona) && rdKL(t)!==rdKL(l.barrio||"") ? " · " + esc(t) : "")(ubiTxt(l))} · ${esc(tipoN(l.tipo))}</div></div>
     <div class="match"><div style="font-size:34px;font-weight:500;line-height:1;flex:0 0 auto;white-space:nowrap">${nC?n1(p):"–"}</div><div style="flex:1;min-width:0"><div class="estr">${est(p)}</div><div class="note">${nC} experiencia${nC!==1?"s":""} como ${esc(tipoN(l.tipo))}${rk ? ` · <b>${rk.pos}.º de ${rk.de}</b> en ${esc(tipoN(l.tipo))}${esc(enTus())}` : ""}</div></div></div>
     <div class="sec"><h2>El lugar</h2>${filasLocal(l)}
       <div class="acts" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" data-act="editLocal">Editar datos</button>${MODO==="real"?`<button class="btn sm" data-act="histLocal">Historial de cambios</button>`:""}${MODO==="real"&&ADMIN?`<button class="btn sm" data-act="ocultarL" data-id="${l.id}">${l.oculto?"Volver a mostrar":"Ocultar local"}</button>`:""}</div></div>
@@ -1802,6 +1807,7 @@ function vPaso(id){
     <p class="note">Pueden ser otros que los de tu banda. Vienen marcados al publicar una fecha y en cada fecha los podés quitar o agregar. Sin marcar, se usan los de tu banda.</p>
     <label class="f">Zona</label><select id="bZ">${o((ZONAS.includes(b.zona) ? [] : [["", b.zona ? "Elegí tu zona (antes: " + b.zona + ")" : "Elegí tu zona"]]).concat(ZONAS.map(z=>[z,zonaTxt(z)])), ZONAS.includes(b.zona) ? b.zona : "")}</select>
     <div id="boxLoc">${locH(b)}</div>
+    <div id="boxUbi">${bUbiH(b)}</div>
     <div id="boxSZ">${szH(b)}</div>
     <label class="f">WhatsApp</label><input type="text" id="bW" maxlength="30" value="${esc(b.wa)}" placeholder="549…">
     <label class="f">Instagram</label><input type="text" id="bI" maxlength="60" value="${esc(b.ig)}" placeholder="sin @">
@@ -1865,7 +1871,7 @@ function vPaso(id){
   { const bi = $("#bBio"); if(bi){ bi.oninput = ()=>{ const n = $("#bBioN"); if(n) n.textContent = bi.value.length + " de " + BIO_MAX + " caracteres. Se ve en la ficha de la banda."; }; bi.onchange = ()=>{ b.bio = bioB({bio: bi.value}); save(); }; } }   // v0.4.4
   ch("#bN","nombre"); ch("#bW","wa"); ch("#bI","ig"); ch("#bM","mail"); ch("#bZ","zona"); ch("#bBusca","buscaInstr");
   // v0.0.16 (4.1c): localidad del alcance de la zona elegida
-  { const z = $("#bZ"); if(z) z.onchange = ()=>{ b.zona = z.value.trim(); if(!locB(b)) b.localidad = ""; const bx = $("#boxLoc"); if(bx) bx.innerHTML = locH(b); onLoc(b); save(); }; onLoc(b); onSZ(b); onGenDet(b); }
+  { const z = $("#bZ"); if(z) z.onchange = ()=>{ b.zona = z.value.trim(); if(!locB(b)) b.localidad = ""; const bx = $("#boxLoc"); if(bx) bx.innerHTML = locH(b); onLoc(b); bUbiPintar(); pintarSZ(); save(); }; onLoc(b); onSZ(b); onGenDet(b); }
   document.querySelectorAll("[data-apo]").forEach(c=>c.onchange=()=>{ b.musicos[c.dataset.apo].ap=c.checked; save(); });
   document.querySelectorAll("[data-lktit]").forEach(c=>c.onchange=()=>{ const l=b.links[+c.dataset.lktit]; if(l){ l.titulo=c.value.trim().slice(0,100); save(); } });
   ["sMin","sMax"].forEach(k=>{ const el=$("#"+k); if(el) el.onchange=()=>fijaT(k, el.value); });
@@ -1895,9 +1901,9 @@ let guardado = "ok", tGuardar = 0, nSubida = 0;
    Firestore protege por documento, no por campo. */
 const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr"];
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
-const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov","fotoOc","genTribT","bio"]);   // genTribT/bio: v0.4.4 · fotoOc: v0.3.3 · genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
+const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov","fotoOc","genTribT","bio","part","loca"]);   // part/loca: v0.5.2   // genTribT/bio: v0.4.4 · fotoOc: v0.3.3 · genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "41";
+const REGLAS_VER = "42";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -2031,6 +2037,7 @@ async function cargarBanda(u){
   b.genBusco = d && Array.isArray(d.genBusco) ? d.genBusco.filter(g=>typeof g==="string") : [];   // v0.0.19
   GEN_DET.forEach(([g,k])=>{ b[k] = d && typeof d[k]==="string" ? d[k].slice(0,GD_MAX) : ""; });   // v0.1.11: genTrib / genCov
   b.genTribT = d && d.genTribT==="hom" ? "hom" : "trib"; b.bio = d && typeof d.bio==="string" ? bioB(d) : "";   // v0.4.4
+  b.part = d && typeof d.part==="string" ? d.part.slice(0,60) : ""; b.loca = d && typeof d.loca==="string" ? d.loca.slice(0,60) : "";   // v0.5.2
   b.fotoP = d && FOTO_IDS.includes(d.fotoP) ? d.fotoP : "";   // v0.1.1 (5.1a): foto Principal para publicaciones
   b.fotoOc = d && Array.isArray(d.fotoOc) ? d.fotoOc.filter(x=>FOTO_IDS.includes(x)) : [];   // v0.3.3: fotos marcadas Oculta
   // v0.1.3: sub-zonas (la copia completa está en equipos/{uid}, privado; en bandas/{uid} solo si son visibles)
@@ -2090,6 +2097,8 @@ async function subir(crear){
   // v0.4.4: Homenaje (si es Tributo, el campo no va: es el valor de siempre) y BIO (si está vacía, no va)
   if(b.generos.includes(G_TRIB) && pub.genTrib && tribT(b)==="hom") pub.genTribT = "hom"; else if(!crear) pub.genTribT = F.deleteField();
   if(bioB(b)) pub.bio = bioB(b); else if(!crear) pub.bio = F.deleteField();
+  // v0.5.2: Partido y Localidad de la banda (solo con Zona de la Prov. de Buenos Aires; si no hay, el campo no va)
+  { const u = bUbiDe(b); ["part","loca"].forEach(k=>{ if(u[k]) pub[k] = u[k]; else if(!crear) pub[k] = F.deleteField(); }); }
   // v0.1.1 (5.1a): foto Principal (id de bandas/{uid}/fotos; igual que localidad, si no hay, el campo no va)
   if(fotoP(b)) pub.fotoP = fotoP(b); else if(!crear) pub.fotoP = F.deleteField();
   // v0.3.3: fotos Ocultas (igual: si no hay, el campo no va)
@@ -2128,7 +2137,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
 /* ---------- Etapa 2.2a: las otras bandas (lectura entre cuentas) ----------
    bandas/{uid} lo lee cualquier cuenta con email confirmado. El equipo que aportan va en aportes/{uid}:
    las reglas solo lo dejan leer si la banda que busca toca en alguna de las zonas donde lo comparten. */
-const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad","fotoP","subz","genTrib","genCov","fotoOc","genTribT","bio"];   // genTribT/bio: v0.4.4 · fotoOc: v0.3.3 · genTrib/genCov: v0.1.11
+const PUB = ["nombre","generos","zona","wa","ig","mail","links","shows","estado","pausas","buscaInstr","zonas","equipoZonas","localidad","fotoP","subz","genTrib","genCov","fotoOc","genTribT","bio","part","loca"];   // part/loca: v0.5.2   // genTribT/bio: v0.4.4 · fotoOc: v0.3.3 · genTrib/genCov: v0.1.11
 let OTRAS = {est:"", t:0};   // est: "" · cargando · ok · error
 const OCULTAS = new Set();   // v0.0.15 (4.1b): bandas ocultas por la administración (ocultas/{id})
 const orgVis = f => MODO!=="real" || ADMIN || f.org===S.me || !OCULTAS.has(f.org);
@@ -2230,21 +2239,22 @@ const limpT = (x, n) => String(x||"").replace(/\s+/g, " ").trim().slice(0, n);
    Si está, es el link de la dirección del local y el de Compartir una fecha. */
 const GM_MAX = 300;
 const gmOk = u => !u || /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)(\/|\?|$)/i.test(u);
-const dirDe = d => ({barrio: limpT(d && d.barrio, BA_MAX), loca: limpT(d && d.loca, 60), dir: limpT(d && d.dir, DIR_MAX), gm: limpT(d && d.gm, GM_MAX).replace(/\s/g, "")});   // v0.5.0: + loca (Localidad / Municipio)
+const dirDe = d => ({barrio: limpT(d && d.barrio, BA_MAX), part: limpT(d && d.part, 60), loca: limpT(d && d.loca, 60), dir: limpT(d && d.dir, DIR_MAX), gm: limpT(d && d.gm, GM_MAX).replace(/\s/g, "")});   // v0.5.0: + loca (Localidad) · v0.5.2: + part (Partido)
 const mapaURL = l => l.gm || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([l.dir, l.barrio, l.zona, "Argentina"].filter(Boolean).join(", "));
 const sugBarrio = () => [...new Set((typeof sugSZ==="function" && MODO==="real" ? sugSZ() : []).concat((S.locales||[]).map(x=>x.barrio)).filter(Boolean))].sort((a,b)=>a.localeCompare(b, "es"));
 const dlBarrio = () => `<datalist id="dlBL">${sugBarrio().map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`;
 function dirForm(x, p){   // p = prefijo de los id (e: hoja del local, l: local nuevo al publicar)
-  setTimeout(()=>cargarLoca().then(pintarDlLoca), 0);   // v0.5.0: sugerencias del catálogo de Localidades / Municipios
-  return `<label class="f">Barrio / zona <span style="font-weight:400;color:var(--mut)">· opcional</span></label><input type="text" id="${p}Ba" list="dlBL" maxlength="${BA_MAX}" placeholder="Ej. Palermo" autocomplete="off" value="${esc(x.barrio||"")}">
-    <label class="f">Localidad / Municipio <span style="font-weight:400;color:var(--mut)">· opcional; la completa el mapa al verificar</span></label><input type="text" id="${p}Lo" list="dlLO" maxlength="60" placeholder="Ej. Ciudad Autónoma de Buenos Aires, La Matanza" autocomplete="off" value="${esc(x.loca||"")}">${dlLoca()}
+  // v0.5.2: según la Zona, Barrio de CABA (de la lista oficial) o Barrio / zona + Partido + Localidad (Prov. de Buenos Aires)
+  delete UBI[p];   // hoja nueva: nada de la anterior
+  setTimeout(()=>{ ubiPintar(p); cargarPBA(); cargarLoca().then(pintarDlLoca); }, 0);
+  return `<div id="${p}Ub">${ubiH(p, Object.assign({}, x, {zona: x.zona || ubiZ(p)}))}</div>${dlLoca()}
     <label class="f">Dirección <span style="font-weight:400;color:var(--mut)">· opcional, exacta o entre qué calles</span></label><input type="text" id="${p}Di" maxlength="${DIR_MAX}" placeholder="Ej. Thames 1234 o Thames y Gorriti" autocomplete="off" value="${esc(x.dir||"")}">
     <p class="note" id="${p}DiV" style="margin:6px 0 0">${p==="e" ? (dirVOk(x) ? `<span class="dirv">${esc(dirVTxt(x))}</span>${x.dirV.n ? `: <b>${esc(x.dirV.n)}</b>` : ""} · <a href="#" data-act="verDir" data-p="${p}">Verificar de nuevo</a>` : `<a href="#" data-act="verDir" data-p="${p}">Verificar la dirección en el mapa</a> (OpenStreetMap: también controla que quede en la Zona)`) : ""}</p>
     <label class="f">Link de Google Maps <span style="font-weight:400;color:var(--mut)">· opcional</span></label><input type="url" id="${p}Gm" maxlength="${GM_MAX}" placeholder="https://maps.app.goo.gl/…" autocomplete="off" value="${esc(x.gm||"")}">
     <p class="note gmlk" id="${p}GmLk">${gmLkH(x.gm)}</p>
     <p class="note" style="margin:6px 0 0">En Google Maps: buscá el local → <b>Compartir</b> → <b>Copiar vínculo</b> y pegalo acá. Se usa al compartir las fechas.</p>${dlBarrio()}`;
 }
-const dirLeer = p => dirDe({barrio: ($("#"+p+"Ba")||{}).value, loca: ($("#"+p+"Lo")||{}).value, dir: ($("#"+p+"Di")||{}).value, gm: ($("#"+p+"Gm")||{}).value});
+const dirLeer = p => dirDe(Object.assign(ubiLeer(p), {dir: ($("#"+p+"Di")||{}).value, gm: ($("#"+p+"Gm")||{}).value}));   // v0.5.2: barrio, part y loca según la Zona
 /* v0.3.8: la Zona de una fecha sigue a la de su local: si corrigen la zona del local, la fecha la toma en todos lados
    (tarjetas, filtros de Busco en, Calendario, Compartir, publicaciones). Lo guardado en la fecha queda de respaldo
    (fecha sin local o local que no se pudo leer) y se pone al día la próxima vez que se edite. */
@@ -2426,12 +2436,12 @@ async function borrarReal(f, t){
    restaurar una versión: es una edición más, así que también deja su copia.
    Reseñas en resenas/{local}_{banda}: una por banda y local; la escribe y la borra solo esa banda. */
 let LOC = {est:"", t:0}, ADMIN = false, LOCING = false;
-const CAMPOS_L = ["nombre","zona","tipo","ig","carta","comida","acceso","bano","bl","blE","blN","barrio","dir","gm","loca"];   // v0.5.0: + loca (no entra en la copia de cada edición: datosL)   // v0.3.1: + gm   // v0.1.6: + backline; v0.1.7: + barrio y dirección
+const CAMPOS_L = ["nombre","zona","tipo","ig","carta","comida","acceso","bano","bl","blE","blN","barrio","dir","gm","loca","part"];   // v0.5.2: + part   // v0.5.0: + loca (no entra en la copia de cada edición: datosL)   // v0.3.1: + gm   // v0.1.6: + backline; v0.1.7: + barrio y dirección
 function localDe(id, d){
   return Object.assign({id, nombre: String(d.nombre||"").slice(0,80) || "Local", zona: nz(d.zona) || ZONAS[0],
     tipo: tipoOk(d.tipo), creador: String(d.creador||""), por: String(d.por||""), ver: String(d.ver||""), oculto: d.oculto===true, res: []}, lugarDe(d), blDe(d), blMarcasDe(d), dirDe(d), {dirV: dirVDe(d.dirV)});   // blMarcasDe: v0.2.0 · dirV: v0.4.0
 }
-const datosL = l => { const d = {}; CAMPOS_L.filter(k=>k!=="loca").forEach(k=>d[k] = l[k]); return d; };
+const datosL = l => { const d = {}; CAMPOS_L.filter(k=>k!=="loca" && k!=="part").forEach(k=>d[k] = l[k]); return d; };
 const mismoC = (a, b) => JSON.stringify(a)===JSON.stringify(b);   // v0.1.6: bl es una lista
 async function cargarLocales(forzar){
   if(MODO!=="real" || !S || !S.alta || LOC.est==="cargando") return;
@@ -2522,7 +2532,7 @@ async function guardarLocal(t){
     t.disabled = true; t.textContent = "Verificando la dirección…";
     const r = await geoBuscar(d); if(!document.body.contains(t)) return;
     t.disabled = false; t.textContent = l ? "Guardar" : "Sumar";
-    pintarDirV("e", r, d); if(r && r.ok && r.zonaOk && r.loca && !d.loca) d.loca = r.loca;   // v0.5.0
+    pintarDirV("e", r, d); ubiMapa(d, r);   // v0.5.0 · v0.5.2: Partido / Localidad / Barrio de CABA
     if(r && r.ok && r.txt && !r.zonaOk){ t.dataset.dirOk = d.dir + "|" + d.zona; t.textContent = l ? "Guardar igual" : "Sumar igual";
       $("#eDiV").scrollIntoView({block:"center"}); return toast("Revisá la dirección: el mapa la ubica fuera de la zona " + d.zona); } }
   // v0.4.0: validación de la dirección (dirV): la favorable de esta hoja si es de estos datos; si cambiaron, la vieja se borra
@@ -3066,7 +3076,7 @@ function pintarAdmin(){
     <div class="mini"><div class="bd">Tipos de local<div class="note">${esc(tiposAct().map(tipoN).join(" · "))}${LOC_OC.size ? " · " + LOC_OC.size + " oculto" + (LOC_OC.size!==1 ? "s" : "") : ""}</div></div><button class="btn sm" data-act="hojaCfgTL">Editar</button></div>
     <div class="mini"><div class="bd">Zonas<div class="note">${ZONAS.length} zona${ZONAS.length!==1?"s":""}: ${esc(ZONAS.map(z=>z + ((ZONA_AL[z]||[]).length ? " (+" + ZONA_AL[z].length + ")" : "")).join(" · "))}</div></div><button class="btn sm" data-act="hojaCfgZ">Editar</button></div>
     <div class="mini"><div class="bd">Sub-zonas (barrios)<div class="note">${SUBZ.l.length} en el catálogo · ${SUBZ.x.length} descartada${SUBZ.x.length!==1?"s":""}${OTRAS.est==="ok" && sueltasSZ().length ? " · <b>" + sueltasSZ().length + " sin revisar</b>" : ""}</div></div><button class="btn sm" data-act="hojaCfgSZ">Editar</button></div>
-    <div class="mini"><div class="bd">Localidades / Municipios<div class="note">${LOCA.est==="ok" ? LOCA.l.length + " en el catálogo (Radar y locales)" : "Catálogo para el Radar y los locales"}</div></div><button class="btn sm" data-act="hojaCfgLoca">Editar</button></div>
+    <div class="mini"><div class="bd">Localidades / Partidos<div class="note">${LOCA.est==="ok" ? LOCA.l.length + " en el catálogo (Radar y locales)" : "Catálogo para el Radar y los locales"}</div></div><button class="btn sm" data-act="hojaCfgLoca">Editar</button></div>
     <div class="mini"><div class="bd">Aviso a la banda oculta<div class="note">${OC_AVISO ? "Sí: la banda ve “Banda oculta” en Mi banda" : "No: se oculta sin que la banda se entere"}</div></div><button class="btn sm" data-act="hojaCfgO">Editar</button></div>
     ${Object.keys(TPL_N).map(k=>`<div class="mini"><div class="bd">Plantilla: ${esc(TPL_N[k])}<div class="note">${TPL[k]===TPL0[k] ? "De fábrica" : "Personalizada"}${k==="ig" ? " · tags " + (TPL.igT===TPL0.igT ? "de fábrica" : "personalizados") : ""} · el texto inicial de cada fecha (después se puede editar en cada una)</div></div><button class="btn sm" data-act="hojaTpl" data-k="${k}">Editar</button></div>`).join("")}
     <p class="note" style="margin:8px 0 0">${CONFIG ? "Valen para todas las bandas: cada una los toma al entrar a la app." : "Hoy rigen los valores de fábrica. Lo que guardes vale para todas las bandas (cada una lo toma al entrar a la app)."}</p></div>`;
@@ -4303,10 +4313,14 @@ function sueltasSZ(m){ m = m || {al:SZ_AL, xs:SZ_X}; const r = {};
 const usoSZ = e => { const ks = new Set([e.n].concat(e.v).map(zk)); return conSZ().filter(b=>(b.subz||[]).some(x=>ks.has(zk(limpSZ(x))))).length; };
 const sugSZ = () => [...new Set(SUBZ.l.map(e=>e.n).concat(sueltasSZ().map(x=>x.n)))].sort((a,b)=>a.localeCompare(b, "es"));
 function szH(b){
-  const v = (b.subz||[]).map(limpSZ).filter(Boolean), q = subzQuitadas(b);
-  return `<label class="f">Barrios o zonas más específicas <span style="font-weight:400;color:var(--mut)">opcional, hasta ${SZ_MAX}</span></label>
-    ${[0,1,2].map(i=>`<input type="text" id="bSZ${i}" list="dlSZ" maxlength="${SZ_LARGO}" value="${esc(v[i]||"")}" placeholder="${["Ej. Palermo","Ej. Villa Crespo","Ej. Almagro"][i]}" autocomplete="off"${i ? ' style="margin-top:6px"' : ""}>`).join("")}
-    <datalist id="dlSZ">${sugSZ().map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+  const v = (b.subz||[]).map(limpSZ).filter(Boolean), q = subzQuitadas(b), caba = zonaCABA(b.zona);
+  // v0.5.2: con Zona CABA, los barrios se buscan y se eligen de los 48 oficiales (no se escriben)
+  const vc = v.map(x=>barrioCABA(normSZ(x) || x)), malos = caba ? v.filter((x, i)=>!vc[i]) : [];
+  return `<label class="f">${caba ? "Barrios" : "Barrios o zonas más específicas"} <span style="font-weight:400;color:var(--mut)">opcional, hasta ${SZ_MAX}${caba ? "; buscalos y elegilos de la lista" : ""}</span></label>
+    ${caba ? [0,1,2].map(i=>`<div${i ? ' style="margin-top:6px"' : ""}>${cbH("bca", {id: "bSZ" + i, v: vc.filter(Boolean)[i] || "", ph: ["Buscá un barrio (ej. Palermo)…","Otro barrio (opcional)…","Otro barrio (opcional)…"][i]})}</div>`).join("")
+      + (malos.length ? `<p class="note" style="color:var(--acc)">No son barrios oficiales de CABA: ${esc(malos.join(", "))}. Elegilos de la lista.</p>` : "")
+    : [0,1,2].map(i=>`<input type="text" id="bSZ${i}" list="dlSZ" maxlength="${SZ_LARGO}" value="${esc(v[i]||"")}" placeholder="${["Ej. Palermo","Ej. Villa Crespo","Ej. Almagro"][i]}" autocomplete="off"${i ? ' style="margin-top:6px"' : ""}>`).join("")}
+    <datalist id="dlSZ">${[...new Set(BARRIOS_CABA.concat(sugSZ()))].sort((a,b)=>a.localeCompare(b, "es")).map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
     ${q.length ? `<p class="note" style="color:var(--acc)">La administración quitó de la lista: ${esc(q.join(", "))}. No se muestra en tu banda: cambiala por otra.</p>` : ""}
     <p class="note" style="margin:4px 0 8px">Pueden ser de ${esc(b.zona || "tu zona")} o de otra. No se usan para los matcheos ni los filtros (para eso está la Zona): son un dato más para quien abre tu banda.</p>
     <div class="seg" style="margin-bottom:4px"><button data-act="szOc" data-v="0" class="${b.subzOc ? "" : "on"}">Visibles</button><button data-act="szOc" data-v="1" class="${b.subzOc ? "on" : ""}">Ocultas</button></div>
@@ -4315,9 +4329,10 @@ function szH(b){
 function onSZ(b){ [0,1,2].forEach(i=>{ const el = $("#bSZ"+i); if(el) el.onchange = ()=>leerSZ(b); }); }
 function leerSZ(b){
   const out = [], ya = new Set(), fuera = [];
-  [0,1,2].forEach(i=>{ const el = $("#bSZ"+i), raw = limpSZ(el ? el.value : ""); if(!raw) return;
-    const n = normSZ(raw); if(!n){ fuera.push(raw); return; } if(!ya.has(zk(n))){ ya.add(zk(n)); out.push(n); } });
-  b.subz = out; [0,1,2].forEach(i=>{ const el = $("#bSZ"+i); if(el) el.value = out[i] || ""; });
+  [0,1,2].forEach(i=>{ const el = $("#bSZ"+i), raw = limpSZ(el ? (el.classList.contains("cbq") ? el.dataset.v : el.value) : ""); if(!raw) return;
+    let n = normSZ(raw); if(!n){ fuera.push(raw); return; } n = barrioCABA(n) || n;   // v0.5.2: barrio de CABA con su nombre oficial
+    if(!ya.has(zk(n))){ ya.add(zk(n)); out.push(n); } });
+  b.subz = out; [0,1,2].forEach(i=>{ const el = $("#bSZ"+i); if(!el) return; if(el.classList.contains("cbq")){ el.value = el.dataset.v = out[i] || ""; cbX(el); } else el.value = out[i] || ""; });
   if(fuera.length) toast("La administración quitó de la lista: " + fuera.join(", "));
   save();
 }
@@ -5133,9 +5148,9 @@ const PLAN_E = {
   tipos: {t:"Tipos de local", req:"nombre", cols:[["clave","Clave","id","codigo"],["nombre","Nombre","tipo"],["detalle","Detalle","capacidad"],["oculto","Oculto"]],
     nota:"Clave: dejala como está (la usan los locales, las fechas y las preferencias de las bandas); vacía = tipo nuevo. Oculto: Sí o No.",
     exp: () => Object.keys(LOCALES).map(k=>[k, TL_N[k], tlD(k), SN(LOC_OC.has(k))])},
-  locales: {t:"Locales", req:"nombre", cols:[["id","ID"],["nombre","Nombre","local"],["zona","Zona"],["tipo","Tipo","tipo de local"],["barrio","Barrio / zona","barrio","subzona"],["loca","Localidad / Municipio","localidad","municipio","partido"],["dir","Dirección","direccion"],["gm","Link de Google Maps","google maps","mapa","link"],["ig","Instagram"],["carta","Carta"],["comida","Comida"],["acceso","Acceso para movilidad reducida","acceso"],["bano","Baño apto en planta baja","bano","baño"]],
+  locales: {t:"Locales", req:"nombre", cols:[["id","ID"],["nombre","Nombre","local"],["zona","Zona"],["tipo","Tipo","tipo de local"],["barrio","Barrio / zona","barrio","subzona"],["part","Partido","partido","municipio","localidad / municipio","localidad / partido"],["loca","Localidad","localidad"],["dir","Dirección","direccion"],["gm","Link de Google Maps","google maps","mapa","link"],["ig","Instagram"],["carta","Carta"],["comida","Comida"],["acceso","Acceso para movilidad reducida","acceso"],["bano","Baño apto en planta baja","bano","baño"]],
     nota:"ID: dejalo como está (une la fila con el local); vacío = local nuevo (o el que tenga el mismo nombre en esa zona). Tipo: el nombre del tipo. Comida: Comida y bebida / Sólo bebida / No confirmado. Acceso y Baño: Sí / No / No confirmado. El BACKLINE/Técnica no va en la planilla.",
-    exp: () => (S.locales||[]).map(l=>[l.id, l.nombre, l.zona, tipoN(l.tipo), l.barrio||"", l.loca||"", l.dir||"", l.gm||"", l.ig||"", l.carta||"", COMIDA[l.comida], SINO[l.acceso], SINO[l.bano]])},
+    exp: () => (S.locales||[]).map(l=>[l.id, l.nombre, l.zona, tipoN(l.tipo), l.barrio||"", ubiDe(l).part, ubiDe(l).loca, l.dir||"", l.gm||"", l.ig||"", l.carta||"", COMIDA[l.comida], SINO[l.acceso], SINO[l.bano]])},
 };
 let PLAN = {e:"zonas", txt:"", arch:"", res:null};
 function plExportar(e){
@@ -5233,8 +5248,8 @@ function revTL(F){
   r.det = L.filter(x=>x.nuevo).map(x=>"Nuevo: " + x.n).concat([...toc].map(x=>"Cambia: " + x.n));
   L.forEach(x=>delete x.nuevo); r.lista = L; return r;
 }
-const CAMPOS_PL = ["nombre","zona","tipo","barrio","loca","dir","gm","ig","carta","comida","acceso","bano"];   // v0.5.0: + loca
-const NOM_PL = {nombre:"Nombre", zona:"Zona", tipo:"Tipo", barrio:"Barrio", loca:"Localidad / Municipio", dir:"Dirección", gm:"Link de Google Maps", ig:"Instagram", carta:"Carta", comida:"Comida", acceso:"Acceso", bano:"Baño"};
+const CAMPOS_PL = ["nombre","zona","tipo","barrio","part","loca","dir","gm","ig","carta","comida","acceso","bano"];   // v0.5.0: + loca · v0.5.2: + part
+const NOM_PL = {nombre:"Nombre", zona:"Zona", tipo:"Tipo", barrio:"Barrio", part:"Partido", loca:"Localidad", dir:"Dirección", gm:"Link de Google Maps", ig:"Instagram", carta:"Carta", comida:"Comida", acceso:"Acceso", bano:"Baño"};
 function revLoc(F){
   const r = {nuevos:[], upd:[], igual:0, err:[]}, L = S.locales || [], usados = new Set();
   const tipoDe = v => { const t = sinTilde(v); return Object.keys(LOCALES).find(k=>k===v || sinTilde(TL_N[k])===t || sinTilde(LOCALES[k])===t) || null; };
@@ -5243,7 +5258,10 @@ function revLoc(F){
     if(f.tipo!==undefined){ const k = tipoDe(f.tipo); if(!k) return e("Tipo de local desconocido: " + f.tipo); d.tipo = k; }
     if(f.nombre!==undefined){ if(!f.nombre) return e("El nombre no se puede vaciar"); if(f.nombre.length > 80) return e("Nombre de más de 80 caracteres"); d.nombre = f.nombre; }
     if(f.barrio!==undefined){ if(f.barrio.length > BA_MAX) return e("Barrio de más de " + BA_MAX + " caracteres"); d.barrio = f.barrio; }
-    if(f.loca!==undefined){ if(f.loca.length > 60) return e("Localidad / Municipio de más de 60 caracteres"); d.loca = f.loca; }   // v0.5.0
+    // v0.5.2: Partido de la nómina (o vacío) y Localidad normalizada (si es de la nómina, su partido va con ella)
+    if(f.part!==undefined){ const pn = partN(f.part); if(f.part && PBA.est==="ok" && (!pn || pn===PART_CABA)) return e("Partido desconocido: " + f.part); if(f.part.length > 60) return e("Partido de más de 60 caracteres"); d.part = pn || f.part; }
+    if(f.loca!==undefined){ if(f.loca.length > 60) return e("Localidad de más de 60 caracteres"); d.loca = f.loca;   // v0.5.0
+      const q = f.loca && PBA.est==="ok" ? locaDeP(f.loca, d.part) || (!d.part ? locaDeP(f.loca) : null) : null; if(q){ d.loca = q.n; d.part = q.p; } }
     if(f.dir!==undefined){ if(f.dir.length > DIR_MAX) return e("Dirección de más de " + DIR_MAX + " caracteres"); d.dir = f.dir; }
     if(f.gm!==undefined){ const g = f.gm.replace(/\s/g, ""); if(g.length > GM_MAX || !gmOk(g)) return e("El Link de Google Maps tiene que ser el de Compartir de Maps"); d.gm = g; }
     if(f.ig!==undefined){ const g = f.ig.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?].*$/, "").replace(/^@/, ""); if(g.length > 60) return e("Instagram de más de 60 caracteres"); d.ig = g; }
@@ -5263,7 +5281,7 @@ function revLoc(F){
       return; }
     if(!d.nombre) return e("Falta el nombre"); if(!d.zona) return e("Falta la zona (local nuevo)"); if(!d.tipo) return e("Falta el tipo (local nuevo)");
     if(r.nuevos.some(x=>x.d.zona===d.zona && sinTilde(x.d.nombre)===sinTilde(d.nombre))) return e("El local " + d.nombre + " está dos veces en la planilla");
-    r.nuevos.push({d: Object.assign({nombre:"", zona:"", tipo:"", ig:"", carta:"", comida:"nc", acceso:"nc", bano:"nc", barrio:"", loca:"", dir:"", gm:""}, d), n:f._n}); });
+    r.nuevos.push({d: Object.assign({nombre:"", zona:"", tipo:"", ig:"", carta:"", comida:"nc", acceso:"nc", bano:"nc", barrio:"", part:"", loca:"", dir:"", gm:""}, d), n:f._n}); });
   r.det = r.nuevos.map(x=>"Nuevo: " + x.d.nombre + " (" + x.d.zona + ")")
     .concat(r.upd.map(u=>"Cambia " + u.l.nombre + ": " + Object.keys(u.c).map(k=>NOM_PL[k] + " → " + (k==="tipo" ? tipoN(u.c[k]) : k==="comida" ? COMIDA[u.c[k]] : (k==="acceso" || k==="bano") ? SINO[u.c[k]] : (u.c[k] || "(vacío)"))).join(" · ")));
   return r;
@@ -5413,16 +5431,16 @@ const ACTS40 = {
 
 /* ---------- v0.5.0: Radar (pantalla de inicio con las fechas cercanas) ----------
    Dos pestañas (v0.5.1: tres, con nombres nuevos En "tus Barrios", En "Tu Localidad" y Por Bandas): Tu Barrio (barrios elegidos en Ajustes → Personalizar Radar; sin elegir, las sub-zonas de Mi banda) y
-   Tu Localidad (localidades / municipios / zonas elegidos; sin elegir, las zonas de Busco en, con un aviso para personalizar).
-   Una fecha entra si su local (Barrio / zona, Localidad / Municipio) o su Zona coincide con lo elegido (sin tildes ni
+   Tu Localidad (localidades / partidos / zonas elegidos; sin elegir, las zonas de Busco en, con un aviso para personalizar).
+   Una fecha entra si su local (Barrio / zona, Localidad / Partido) o su Zona coincide con lo elegido (sin tildes ni
    mayúsculas; los barrios, con las variantes del catálogo de Sub-zonas). Hasta 2 meses, en pestañas de tiempo Hoy /
    Mañana / Esta semana / Semana que viene (de lunes a domingo) / Próximas semanas, que se pasan deslizando sobre las
    tarjetas (no desde el borde: es el gesto Atrás de Android) o con las flechas flotantes (PC). Canceladas, marcadas, en las 4
    primeras. Abre al iniciar la app salvo que se apague en Ajustes (links y atajos no pasan por el Radar). Sin lecturas extra:
    usa las fechas y los locales que ya se cargan. Preferencias: usuarios/{uid}.radar = {on, p, b, l} (con merge, junto a
    buscoEn) + copia en el navegador; Invitad@ y demo, solo en el dispositivo.
-   R2 (en la misma versión): Localidad / Municipio del local (loca; se completa sola al verificar la dirección con
-   OpenStreetMap), catálogo de Localidades / Municipios en config/localidades (la administración lo importa de Georef, la
+   R2 (en la misma versión): Localidad / Partido del local (loca; se completa sola al verificar la dirección con
+   OpenStreetMap), catálogo de Localidades / Partidos en config/localidades (la administración lo importa de Georef, la
    API oficial del Estado, o lo carga a mano) y "Completar Localidad de los locales" en Planillas (1 consulta por segundo). */
 const RADAR_MESES = 2, RD_MAX = 40, RD_LARGO = 60, LOCA_TOPE = 2500, RD_XMAX = 100;   // v0.5.1: RD_XMAX = bandas excluidas
 const BARRIOS_CABA = ["Agronomía","Almagro","Balvanera","Barracas","Belgrano","Boedo","Caballito","Chacarita","Coghlan","Colegiales","Constitución","Flores","Floresta","La Boca","La Paternal","Liniers","Mataderos","Monte Castro","Montserrat","Nueva Pompeya","Núñez","Palermo","Parque Avellaneda","Parque Chacabuco","Parque Chas","Parque Patricios","Puerto Madero","Recoleta","Retiro","Saavedra","San Cristóbal","San Nicolás","San Telmo","Vélez Sarsfield","Versalles","Villa Crespo","Villa del Parque","Villa Devoto","Villa General Mitre","Villa Lugano","Villa Luro","Villa Ortúzar","Villa Pueyrredón","Villa Real","Villa Riachuelo","Villa Santa Rita","Villa Soldati","Villa Urquiza"];
@@ -5465,7 +5483,7 @@ const rdExcl = (f, cr) => !!cr.x.size && !(!INV && me() && estoyF(f, me())) && (
 /* v0.5.1: Por Bandas = todas las zonas; el buscador filtra por el nombre de alguna banda de la grilla */
 const rdEnN = f => { const q = sinAc(RAD.q.trim()); return !q || (f.grilla || []).some(g=>sinAc(nombreG(g) || "").includes(q)); };
 const rdEnB = (f, cr) => { const l = f.loc && loc(f.loc); return !!(l && l.barrio && cr.kb.has(rdKB(l.barrio))); };
-const rdEnL = (f, cr) => { const l = f.loc && loc(f.loc); return [f.zona, l && l.loca, l && l.barrio].some(x=>x && cr.kl.has(rdKL(x))); };
+const rdEnL = (f, cr) => { const l = f.loc && loc(f.loc); return [f.zona, l && l.loca, l && l.part, l && l.barrio].some(x=>x && cr.kl.has(rdKL(x))); };   // v0.5.2: + part
 /* Pestañas de tiempo: Hoy, Mañana, Esta semana (hasta el domingo), Semana que viene (lunes a domingo), Próximas semanas (hasta 2 meses) */
 const RD_T = [["hoy","Hoy"],["man","Mañana"],["sem","Esta semana"],["sig","Semana que viene"],["prox","Próximas semanas"]];
 const RD_VACIO = {hoy:"No hay fechas hoy.", man:"No hay fechas mañana.", sem:"No hay más fechas esta semana.", sig:"No hay fechas la semana que viene.", prox:"No hay fechas en las próximas semanas (hasta 2 meses)."};
@@ -5575,8 +5593,9 @@ function rdOpcB(){
 function rdOpcL(){
   const m = new Map(), add = (n, s, o) => { n = String(n||"").replace(/\s+/g, " ").trim().slice(0, RD_LARGO); if(!n) return; const k = rdKL(n); if(!m.has(k)) m.set(k, {n, s: s || "", o}); };
   ZONAS.forEach(z=>add(z, "Zona", "z")); ZONAS.forEach(z=>(ZONA_AL[z]||[]).forEach(a=>add(a, zonaC(z), "a")));
-  (S.locales||[]).forEach(l=>{ if(l.loca && !l.oculto) add(l.loca, zonaC(l.zona), "u"); });
+  (S.locales||[]).forEach(l=>{ if(!l.oculto){ if(l.part) add(l.part, "Partido", "u"); if(l.loca) add(l.loca, l.part || zonaC(l.zona), "u"); } });
   (CRD ? CRD.l : []).forEach(x=>add(x, "", "u")); LOCA.l.forEach(e=>add(e.n, e.p, "c"));
+  PBA.p.forEach(n=>add(n, "Partido", "c")); PBA.l.forEach(e=>add(e.n, e.p, "c"));   // v0.5.2: nómina de la Prov. de Buenos Aires
   const r = [...m.values()], zs = r.filter(x=>x.o==="z"); return zs.concat(r.filter(x=>x.o!=="z").sort((a,b)=>a.n.localeCompare(b.n, "es")));
 }
 function pintarRdSel(cual){
@@ -5591,7 +5610,7 @@ function pintarRdSel(cual){
     el.innerHTML = vis.map(x=>`<button class="chip ${sel.has(K(x.n)) ? "on" : ""}" data-rd${c}="${esc(x.n)}">${esc(x.n)}${x.s && sinAc(x.s)!==sinAc(x.n) ? `<small>${esc(x.s)}</small>` : ""}</button>`).join("")
       + (ops.length > tope ? `<p class="note" style="width:100%;margin:4px 0 0">… y ${ops.length - tope} más: escribí para buscar.</p>` : "")
       + (!vis.length ? `<p class="note" style="margin:0">${q ? "Nada con “" + esc(CRD["f" + c]) + "”." : ""}</p>` : "")
-      + (c==="l" && !q ? `<p class="note" style="width:100%;margin:4px 0 0">${LOCA.est==="cargando" ? "Buscando el catálogo de localidades y municipios…" : LOCA.l.length ? "Escribí para buscar entre " + LOCA.l.length + " localidades / municipios del catálogo." : "Escribí para buscar."}</p>` : "");
+      + (c==="l" && !q ? `<p class="note" style="width:100%;margin:4px 0 0">${LOCA.est==="cargando" ? "Buscando el catálogo de localidades y partidos…" : LOCA.l.length || PBA.l.length ? "Escribí para buscar entre " + (LOCA.l.length + PBA.p.length + PBA.l.length) + " localidades / partidos del catálogo." : "Escribí para buscar."}</p>` : "");
     const n = $("#rdN" + c); if(n) n.textContent = CRD[c].length ? "· " + CRD[c].length + " elegido" + (CRD[c].length!==1 ? "s" : "") : "";
   });
 }
@@ -5622,12 +5641,12 @@ function hojaRadarP(){
   const cr = radarCrit();
   CRD = {b: cr.b.slice(), l: cr.l.slice(), fb: "", fl: "", x: radarCfg().x.slice(), fx: "",
     db: cr.defB ? rdFirma(cr.b, rdKB) : null, dl: cr.defL ? rdFirma(cr.l, rdKL) : null};   // v0.5.1: lo que vino por defecto (si no se toca, sigue por defecto)
-  abrirHoja(`<h3>Personalizar Radar</h3><p class="note" style="margin-top:-6px">Elegí los barrios y las localidades / municipios que querés ver en el Radar: una fecha aparece si su local queda en alguno (o, en En "Tu Localidad", si es de esa Zona). Hasta ${RD_MAX} de cada uno.</p>
+  abrirHoja(`<h3>Personalizar Radar</h3><p class="note" style="margin-top:-6px">Elegí los barrios y las localidades / partidos que querés ver en el Radar: una fecha aparece si su local queda en alguno (o, en En "Tu Localidad", si es de esa Zona). Hasta ${RD_MAX} de cada uno.</p>
     <label class="f">En "tus Barrios" <span class="note" id="rdNb" style="font-weight:400"></span></label>
     <input type="text" id="rdFb" placeholder="Buscar barrio…" autocomplete="off" enterkeyhint="search">
     <div class="rdsel" id="rdSb" style="margin-top:8px"></div>
     <label class="f">En "Tu Localidad" <span class="note" id="rdNl" style="font-weight:400"></span></label>
-    <input type="text" id="rdFl" placeholder="Buscar localidad, municipio o zona…" autocomplete="off" enterkeyhint="search">
+    <input type="text" id="rdFl" placeholder="Buscar localidad, partido o zona…" autocomplete="off" enterkeyhint="search">
     <div class="rdsel" id="rdSl" style="margin-top:8px"></div>
     <label class="f">Excluir bandas <span class="note" id="rdNx" style="font-weight:400"></span></label>
     <p class="note" style="margin:-2px 0 6px">Con la casilla <b>Excluir bandas</b> del Radar marcada, no aparecen las fechas donde organiza o toca alguna de estas${INV ? "" : " (las de tu banda, siempre)"}. Vale para las 3 pestañas. Hasta ${RD_XMAX}.</p>
@@ -5639,7 +5658,7 @@ function hojaRadarP(){
   pintarRdSel(); pintarRdX();
   ["b","l"].forEach(c=>{ const i = $("#rdF" + c); if(i) i.oninput = e=>{ CRD["f" + c] = e.target.value; pintarRdSel(c); }; });
   { const i = $("#rdFx"); if(i) i.oninput = e=>{ CRD.fx = e.target.value; pintarRdX(); }; }   // v0.5.1
-  cargarLoca().then(()=>pintarRdSel("l"));
+  cargarLoca().then(()=>pintarRdSel("l")); cargarPBA().then(()=>pintarRdSel("l"));   // v0.5.2: + nómina de la provincia
   if(MODO==="real"){ cargarLocales(false); Promise.resolve(cargarOtras(false)).then(()=>pintarRdX()); }
 }
 function rdTog(c, n){
@@ -5672,7 +5691,7 @@ function rdClick(d){
   if(d.rdon!==undefined){ const c = radarCfg(); c.on = d.rdon==="1"; fijarRadar(c); hoja("ajustes"); toast(c.on ? "TOQUE abre con el Radar" : "TOQUE abre como siempre (" + (INV ? "Buscar" : "Mi banda") + ")"); return true; }
   return false;
 }
-/* ---- R2: catálogo de Localidades / Municipios (config/localidades = {l: [{n, p}], por, cuando}) ---- */
+/* ---- R2: catálogo de Localidades / Partidos (config/localidades = {l: [{n, p}], por, cuando}) ---- */
 let LOCA = {l: [], est: ""}, LOCA_P = null;
 function aplicarLoca(c){
   const m = new Map();
@@ -5690,27 +5709,263 @@ function cargarLoca(forzar){
 }
 /* Nombre del catálogo para lo que devuelve el mapa (si está; si no, como viene) */
 const locaCat = n => { n = String(n||"").replace(/\s+/g, " ").trim(); if(!n) return ""; const k = rdKL(n), e = LOCA.l.find(x=>rdKL(x.n)===k); return (e ? e.n : n).slice(0, RD_LARGO); };
-/* Localidad / Municipio según OpenStreetMap: en CABA, la Ciudad; en la Prov. de Buenos Aires, el partido; si no, la ciudad o el pueblo */
+/* Localidad / Partido según OpenStreetMap: en CABA, la Ciudad; en la Prov. de Buenos Aires, el partido; si no, la ciudad o el pueblo */
 function geoLoca(a){
   if(!a) return "";
   if(sinAc(a.state)===CABA_N) return locaCat("Ciudad Autónoma de Buenos Aires");
   const cty = String(a.county || "").replace(/^(Partido|Departamento) de /i, "");
   return locaCat(a.state==="Buenos Aires" && cty ? cty : (a.city || a.town || a.municipality || a.village || cty));
 }
+/* v0.5.2: lo que da el mapa, normalizado: part (partido de la provincia), loca (localidad de la nómina; fuera de la provincia,
+   ciudad o pueblo) y barrio (de CABA, de los 48). Los resultados guardados antes (sin v) traían en loca el partido. */
+function geoUbiA(a){
+  const caba = sinAc(a.state)===CABA_N, pba = a.state==="Buenos Aires";
+  const part = pba ? partN(String(a.county||"").replace(/^(Partido|Departamento) de /i, "")) : "";
+  let loca = "";
+  if(pba){ for(const n of [a.city, a.town, a.village, a.suburb, a.hamlet, a.municipality]){ const e = n && locaDeP(n, part); if(e){ loca = e.n; break; } } }
+  else if(!caba) loca = String(a.city || a.town || a.municipality || a.village || "").slice(0, 60);
+  return {v: 2, part: part===PART_CABA ? "" : part, loca, barrio: caba ? barrioCABA(a.suburb || a.city_district || a.neighbourhood) : ""};
+}
+const geoUbi = r => !r ? {} : r.v===2 ? r : (pn => ({part: pn===PART_CABA ? "" : pn, loca: pn ? "" : r.loca || "", barrio: ""}))(partN(r.loca));
+/* Completa los datos vacíos (d = lo leído del formulario) */
+function ubiMapa(d, r){
+  if(!r || !r.ok || !r.zonaOk) return; const g = geoUbi(r), k = ubiTipo(d.zona);
+  if(k==="pba"){ if(!d.part && g.part) d.part = g.part;
+    if(!d.loca && g.loca){ const e = locaDeP(g.loca, d.part); if(e){ d.loca = e.n; d.part = e.p; } } }
+  else if(k==="caba"){ if(!d.barrio && g.barrio) d.barrio = g.barrio; }
+  else if(!d.loca && g.loca) d.loca = g.loca;
+}
+/* Lo mismo en el formulario abierto; devuelve el texto de lo completado */
+function ubiMapaForm(p, r){
+  const g = geoUbi(r), k = UBI[p] && UBI[p].k, $p = id => $("#" + p + id);
+  if(k==="pba"){ const pe = $p("Pa"), le = $p("Lo"), out = [];
+    if(le && !le.dataset.v && g.loca){ const e = locaDeP(g.loca, (pe && pe.dataset.v) || g.part); if(e){ cbElegir(le, e.n, e.p); out.push(e.n); } }
+    if(pe && !pe.dataset.v && g.part){ cbFijar(pe, g.part, ""); }
+    if(pe && pe.dataset.v && (out.length || g.part===pe.dataset.v)) out.push("Partido de " + pe.dataset.v);
+    return out.join(", "); }
+  if(k==="caba"){ const be = $p("Bc"); if(be && !be.dataset.v && g.barrio){ cbFijar(be, g.barrio, ""); return g.barrio; } return ""; }
+  const lx = $p("Lx"); if(lx && !lx.value.trim() && g.loca){ lx.value = g.loca; return g.loca; }
+  return "";
+}
 const dlLoca = () => `<datalist id="dlLO">${rdOpcLDl()}</datalist>`;
 const rdOpcLDl = () => { const m = new Map(); const add = n => { n = String(n||"").trim(); if(n && !m.has(rdKL(n))) m.set(rdKL(n), n); };
   ZONAS.forEach(z=>(ZONA_AL[z]||[]).forEach(add)); (S.locales||[]).forEach(l=>add(l.loca)); LOCA.l.forEach(e=>add(e.n));
   return [...m.values()].sort((a,b)=>a.localeCompare(b, "es")).map(x=>`<option value="${esc(x)}">`).join(""); };
 function pintarDlLoca(){ const d = $("#dlLO"); if(d) d.innerHTML = rdOpcLDl(); }
-/* Administración → Configuraciones → Localidades / Municipios */
+/* ---- v0.5.2: Partido y Localidad normalizados (Prov. de Buenos Aires) y Barrios de CABA ----
+   Nómina: datos/localidades-pba.json, que arma el flujo de Actions "Localidades de la Prov. de Buenos Aires (Georef)" con los
+   archivos de Georef (datos.gob.ar): {fuente, fecha, p: [135 partidos], l: [[localidad, índice del partido]]}. Se lee una vez por
+   sesión (el SW la guarda para abrir sin conexión). Barrios de CABA: los 48 oficiales (BARRIOS_CABA).
+   Buscadores (cbH): se escribe para buscar y se ELIGE de la lista; lo elegido queda en data-v (Localidad: data-p = su partido).
+   - Partido: los 135. Si la Localidad elegida antes es de otro partido, se vacía (avisa).
+   - Localidad: primero las del Partido elegido y después las demás; si eligen una de otro partido, el Partido se corrige solo.
+   - Barrio de CABA: solo los 48 (no se acepta otro texto).
+   Sin la nómina (no cargó), Partido y Localidad aceptan lo escrito.
+   Locales: part (Partido) + loca (Localidad). Antes (v0.5.0) loca era "Localidad / Partido" y en la provincia guardaba el
+   partido: ubiDe lo pasa a part al abrir el local (se guarda así al tocar Guardar). Bandas: part + loca (opcionales). */
+const PBA_URL = "datos/localidades-pba.json", PART_CABA = "Ciudad Autónoma de Buenos Aires", CB_MAX = 60;
+let PBA = {est: "", p: [], l: [], kp: new Map(), kl: new Map(), fecha: "", prom: null};
+function cargarPBA(){
+  if(PBA.est==="ok") return Promise.resolve(PBA);
+  if(PBA.prom) return PBA.prom;
+  PBA.est = "cargando";
+  PBA.prom = fetch(PBA_URL).then(r=>{ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(j=>{
+    const p = (Array.isArray(j.p) ? j.p : []).map(x=>String(x));
+    const l = (Array.isArray(j.l) ? j.l : []).filter(x=>Array.isArray(x) && typeof x[0]==="string" && p[x[1]]!==undefined).map(x=>({n: x[0], p: p[x[1]], k: sinAc(x[0])}));
+    if(!p.length || !l.length) throw new Error("nómina vacía");
+    const kl = new Map(); l.forEach(e=>{ const a = kl.get(e.k) || []; a.push(e); kl.set(e.k, a); });
+    PBA = {est: "ok", p, l, kp: new Map(p.map(n=>[sinAc(n), n])), kl, fecha: String(j.fecha||""), prom: null};
+    return PBA;
+  }).catch(e=>{ console.warn("localidades-pba:", e); PBA.est = "error"; PBA.prom = null; return PBA; })
+    .then(x=>{ try{ ubiRepintar(); }catch(e){ console.warn(e); } return x; });
+  return PBA.prom;
+}
+const partN = x => { const k = sinAc(x); return !k ? "" : rdKL(x)===CABA_N ? PART_CABA : PBA.kp.get(k) || ""; };   // partido normalizado ("" si no está)
+const locaDeP = (n, p) => { const a = PBA.kl.get(sinAc(n)) || []; const kp = sinAc(p); return (kp ? a.find(e=>sinAc(e.p)===kp) : null) || (!kp && a.length===1 ? a[0] : null); };
+const barrioCABA = x => { const k = sinAc(x); return !k ? "" : BARRIOS_CABA.find(b=>sinAc(b)===k) || (k==="monserrat" ? "Montserrat" : k==="pompeya" ? "Nueva Pompeya" : k==="la paternal" || k==="paternal" ? "La Paternal" : ""); };
+/* Tipo de Zona: CABA, de la Prov. de Buenos Aires (por el nombre, el nombre corto, la descripción o el alcance) u otra */
+const zonaCABA = z => !!z && [z, ZONA_C[z], ZONA_D[z]].some(x=>x && rdKL(x)===CABA_N);
+const PBA_PAL = ["buenos aires","gba","conurbano","amba","pba"];
+function zonaPBA(z){
+  if(!z || zonaCABA(z)) return false;
+  const ts = [z, ZONA_C[z], ZONA_D[z], ...(ZONA_AL[z]||[])].filter(Boolean).map(sinAc);
+  return ts.some(t=>PBA_PAL.some(w=>t===w || t.includes(w)) || PBA.kp.has(t) || PBA.kl.has(t));
+}
+const ubiTipo = z => zonaCABA(z) ? "caba" : zonaPBA(z) ? "pba" : "otra";
+/* Partido y Localidad de lo guardado (con lo viejo de la v0.5.0: loca con el partido → part) */
+function ubiDe(x){
+  let part = String(x && x.part || "").trim(), loca = String(x && x.loca || "").trim();
+  if(PBA.est!=="ok") return {part, loca};
+  if(!part && loca){ const pn = partN(loca), e = locaDeP(loca);
+    if(pn===PART_CABA) loca = ""; else if(pn){ part = pn; loca = ""; } else if(e){ part = e.p; loca = e.n; } }
+  else if(part){ part = partN(part) || part; const e = loca && locaDeP(loca, part); if(e) loca = e.n; }
+  return {part: part===PART_CABA ? "" : part, loca};
+}
+/* "Localidad (Partido)" para mostrar */
+const ubiTxt = x => { const u = ubiDe(x); return u.loca && u.part ? u.loca + " (" + u.part + ")" : u.loca || (u.part ? "Partido de " + u.part : ""); };
+
+/* ---- Buscador con lista (combobox) ---- t: "part" | "loca" | "bca"; o: {id, v, p, ph, par (id del Partido), lo (id de la Localidad)} */
+function cbH(t, o){
+  return `<div class="cbx"><input type="text" id="${o.id}" class="cbq" data-cb="${t}"${o.par ? ` data-par="${o.par}"` : ""}${o.lo ? ` data-lo="${o.lo}"` : ""} data-v="${esc(o.v||"")}" data-p="${esc(o.p||"")}" value="${esc(o.v||"")}" placeholder="${esc(o.ph||"Escribí para buscar…")}" maxlength="60" autocomplete="off" autocapitalize="words" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false"><button type="button" class="cbx0" data-cbx="${o.id}" aria-label="Borrar"${o.v ? "" : " hidden"}>✕</button></div><div class="cbl" id="${o.id}L" role="listbox" hidden></div><p class="note cbn" id="${o.id}N">${o.nota||""}</p>`;
+}
+const cbVal = id => { const el = $("#" + id); return el ? el.dataset.v || "" : ""; };
+const cbLibre = el => el.dataset.cb!=="bca" && PBA.est!=="ok";   // sin la nómina, Partido y Localidad aceptan lo escrito
+function cbOpc(el){
+  const t = el.dataset.cb, q = sinAc(el.value===el.dataset.v ? "" : el.value);
+  const has = n => !q || sinAc(n).includes(q), pri = n => q && sinAc(n).startsWith(q) ? 0 : 1;
+  const ord = (a, b) => pri(a.n) - pri(b.n) || a.n.localeCompare(b.n, "es") || String(a.p||"").localeCompare(String(b.p||""), "es");
+  if(t==="bca") return {a: BARRIOS_CABA.filter(has).map(n=>({n})).sort(ord), b: []};
+  if(t==="part") return {a: PBA.p.filter(has).map(n=>({n})).sort(ord), b: []};
+  const pe = el.dataset.par && $("#" + el.dataset.par), pv = pe ? pe.dataset.v : "";
+  const all = PBA.l.filter(e=>has(e.n)).map(e=>({n: e.n, p: e.p}));
+  return pv ? {a: all.filter(e=>e.p===pv).sort(ord), b: all.filter(e=>e.p!==pv).sort(ord), pv} : {a: all.sort(ord), b: []};
+}
+function cbAbrir(el){
+  const L = $("#" + el.id + "L"); if(!L) return;
+  if(el.dataset.cb!=="bca" && PBA.est!=="ok"){
+    if(PBA.est!=="error"){ L.innerHTML = `<div class="cbh">Cargando la nómina de partidos y localidades…</div>`; L.hidden = false; cargarPBA().then(()=>{ if(document.activeElement===el) cbAbrir(el); }); }
+    else { L.hidden = true; L.innerHTML = ""; }
+    return;
+  }
+  const r = cbOpc(el), loc = el.dataset.cb==="loca", fila = (e, i) => `<div class="cbo" role="option" data-i="${i}" data-n="${esc(e.n)}" data-p="${esc(e.p||"")}">${esc(e.n)}${loc && e.p ? `<span>${esc(e.p)}</span>` : ""}</div>`;
+  let h = "", i = 0, n = 0; const tot = r.a.length + r.b.length;
+  if(r.pv) h += `<div class="cbh">En ${esc(r.pv)}${r.a.length ? "" : ": ninguna con ese texto"}</div>`;
+  r.a.forEach(e=>{ if(n++ < CB_MAX) h += fila(e, i++); });
+  if(r.b.length && n < CB_MAX){ h += `<div class="cbh">${r.pv ? "De otros partidos (el Partido se corrige solo)" : ""}</div>`; r.b.forEach(e=>{ if(n++ < CB_MAX) h += fila(e, i++); }); }
+  if(!tot) h += `<div class="cbh">Nada con «${esc(el.value.trim())}». ${el.dataset.cb==="bca" ? "Elegí uno de los 48 barrios oficiales." : "Probá con otra parte del nombre."}</div>`;
+  else if(tot > CB_MAX) h += `<div class="cbh">… y ${tot - CB_MAX} más: seguí escribiendo.</div>`;
+  L.innerHTML = h; L.hidden = false; el.setAttribute("aria-expanded", "true");
+  const on = L.querySelector(".cbo"); if(on && el.value!==el.dataset.v && el.value.trim()) on.classList.add("on");
+}
+function cbCerrar(el){ const L = $("#" + el.id + "L"); if(L){ L.hidden = true; L.innerHTML = ""; } el.setAttribute("aria-expanded", "false"); }
+function cbX(el){ const b = el.parentNode && el.parentNode.querySelector(".cbx0"); if(b) b.hidden = !el.dataset.v; }
+function cbNota(el, h){ const n = $("#" + el.id + "N"); if(n) n.innerHTML = h || ""; }
+function cbFijar(el, v, p, cambio){
+  const ant = el.dataset.v; el.value = v; el.dataset.v = v; el.dataset.p = p || ""; el.dataset.toc = "1"; cbX(el);
+  if(ant!==v && cambio!==false){ if(el.closest("#shin")) ATRAS.sucioH = true; el.dispatchEvent(new Event("change", {bubbles: true})); }
+}
+function cbElegir(el, n, p){
+  const t = el.dataset.cb; cbCerrar(el); cbNota(el, "");
+  if(t==="loca"){
+    const pe = el.dataset.par && $("#" + el.dataset.par);
+    if(pe && p && pe.dataset.v!==p){ const ant = pe.dataset.v; cbFijar(pe, p, "", false); cbNota(pe, "");
+      if(ant) cbNota(el, `Partido corregido: <b>${esc(p)}</b> (era ${esc(ant)}), el de ${esc(n)}.`); }
+    cbFijar(el, n, p);
+    if(pe) pe.dispatchEvent(new Event("change", {bubbles: true}));
+  } else {
+    cbFijar(el, n, "");
+    const le = t==="part" && el.dataset.lo && $("#" + el.dataset.lo);
+    if(le && le.dataset.v && le.dataset.p && le.dataset.p!==n){ const n0 = le.dataset.v; cbFijar(le, "", ""); cbNota(le, `${esc(n0)} es de ${esc(le.dataset.p || "otro partido")}, no de ${esc(n)}: elegí la Localidad de nuevo.`); }
+  }
+}
+function cbVaciar(el){ cbCerrar(el); cbNota(el, ""); cbFijar(el, "", ""); }
+/* Al salir del campo: lo escrito igual a una opción (sin tildes ni mayúsculas) se toma; si no, vuelve a lo elegido. */
+function cbSalir(el){
+  cbCerrar(el);
+  const txt = el.value.replace(/\s+/g, " ").trim();
+  if(txt===el.dataset.v) return;
+  if(!txt) return cbVaciar(el);
+  const t = el.dataset.cb;
+  if(t==="bca"){ const b = barrioCABA(txt); if(b) return cbElegir(el, b); }
+  else if(PBA.est==="ok"){
+    if(t==="part"){ const pn = partN(txt); if(pn && pn!==PART_CABA) return cbElegir(el, pn); }
+    else { const pe = el.dataset.par && $("#" + el.dataset.par), e = locaDeP(txt, pe && pe.dataset.v) || locaDeP(txt); if(e) return cbElegir(el, e.n, e.p); }
+  }
+  else if(cbLibre(el)){ cbNota(el, ""); return cbFijar(el, txt.slice(0, 60), ""); }
+  el.value = el.dataset.v;
+  cbNota(el, `<b style="color:var(--acc)">«${esc(txt)}» no está en la lista: elegí ${t==="bca" ? "uno de los barrios" : t==="part" ? "un partido" : "una localidad"} de la lista.</b>`);
+}
+function cbMover(el, d){
+  const L = $("#" + el.id + "L"); if(!L || L.hidden) return cbAbrir(el);
+  const os = [...L.querySelectorAll(".cbo")]; if(!os.length) return;
+  let i = os.findIndex(x=>x.classList.contains("on")); os.forEach(x=>x.classList.remove("on"));
+  i = i<0 ? (d>0 ? 0 : os.length-1) : Math.max(0, Math.min(os.length-1, i + d)); os[i].classList.add("on"); os[i].scrollIntoView({block: "nearest"});
+}
+document.addEventListener("focusin", e=>{ const el = e.target; if(el && el.classList && el.classList.contains("cbq")){ if(el.dataset.cb!=="bca") cargarPBA(); cbAbrir(el); } });
+document.addEventListener("input", e=>{ const el = e.target; if(el && el.classList && el.classList.contains("cbq")) cbAbrir(el); });
+document.addEventListener("focusout", e=>{ const el = e.target; if(el && el.classList && el.classList.contains("cbq")) cbSalir(el); });
+document.addEventListener("keydown", e=>{
+  const el = e.target; if(!el || !el.classList || !el.classList.contains("cbq")) return;
+  if(e.key==="ArrowDown" || e.key==="ArrowUp"){ e.preventDefault(); cbMover(el, e.key==="ArrowDown" ? 1 : -1); }
+  else if(e.key==="Enter"){ e.preventDefault(); const L = $("#" + el.id + "L"), o = L && !L.hidden && (L.querySelector(".cbo.on") || (el.value.trim() && el.value!==el.dataset.v ? L.querySelector(".cbo") : null));
+    if(o) cbElegir(el, o.dataset.n, o.dataset.p); else el.blur(); }
+  else if(e.key==="Escape" || e.key==="Tab"){ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); } el.value = el.dataset.v; cbCerrar(el); }
+}, true);
+/* mousedown (antes del blur) para elegir una opción; el ✕ vacía */
+document.addEventListener("mousedown", e=>{
+  const o = e.target.closest && e.target.closest(".cbo");
+  if(o){ e.preventDefault(); const L = o.closest(".cbl"), el = L && $("#" + L.id.slice(0, -1)); if(el) cbElegir(el, o.dataset.n, o.dataset.p); return; }
+  if(e.target.closest && e.target.closest(".cbl")) e.preventDefault();   // tocar un título de la lista no cierra
+  const x = e.target.closest && e.target.closest("[data-cbx]");
+  if(x){ e.preventDefault(); const el = $("#" + x.dataset.cbx); if(el){ cbVaciar(el); el.focus(); } }
+}, true);
+
+/* ---- Ubicación del local: según la Zona, Barrio de CABA (de la lista) o Barrio / zona + Partido + Localidad ---- */
+const UBI = {};   // p → {zona: tipo pintado, x: datos al abrir}
+const ubiZ = p => (($("#" + p + "Z") || (p==="l" ? $("#nZ") : null) || $("#eZ") || {}).value || "");
+function ubiH(p, x){
+  const k = ubiTipo(x.zona), u = ubiDe(x), bc = barrioCABA(x.barrio), prev = UBI[p];
+  // barrio viejo de CABA que no es oficial: se conserva hasta que elijan otro (o lo borren)
+  UBI[p] = {k, x, viejo: k==="caba" && x.barrio && !bc && (!prev || prev.k==="caba") ? String(x.barrio) : "", mem: prev && prev.mem || {}};
+  const op = `<span style="font-weight:400;color:var(--mut)">`;
+  if(k==="caba") return `<label class="f">Barrio ${op}· opcional; buscalo y elegilo de la lista</span></label>${cbH("bca", {id: p + "Bc", v: bc, ph: "Buscá el barrio (ej. Palermo)…",
+      nota: x.barrio && !bc ? `Estaba «${esc(x.barrio)}», que no es uno de los 48 barrios oficiales: elegí el barrio de la lista.` : ""})}`;
+  const ba = `<label class="f">Barrio / zona ${op}· opcional</span></label><input type="text" id="${p}Ba" list="dlBL" maxlength="${BA_MAX}" placeholder="Ej. Villa Sarmiento" autocomplete="off" value="${esc(x.barrio||"")}">`;
+  if(k==="pba") return ba + `<label class="f">Partido ${op}· opcional</span></label>${cbH("part", {id: p + "Pa", lo: p + "Lo", v: u.part, ph: "Buscá el partido (ej. La Matanza)…"})}
+    <label class="f">Localidad ${op}· opcional; el Partido se completa solo · también la completa el mapa al verificar</span></label>${cbH("loca", {id: p + "Lo", par: p + "Pa", v: u.loca, p: u.part, ph: "Buscá la localidad (ej. Ramos Mejía)…"})}`;
+  return ba + `<label class="f">Localidad ${op}· opcional; la completa el mapa al verificar</span></label><input type="text" id="${p}Lx" list="dlLO" maxlength="60" placeholder="Ej. Rosario" autocomplete="off" value="${esc(u.loca || x.loca || "")}">`;
+}
+/* Lo que hay en pantalla (para volver a pintar sin perderlo) */
+function ubiCrudo(p){
+  const k = UBI[p] ? UBI[p].k : "", g = id => $("#" + p + id);
+  if(k==="caba"){ const bc = g("Bc"); return {barrio: bc ? bc.dataset.v || (bc.dataset.toc ? "" : UBI[p].viejo || "") : "", part: "", loca: ""}; }
+  if(k==="pba") return {barrio: (g("Ba")||{}).value || "", part: g("Pa") ? g("Pa").dataset.v : "", loca: g("Lo") ? g("Lo").dataset.v : ""};
+  return {barrio: (g("Ba")||{}).value || "", part: "", loca: (g("Lx")||{}).value || ""};
+}
+function ubiPintar(p){
+  const bx = $("#" + p + "Ub"); if(!bx || !UBI[p]) return;
+  // Al cambiar de Zona se recuerda lo cargado en cada tipo (volver a la provincia devuelve Partido y Localidad). Al pasar de la
+  // provincia a CABA, el barrio escrito se busca entre los 48 (si no está, queda el aviso).
+  const z = ubiZ(p), k1 = ubiTipo(z), k0 = UBI[p].k, c = ubiCrudo(p), mem = UBI[p].mem || {};
+  mem[k0] = c; UBI[p].mem = mem;
+  const x = k1===k0 ? c : mem[k1] ? Object.assign({}, mem[k1], k0!=="caba" && k1!=="caba" ? {barrio: c.barrio} : {}) : {barrio: k0==="caba" ? "" : c.barrio, part: "", loca: ""};
+  bx.innerHTML = ubiH(p, Object.assign({}, x, {zona: z}));
+}
+function ubiRepintar(){ Object.keys(UBI).forEach(p=>{ if($("#" + p + "Ub") && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#" + p + "Ub"))) ubiPintar(p); }); bUbiPintar(); }
+document.addEventListener("change", e=>{ const id = e.target && e.target.id; if(id==="eZ" && UBI.e) ubiPintar("e"); else if(id==="nZ" && UBI.l) ubiPintar("l"); });
+/* Lo que se guarda: barrio, part, loca (según el tipo de la Zona en pantalla) */
+function ubiLeer(p){
+  if(!UBI[p] || !$("#" + p + "Ub")) return {barrio: ($("#" + p + "Ba")||{}).value || "", part: "", loca: ($("#" + p + "Lo")||{}).value || ""};
+  if(UBI[p].k!==ubiTipo(ubiZ(p))) ubiPintar(p);
+  return ubiCrudo(p);
+}
+
+/* ---- Bandas (Mi banda → Lo básico): Partido y Localidad de la banda si la Zona es de la Prov. de Buenos Aires ---- */
+function bUbiH(b){
+  if(ubiTipo(b.zona)!=="pba") return "";
+  const u = ubiDe(b), op = `<span style="font-weight:400;color:var(--mut)">`;
+  return `<label class="f">Partido ${op}opcional</span></label>${cbH("part", {id: "bPa", lo: "bLo", v: u.part, ph: "Buscá el partido (ej. Morón)…"})}
+    <label class="f">Localidad ${op}opcional; el Partido se completa solo</span></label>${cbH("loca", {id: "bLo", par: "bPa", v: u.loca, p: u.part, ph: "Buscá la localidad (ej. Haedo)…"})}
+    <p class="note" style="margin:4px 0 0">De dónde es la banda (Prov. de Buenos Aires). Se ve en la ficha.</p>`;
+}
+const bUbiDe = b => b && ubiTipo(b.zona)==="pba" ? (u => ({part: String(u.part||"").slice(0,60), loca: String(u.loca||"").slice(0,60)}))(ubiDe(b)) : {part: "", loca: ""};
+const bUbiC = b => { const u = bUbiDe(b); return u.loca || u.part; };
+function bUbiPintar(){ const bx = $("#boxUbi"); let b = null; try{ b = bx && me(); }catch(e){ return; } if(!bx || !b || (document.activeElement && document.activeElement.closest && document.activeElement.closest("#boxUbi"))) return; bx.innerHTML = bUbiH(b); }
+document.addEventListener("change", e=>{
+  const id = e.target && e.target.id; if(id!=="bPa" && id!=="bLo") return;
+  const b = me(); if(!b) return;
+  b.part = cbVal("bPa"); b.loca = cbVal("bLo"); save();
+});
+setTimeout(()=>{ try{ cargarPBA(); }catch(e){ console.warn(e); } }, 0);   // la nómina se trae al abrir (es chica: ~20 KB)
+/* Administración → Configuraciones → Localidades / Partidos */
 const GEOREF = "https://apis.datos.gob.ar/georef/api/";
 const PROVS = [["02","Ciudad Autónoma de Buenos Aires"],["06","Buenos Aires"],["10","Catamarca"],["22","Chaco"],["26","Chubut"],["14","Córdoba"],["18","Corrientes"],["30","Entre Ríos"],["34","Formosa"],["38","Jujuy"],["42","La Pampa"],["46","La Rioja"],["50","Mendoza"],["54","Misiones"],["58","Neuquén"],["62","Río Negro"],["66","Salta"],["70","San Juan"],["74","San Luis"],["78","Santa Cruz"],["82","Santa Fe"],["86","Santiago del Estero"],["94","Tierra del Fuego"],["90","Tucumán"]];
 let CLO = null;   // copia de trabajo del catálogo
 function hojaCfgLoca(){
   CLO = {l: LOCA.l.map(e=>Object.assign({}, e)), q: "", prov: ["06","02"], est: ""};
-  abrirHoja(`<h3>Localidades / Municipios</h3><p class="note" style="margin-top:-6px">Catálogo para <b>Personalizar Radar</b> (En "Tu Localidad") y para la <b>Localidad / Municipio</b> de los locales (también la completa el mapa al verificar la dirección). Las Zonas y su alcance se suman solos.</p>
+  abrirHoja(`<h3>Localidades / Partidos</h3><p class="note" style="margin-top:-6px">Catálogo para <b>Personalizar Radar</b> (En "Tu Localidad") y para la <b>Localidad / Partido</b> de los locales (también la completa el mapa al verificar la dirección). Las Zonas y su alcance se suman solos.</p>
     <div class="sec" style="margin:10px 0"><h2 style="font-size:15px">Importar de Georef (API oficial del Estado)</h2>
-      <p class="note" style="margin:0 0 8px">Trae los municipios de las provincias que marques (en la de Buenos Aires, los partidos). Se suman a lo que hay, sin repetir. Fuente: Georef, datos.gob.ar (CC BY 4.0).</p>
+      <p class="note" style="margin:0 0 8px">Trae los partidos de la Prov. de Buenos Aires (y los gobiernos locales de las otras provincias que marques). Se suman a lo que hay, sin repetir. Fuente: Georef, datos.gob.ar (CC BY 4.0).</p>
       <div class="chips" id="cloP">${PROVS.map(([id,n])=>`<button class="chip ${CLO.prov.includes(id) ? "on" : ""}" data-clp="${id}">${esc(n)}</button>`).join("")}</div>
       <div class="acts" style="justify-content:flex-start"><button class="btn sm pri" data-act="cloGeoref">Traer de Georef</button></div>
       <p class="note" id="cloE" style="margin:6px 0 0"></p></div>
@@ -5738,7 +5993,7 @@ async function cloGeoref(t){
   const e = $("#cloE"); t.disabled = true; let tot = 0, mal = [];
   for(const id of CLO.prov){
     const pn = (PROVS.find(x=>x[0]===id) || [])[1] || id; if(e) e.textContent = "Trayendo " + pn + "…";
-    if(id==="02"){ tot += cloSumar([{n: "Ciudad Autónoma de Buenos Aires", p: pn}]); continue; }   // CABA no tiene municipios en Georef
+    if(id==="02"){ tot += cloSumar([{n: "Ciudad Autónoma de Buenos Aires", p: pn}]); continue; }   // CABA no tiene partidos en Georef
     let j = null;
     for(const base of [GEOREF + "v2.0/", GEOREF]){
       try{ const r = await fetch(base + "municipios?provincia=" + id + "&campos=nombre,provincia.nombre&max=1000&orden=nombre"); if(!r.ok) continue; j = await r.json(); if(j && Array.isArray(j.municipios)) break; j = null; }catch(x){ console.warn(x); }
@@ -5756,7 +6011,7 @@ async function cloGuardar(t){
   const l = CLO.l.slice(0, LOCA_TOPE).map(e=>({n: e.n, p: e.p || ""}));
   t.disabled = true; t.textContent = "Guardando…";
   try{ await FB.F.setDoc(FB.F.doc(FB.db, "config", "localidades"), {l, por: S.me, cuando: FB.F.serverTimestamp()}); aplicarLoca({l}); LOCA.est = "ok"; LOCA_P = Promise.resolve();
-    CLO = null; cerrarHoja(); toast("Catálogo guardado: " + l.length + " localidad" + (l.length!==1 ? "es" : "") + " / municipio" + (l.length!==1 ? "s" : "")); pintarPlan(); }
+    CLO = null; cerrarHoja(); toast("Catálogo guardado: " + l.length + " localidad" + (l.length!==1 ? "es" : "") + " / partido" + (l.length!==1 ? "s" : "")); pintarPlan(); }
   catch(e){ console.error(e); toast(errTxt(e)); if(document.body.contains(t)){ t.disabled = false; t.textContent = "Guardar"; } }
 }
 const ACTS_LO = {
@@ -5770,11 +6025,11 @@ const ACTS_LO = {
   cloGuardar: t => cloGuardar(t),
   vtIniciar: () => validarTodas(),
 };
-/* Planillas → Completar Localidad / Municipio de los locales con OpenStreetMap (1 consulta por segundo, como pide Nominatim).
-   Arma una planilla (ID, Nombre, Localidad / Municipio) y sigue el camino de siempre: Revisar → Aplicar (con respaldo). */
+/* Planillas → Completar Partido y Localidad de los locales con OpenStreetMap (1 consulta por segundo, como pide Nominatim).
+   Arma una planilla (ID, Nombre, Barrio, Partido, Localidad; v0.5.2) y sigue el camino de siempre: Revisar → Aplicar (con respaldo). */
 let VT = null;
-const vtH = () => `<div class="sec"><h2>Completar Localidad / Municipio de los locales</h2>
-  <p class="note" style="margin:0 0 8px">Busca en el mapa (OpenStreetMap) la dirección de cada local y arma la planilla con su Localidad / Municipio (en la Prov. de Buenos Aires, el partido). Va de a una consulta por segundo. Después se revisa y se aplica como cualquier planilla (con respaldo).</p>
+const vtH = () => `<div class="sec"><h2>Completar Partido y Localidad de los locales</h2>
+  <p class="note" style="margin:0 0 8px">Busca en el mapa (OpenStreetMap) la dirección de cada local y arma la planilla con su Partido y Localidad de la nómina (en CABA, el Barrio oficial). Va de a una consulta por segundo. Después se revisa y se aplica como cualquier planilla (con respaldo).</p>
   <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:0"><input type="checkbox" id="vtTodos" style="width:20px;height:20px"> También los que ya la tienen (para corregirla)</label>
   <div class="acts" style="justify-content:flex-start"><button class="btn sm pri" data-act="vtIniciar" id="vtB">${VT && VT.run ? "Detener" : "Buscar en el mapa"}</button></div>
   <p class="note" id="vtP" style="margin:6px 0 0">${VT ? vtTxt() : ""}</p></div>`;
@@ -5783,20 +6038,25 @@ function pintarVT(){ const p = $("#vtP"), b = $("#vtB"); if(p) p.textContent = v
 async function validarTodas(){
   if(VT && VT.run){ VT.stop = true; return; }
   if(LOC.est!=="ok") return toast("Esperá a que terminen de cargar los locales");
-  await cargarLoca();
+  await cargarLoca(); await cargarPBA();
   const todos = !!($("#vtTodos") && $("#vtTodos").checked);
-  const L = (S.locales||[]).filter(l=>!l.oculto && l.dir && (todos || !l.loca));
-  if(!L.length) return toast(todos ? "No hay locales con dirección" : "Todos los locales con dirección ya tienen Localidad / Municipio");
+  // v0.5.2: falta = en CABA, el barrio oficial; en la provincia, Partido o Localidad; en otras zonas, la Localidad
+  const falta = l => { const k = ubiTipo(l.zona), u = ubiDe(l); return k==="caba" ? !barrioCABA(l.barrio) : k==="pba" ? !u.part || !u.loca : !u.loca; };
+  const L = (S.locales||[]).filter(l=>!l.oculto && l.dir && (todos || falta(l)));
+  if(!L.length) return toast(todos ? "No hay locales con dirección" : "Todos los locales con dirección ya tienen Partido y Localidad (o Barrio, en CABA)");
   VT = {run: true, stop: false, i: 0, n: L.length, filas: [], sin: 0}; pintarVT();
   for(const l of L){
     if(VT.stop) break; VT.i++; pintarVT();
     const r = await geoBuscar(l, true);
-    if(r && r.ok && r.zonaOk && r.loca && rdKL(r.loca)!==rdKL(l.loca || "")) VT.filas.push([l.id, l.nombre, r.loca]); else VT.sin++;
+    const u = ubiDe(l), d = {zona: l.zona, barrio: barrioCABA(l.barrio) || (ubiTipo(l.zona)==="caba" ? "" : l.barrio || ""), part: u.part, loca: u.loca}; ubiMapa(d, r);
+    const cb = (a, b) => (a||"")!==(b||"") ? a || "" : "";   // celda vacía = se conserva
+    const fila = [cb(d.barrio, l.barrio), cb(d.part, u.part), cb(d.loca, u.loca)];
+    if(r && r.ok && r.zonaOk && fila.some(Boolean)) VT.filas.push([l.id, l.nombre].concat(fila)); else VT.sin++;
     if(VT.i < L.length) await new Promise(ok=>setTimeout(ok, 1100));
   }
   VT.run = false; VT.n = VT.i; pintarVT();
   if(!VT.filas.length) return toast("No hay Localidades nuevas para completar");
-  PLAN = {e: "locales", txt: aCSV(["ID","Nombre","Localidad / Municipio"], VT.filas), arch: "OpenStreetMap " + hoy(), res: null};
+  PLAN = {e: "locales", txt: aCSV(["ID","Nombre","Barrio","Partido","Localidad"], VT.filas), arch: "OpenStreetMap " + hoy(), res: null};
   if(V.paso==="planillas"){ vPlanillas(); plRevisar(); }
 }
 
@@ -5812,7 +6072,7 @@ document.addEventListener("click", e=>{
   if(INV && MODO==="real" && invBloquea(d)){ e.preventDefault(); cerrarHoja(); return toast("Estás de visita: para eso, ingresá con la cuenta de tu banda"); }   // v0.2.1
   if(d.act && ACTSB[d.act]){ e.preventDefault(); return ACTSB[d.act](t); }   // v0.2.2 (Etapa B)
   if(d.act && ACTS_RD[d.act]){ e.preventDefault(); return ACTS_RD[d.act](t); }   // v0.5.0: Radar
-  if(d.act && ACTS_LO[d.act] && MODO==="real" && ADMIN){ e.preventDefault(); return ACTS_LO[d.act](t); }   // v0.5.0: Localidades / Municipios
+  if(d.act && ACTS_LO[d.act] && MODO==="real" && ADMIN){ e.preventDefault(); return ACTS_LO[d.act](t); }   // v0.5.0: Localidades / Partidos
   if(d.clp && CLO){ tog(CLO.prov, d.clp); t.classList.toggle("on"); return; }
   if(rdClick(d)){ e.preventDefault(); return; }
   if(d.icono!==undefined){ e.preventDefault(); return elegirIcono(d.icono); }   // v0.2.2 (Etapa B)

@@ -2,6 +2,7 @@
 // Imita las reglas de locales, versiones, resenas y fechas (loc con existsAfter); desde v0.0.11 también pre, preClave,
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
 // v0.5.1: radar con x (bandas excluidas, hasta 100) y xe (bool), opcionales.
+// v0.5.2: part en locales (hasta 60; no en la copia); bandas sin control de campos acá (part / loca pasan).
 // v0.5.0: reglasVer/40 (acepta 37 a 49); usuarios con radar ({on, p, b, l}); loca en locales (hasta 60; no en la copia);
 // config/localidades solo administradores ({l hasta 2500, por, cuando}).
 // v0.4.3: reglasVer/37; tpl también con igT (tags de {hashtags}, hasta 300).
@@ -102,7 +103,7 @@ function check(before, after, ops){
       if(!admin || typeof nv.oculto!=="boolean" || nv.ocultoPor!==uid) throw perm("ocultar local");
     } else if(col==="locales" && !sub && o.op!=="delete"){
       const keys = ['nombre','zona','tipo','ig','carta','comida','acceso','bano','creador','por','ver','creado','actualizada'];
-      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir','gm','blP','blA','blU','blT','dirV','loca'];   // v0.5.0: loca   // v0.4.0: dirV
+      const BLK = window.__REGLAS_VIEJAS ? [] : ['bl','blE','blN','barrio','dir','gm','blP','blA','blU','blT','dirV','loca','part'];   // v0.5.2: part · v0.5.0: loca   // v0.4.0: dirV
       if(nv.dirV!==undefined && (typeof nv.dirV!=="object" || Object.keys(nv.dirV).sort().join()!=="k,n,t" || !nv.dirV.k || !/^\d{4}-\d{2}-\d{2}$/.test(nv.dirV.t) || nv.dirV.n.length>160)) throw perm("local dirV");   // v0.3.1: gm   // v0.2.4: blU/blT · v0.1.6: backline (opcional); v0.1.7: barrio y dirección; v0.2.0: blP/blA
       if(keys.some(k=>!(k in nv)) || Object.keys(nv).some(k=>!keys.includes(k) && !OC.includes(k) && !BLK.includes(k))) throw perm("local campos");
       if(nv.bl!==undefined && (!Array.isArray(nv.bl) || nv.bl.length>20)) throw perm("local bl");
@@ -112,6 +113,7 @@ function check(before, after, ops){
       if(nv.barrio!==undefined && (typeof nv.barrio!=="string" || nv.barrio.length>40)) throw perm("local barrio");
       if(nv.dir!==undefined && (typeof nv.dir!=="string" || nv.dir.length>120)) throw perm("local dir");
       if(nv.loca!==undefined && (typeof nv.loca!=="string" || nv.loca.length>60)) throw perm("local loca");
+      if(nv.part!==undefined && (typeof nv.part!=="string" || nv.part.length>60)) throw perm("local part");
       if(nv.gm!==undefined && (typeof nv.gm!=="string" || nv.gm.length>300 || (nv.gm!=="" && !/^https:\/\/.+/.test(nv.gm)))) throw perm("local gm");
       if((!old && OC.some(k=>k in nv)) || cambia.some(k=>OC.includes(k))) throw perm("oculto en edicion");
       if(nv.por!==uid) throw perm("local por");
@@ -152,7 +154,7 @@ function check(before, after, ops){
         || Object.keys(nv).some(k=>!['d','w','h','subida'].includes(k)) || typeof nv.d!=="string" || nv.d.length>950000
         || !Number.isInteger(nv.w) || !Number.isInteger(nv.h) || nv.w<1 || nv.h<1 || nv.w>1080 || nv.h>1080 || !nv.subida))) throw perm("fotos");
       continue; }
-    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP','subz','genTrib','genCov','fotoOc'];
+    if(col==="bandas" && o.op!=="delete"){ const ok = ['nombre','generos','zona','wa','ig','mail','links','shows','estado','pausas','buscaInstr','zonas','equipoZonas','acepto','invito','creada','actualizada','localidad','genBusco','fotoP','subz','genTrib','genCov','fotoOc','genTribT','bio','part','loca'];
       const bad = Object.keys(nv).filter(k=>!ok.includes(k) || (window.__REGLAS_VIEJAS && (k==="acepto" || k==="invito" || k==="localidad" || k==="genBusco" || k==="fotoP" || k==="subz" || k==="genTrib" || k==="genCov" || k==="fotoOc")));
       if(nv.subz!==undefined && (!Array.isArray(nv.subz) || nv.subz.length > 3)) throw perm("subz");
       if(nv.fotoOc!==undefined && (!Array.isArray(nv.fotoOc) || nv.fotoOc.length > 4 || nv.fotoOc.some(x=>!['f1','f2','f3','f4'].includes(x)))) throw perm("fotoOc");

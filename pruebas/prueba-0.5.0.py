@@ -57,6 +57,8 @@ GEOREF = {"municipios":[{"nombre":"La Matanza","provincia":{"nombre":"Buenos Air
 errs, res = [], []
 def route(r):
     u = r.request.url
+    if u.startswith("https://toque.test/datos/localidades-pba.json"):   # v0.5.2
+        return r.fulfill(body=open("/home/claude/toque/datos/localidades-pba.json", encoding="utf-8").read(), content_type="application/json")
     if u.startswith("https://toque.test/"): return r.fulfill(body=HTML, content_type="text/html")
     if u.startswith("https://mock.test/"):
         return r.fulfill(body=open(MOCK+u.split("/")[-1]).read(), content_type="application/javascript", headers={"Access-Control-Allow-Origin":"*"})
@@ -157,17 +159,19 @@ with sync_playwright() as pw:
     p.click("#main [data-loc=l1]"); p.wait_for_timeout(500)
     check("local: hero sin localidad todavía", "Bar Palermo" in p.inner_text("#main h1"))
     p.click("[data-act=editLocal]"); p.wait_for_timeout(500)
-    check("hoja del local: campo Localidad / Municipio", p.query_selector("#eLo") is not None)
+    # v0.5.2: en CABA ya no hay Localidad: el Barrio se elige de la lista (lo completa el mapa si está vacío)
+    check("hoja del local (CABA): buscador de Barrio, sin Localidad", p.query_selector("#eBc.cbq") is not None and p.query_selector("#eLo") is None)
+    p.click("#eBc"); p.fill("#eBc", ""); p.click("#eN"); p.wait_for_timeout(200)
     p.click("#eDiV [data-act=verDir]"); p.wait_for_timeout(800)
-    check("verificar → completa Ciudad Autónoma de Buenos Aires", p.input_value("#eLo") == "Ciudad Autónoma de Buenos Aires" and "completada por el mapa" in p.inner_text("#eDiV"), p.input_value("#eLo"))
+    check("verificar → completa el Barrio Palermo", p.eval_on_selector("#eBc", "e => e.dataset.v") == "Palermo" and "Completado por el mapa" in p.inner_text("#eDiV"), p.inner_text("#eDiV"))
     p.click("#shin [data-act=guardarLocal]"); p.wait_for_timeout(700)
     d = dbq(); l1 = d["locales/l1"]; vs = [v for k, v in d.items() if k.startswith("locales/l1/versiones/")]
-    check("local guardado con loca", l1.get("loca") == "Ciudad Autónoma de Buenos Aires", l1.get("loca"))
-    check("la copia de la edición no lleva loca (14 campos)", vs and "loca" not in vs[-1]["antes"] and len(vs[-1]["antes"]) == 14, vs and list(vs[-1]["antes"].keys()))
+    check("local guardado (barrio Palermo, sin loca)", l1.get("barrio") == "Palermo" and not l1.get("loca"), l1)
+    check("la copia de la edición no lleva loca (14 campos; sin cambios no hay copia)", not vs or "loca" not in vs[-1]["antes"] and len(vs[-1]["antes"]) == 14, vs and list(vs[-1]["antes"].keys()))
     # 5) Catálogo (admin)
     p.click("#hd [data-act=back]"); p.wait_for_timeout(400)
     p.click("#hd [data-act=quien]"); p.wait_for_timeout(400); p.click("#shin [data-act=irAdmin]"); p.wait_for_timeout(900)
-    check("Administración: Localidades / Municipios", "Localidades / Municipios" in p.inner_text("#main"))
+    check("Administración: Localidades / Partidos", "Localidades / Partidos" in p.inner_text("#main"))
     p.click("[data-act=hojaCfgLoca]"); p.wait_for_timeout(500)
     p.fill("#cloA", "Lomas de Zamora, Buenos Aires\nQuilmes, Buenos Aires"); p.click("[data-act=cloAgregar]"); p.wait_for_timeout(200)
     p.click("[data-act=cloGeoref]"); p.wait_for_timeout(1200)
@@ -177,15 +181,15 @@ with sync_playwright() as pw:
     check("config/localidades guardado (a mano + Georef + CABA)", {"Lomas de Zamora","Quilmes","La Matanza","Morón","Moreno","Ciudad Autónoma de Buenos Aires"} <= {x["n"] for x in cl}, [x["n"] for x in cl])
     # 6) Planillas: Completar Localidad
     p.click("[data-act=irPlanillas]"); p.wait_for_timeout(800)
-    check("Planillas: sección Completar Localidad", "Completar Localidad / Municipio" in p.inner_text("#main"))
+    check("Planillas: sección Completar Partido y Localidad", "Completar Partido y Localidad" in p.inner_text("#main"))
     p.click("[data-act=vtIniciar]"); p.wait_for_timeout(2500)
     rv = p.inner_text("#plRes") if p.query_selector("#plRes") else ""
-    check("mapa → La Matanza para Galpón Matanza (revisión)", "Localidad / Municipio → La Matanza" in rv, rv[:300])
+    check("mapa → La Matanza / San Justo para Galpón Matanza (revisión)", "Partido → La Matanza" in rv and "Localidad → San Justo" in rv, rv[:300])
     p.click("[data-act=plAplicar]"); p.wait_for_timeout(400)
     if p.query_selector("[data-preg='1']"): p.click("[data-preg='1']")
     else: p.click("[data-act=advSi]") if p.query_selector("[data-act=advSi]") else None
     p.wait_for_timeout(1200)
-    check("aplicado: locales/l4.loca = La Matanza", dbq()["locales/l4"].get("loca") == "La Matanza", dbq()["locales/l4"].get("loca"))
+    check("aplicado: locales/l4 part La Matanza, loca San Justo", (dbq()["locales/l4"].get("part"), dbq()["locales/l4"].get("loca")) == ("La Matanza", "San Justo"), dbq()["locales/l4"])
     # 7) Invitad@
     p.evaluate("localStorage.setItem('__ANON','1'); localStorage.setItem('__U','anon1')"); recargar()
     check("Invitad@: abre con el Radar, Tu Localidad", p.inner_text("#main h1") == "Radar" and p.get_attribute("[data-rdp=l]", "class") == "on")
