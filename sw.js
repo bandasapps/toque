@@ -1,36 +1,30 @@
-/* TOQUE — service worker (v0.1.5, PWA instalable)
-   - La versión llega en la URL de registro (sw.js?v=vX.Y.Z, tomada de <meta name="app-version">):
-     cada Release cambia la URL, el navegador instala este archivo de nuevo y se borran las copias viejas.
-     No hace falta tocar este archivo en cada versión.
-   - La página (index.html): primero la red (siempre la última versión); sin conexión, la última copia guardada.
-   - Íconos, manifest y logos: la copia guardada y se actualiza por detrás.
-   - Fuentes de Google y módulos de Firebase (URL con versión fija): se guardan para abrir más rápido.
-   - Los datos (Firestore, ingreso, GitHub) NO pasan por acá: siempre van a la red. */
-const VER = new URL(self.location.href).searchParams.get("v") || "dev";
-const CACHE = "toque-" + VER;
-const BASE = new URL("./", self.location.href).href;          // .../toque/
-const PAGINA = BASE;                                            // la página se guarda con esta clave (sin ?parámetros)
-const PRECARGA = ["./", "manifest.webmanifest", "marca/toque-icono.svg", "marca/toque-icono-180.png",
-                  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png"];
-const AFUERA_OK = [/^https:\/\/fonts\.googleapis\.com\//, /^https:\/\/fonts\.gstatic\.com\//, /^https:\/\/www\.gstatic\.com\/firebasejs\/\d/];
+// Service worker genérico (estándar caja de apps): app instalable y apertura sin conexión.
+// TOQUE (desde plantilla/sw.js del repo home, v0.6.0; antes: propio de la v0.1.5). No hace falta tocarlo en cada versión.
+// Propio de TOQUE: solo atiende lo que está debajo de /toque/ (otras apps del mismo dominio no se tocan),
+// página "Sin conexión" si nunca se guardó una copia, y fuentes de Google / Firebase primero de la caché.
+//
+// Se registra desde la app como sw.js?v=<app-version> (sale de <meta name="app-version">):
+//   navigator.serviceWorker.register("sw.js?v=" + encodeURIComponent(APP_VERSION))
+// Cada Release cambia esa URL: el service worker se reinstala solo, arma una copia nueva y borra la vieja.
+//
+// Regla para que "al abrir después de una actualización ya cargue la última":
+//   todo lo propio de la app (página, .js, .css) va PRIMERO A LA RED, revalidando la caché HTTP
+//   (cache: "no-cache"; GitHub Pages guarda 10 min y si no, podía llegar una página nueva con un .js viejo).
+//   La copia guardada se usa solo sin conexión. Los datos (Firebase, APIs) quedan fuera del service worker.
 
-self.addEventListener("install", e => {
-  e.waitUntil((async () => {
-    const c = await caches.open(CACHE);
-    // de a uno: si falta un archivo, no se cae toda la instalación
-    await Promise.all(PRECARGA.map(async p => {
-      try{ const r = await fetch(new Request(new URL(p, BASE).href, { cache: "reload" })); if(r.ok) await c.put(p==="./" ? PAGINA : new URL(p, BASE).href, r); }catch(err){}
-    }));
-    await self.skipWaiting();
-  })());
-});
-
-self.addEventListener("activate", e => {
-  e.waitUntil((async () => {
-    for(const k of await caches.keys()) if(k.startsWith("toque-") && k!==CACHE) await caches.delete(k);
-    await self.clients.claim();
-  })());
-});
+const PREFIJO = "toque-";
+const VERSION = PREFIJO + (new URL(self.location.href).searchParams.get("v") || "dev");
+const BASE = new URL("./", self.location.href).href;      // .../toque/
+const SHELL = [                             // lo necesario para abrir sin conexión
+  "./",
+  "manifest.webmanifest",
+  "marca/toque-icono.svg", "marca/toque-icono-180.png",
+  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png",
+];
+// Hosts que maneja la propia app (no se interceptan)
+const FUERA = ["googleapis.com", "firebaseio.com", "firebaseapp.com", "google.com", "api.github.com"];
+// Bibliotecas externas con versión fija en la URL: primero caché (no cambian)
+const CDN = ["fonts.googleapis.com", "fonts.gstatic.com", "www.gstatic.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com"];
 
 const SIN_RED = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#16130f"><title>TOQUE · sin conexión</title></head>
@@ -38,36 +32,61 @@ const SIN_RED = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><met
 <div><p style="font-size:22px;font-weight:600;margin:0 0 8px">toque</p><p style="color:#a69a8b;margin:0 0 18px">Sin conexión. TOQUE necesita internet para abrir la primera vez.</p>
 <button onclick="location.reload()" style="border:0;border-radius:12px;padding:10px 18px;background:#f07a42;color:#16130f;font:600 15px system-ui">Reintentar</button></div></body></html>`;
 
-async function pagina(req){
-  const c = await caches.open(CACHE);
-  try{
-    // "no-cache": pregunta siempre al servidor (si no cambió, responde corto); así la app instalada no queda vieja
-    const r = await fetch(req, { cache: "no-cache" });
-    if(r.ok && r.type==="basic") c.put(PAGINA, r.clone());
-    return r;
-  }catch(err){
-    const g = await c.match(PAGINA) || await caches.match(PAGINA);
-    return g || new Response(SIN_RED, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-  }
-}
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(VERSION)
+      .then((cache) => Promise.all(SHELL.map((u) =>          // de a uno: si falta un archivo, no se cae la instalación
+        fetch(new Request(new URL(u, BASE).href, { cache: "reload" }))
+          .then((r) => r.ok && cache.put(u === "./" ? "index.html" : new URL(u, BASE).href, r)).catch(() => {}))))
+      .then(() => self.skipWaiting())
+  );
+});
 
-async function guardadaYActualizar(req, e){
-  const c = await caches.open(CACHE), g = await c.match(req);
-  const red = fetch(req).then(r => { if(r && (r.ok || r.type==="opaque")) c.put(req, r.clone()); return r; }).catch(() => null);
-  if(g){ e.waitUntil(red); return g; }
-  return (await red) || Response.error();
-}
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIJO) && k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
 
-self.addEventListener("fetch", e => {
-  const req = e.request;
-  if(req.method!=="GET") return;
-  const u = new URL(req.url);
-  if(u.origin===self.location.origin){
-    if(!u.href.startsWith(BASE)) return;                                         // otras apps del mismo dominio: no se tocan
-    if(req.mode==="navigate" || u.href===BASE || u.href===BASE+"index.html") return e.respondWith(pagina(req));
-    if(u.pathname.endsWith("/sw.js")) return;
-    return e.respondWith(guardadaYActualizar(req, e));
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (CDN.includes(url.hostname) && (url.hostname !== "www.gstatic.com" || /^\/firebasejs\/\d/.test(url.pathname))) {
+    event.respondWith(
+      caches.open(VERSION).then(async (cache) => {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) cache.put(req, res.clone());
+        return res;
+      })
+    );
+    return;
   }
-  if(AFUERA_OK.some(rx => rx.test(req.url))) return e.respondWith(guardadaYActualizar(req, e));
-  // todo lo demás (Firestore, ingreso con Google, api.github.com, cartas de locales, etc.): directo a la red
+
+  if (FUERA.some((h) => url.hostname === h || url.hostname.endsWith("." + h))) return;
+  if (url.origin !== self.location.origin) return;
+  if (!url.href.startsWith(BASE) || url.pathname.endsWith("/sw.js")) return;   // otras apps del mismo dominio: no se tocan
+
+  const esPagina = req.mode === "navigate";
+  event.respondWith(
+    fetch(esPagina ? new Request(req.url, { cache: "no-cache", credentials: "same-origin" }) : new Request(req, { cache: "no-cache" }))
+      .then((res) => {
+        if (res.ok) {
+          const copia = res.clone();
+          caches.open(VERSION).then((c) => c.put(esPagina ? "index.html" : req, copia));
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.open(VERSION).then(async (c) =>
+          (await c.match(esPagina ? "index.html" : req, { ignoreSearch: true })) ||
+          (esPagina ? new Response(SIN_RED, { headers: { "Content-Type": "text/html; charset=utf-8" } }) : null) ||
+          new Response("", { status: 504 })
+        )
+      )
+  );
 });
