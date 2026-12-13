@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.6.0">
+<meta name="app-version" content="v0.6.1">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -103,6 +103,22 @@
   /* v0.3.3: Visible / Oculta, Ver, Más fotos y foto en grande */
   .cuFoto,.fotoH,.fpie{cursor:zoom-in;display:block;padding:0;border:0;font:inherit;color:inherit}
   .fotoH{width:100%}
+  /* v0.6.1: Promocionar Banda y link de la banda en la ficha */
+  button.btn.prmB{display:block;width:100%;margin:0 0 12px;background:var(--accb,var(--acc));border-color:var(--accb,var(--acc));color:#fff;font-weight:600}
+  .prLk{margin:0 0 12px}
+  .prFs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 6px}
+  .prF{position:relative;border:2px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:1;padding:0;background:var(--card);cursor:pointer;opacity:.45}
+  .prF.on{border-color:var(--acc);opacity:1}
+  .prF img{display:block;width:100%;height:100%;object-fit:cover}
+  .prF i{position:absolute;top:4px;right:4px;background:var(--acc);color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;line-height:20px;font-style:normal;display:none}
+  .prF.on i{display:block}
+  .prF small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:2px 0}
+  .prPv{border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--bg);margin:6px 0 12px}
+  .prPv .prPf{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin:0 0 8px}
+  .prPv .prPf.n1{grid-template-columns:1fr}
+  .prPv .prPf img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+  .prPv .prT{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.4}
+  .prPv .prT a{color:var(--acc)}
   .foto .facts.f2{padding-top:0}
   .foto.oc img{opacity:.5}
   .foto .foc{position:absolute;top:8px;right:8px;background:#3a332d;color:#d6cdc2;font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px}
@@ -1702,6 +1718,7 @@ function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arri
   $("#main").innerHTML = (pv ? pv.arriba : "") + `
     <div class="hero"><h1>${esc(b.nombre)}</h1><div class="s">${b.oculta && (ADMIN || OC_AVISO || b.id!==S.me) ? '<span class="sinrec" style="margin:0">oculta</span> · ' : ""}${b.pre ? '<span class="sinrec" style="margin:0">sin reclamar</span>' : dotE(e)+ESTADOS[e]+(e==="busca"&&b.buscaInstr?": "+esc(b.buscaInstr):"")} · ${esc(zonaB(b))}</div>${subzVis(b).length ? `<div class="s">Barrios: ${subzVis(b).map(x=>V.szMk && V.szMk.id===b.id && zk(x)===zk(V.szMk.n) ? `<mark class="szmk">${esc(x)}</mark>` : esc(x)).join(" · ")}${b.id===S.me && b.subzOc ? " (ocultos: solo los ves vos)" : ""}</div>` : ""}</div>
     ${fotoH(b)}
+    ${promoH(b, pv)}
     ${b.pre ? `<div class="sec"><h2>Todavía no se sumó a TOQUE</h2><p class="note" style="margin:0">La cargó la administración con información pública para que se la pueda encontrar. Cuando la banda la reclame con su link, vas a poder marcar “Me interesa”. Mientras tanto, escribile por sus contactos.</p>
       ${ADMIN ? `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="linkPre" data-id="${b.id}">Copiar link para reclamar</button><button class="btn sm" data-act="editPre" data-id="${b.id}">Editar</button><button class="btn sm" data-act="borrarPre" data-id="${b.id}">Borrar</button></div>` : ""}</div>` : ""}
     ${MODO==="real" && ADMIN && !b.pre && !pv ? `<div class="sec"><h2>Administración</h2>${b.oculta ? '<p class="note" style="margin:0 0 8px">Banda oculta: solo la ven los administradores.</p>' : ""}<div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn sm" data-act="ocultarB" data-id="${b.id}">${b.oculta ? "Volver a mostrar" : "Ocultar banda"}</button></div></div>` : ""}
@@ -1721,6 +1738,95 @@ function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arri
   if(pv) return;
   $("#actin").innerHTML = `${b.pre ? `<button class="btn" disabled>Me interesa</button>` : `<button class="btn ${yo?"done":"pri"}" data-like="${b.id}" ${MODO==="real"&&LIKING.has(b.id)?"disabled":""}>${yo?"✓ Te interesa":"Me interesa"}</button>`}${b.wa?`<a class="btn" href="https://wa.me/${esc(b.wa)}" target="_blank" rel="noopener">Escribir</a>`:b.ig?`<a class="btn" href="https://instagram.com/${esc(b.ig)}" target="_blank" rel="noopener">Escribir</a>`:""}`;
 }
+
+/* ---------- v0.6.1: Promocionar Banda y link de la banda ----------
+   En la ficha, debajo de la foto Principal: el link a la banda (Copiar / Compartir; solo modo real) para todos, y el botón
+   naranja "Promocionar Banda" solo para la propia banda (también en "Así nos ven") o un Administrador. Abre una hoja con el
+   texto para WhatsApp o Instagram, la elección de fotos (hasta las 4 del perfil, sin collage: se comparten como archivos
+   aparte) y la Vista previa; PROMOCIONAR abre el menú de Compartir del celular con todo. Instagram no acepta negritas ni
+   texto desde Compartir: el texto va con letras en negrita Unicode y se copia solo al portapapeles para pegarlo. */
+let PROMO = null;   // {bid, red: "wa" · "ig", sel: [ids], fotos: [{id, d, oc}], est}
+const puedePromo = b => !!(b && !b.pre && S && ((b.id===S.me && !INV) || (MODO==="real" && ADMIN)));
+function promoH(b, pv){
+  if(!b || b.pre) return "";
+  const lk = MODO==="real" && !INV ? `<p class="note prLk">🔗 Link de la banda: <a href="#" data-act="prLkC" data-id="${esc(b.id)}">Copiar</a>${navigator.share ? ` · <a href="#" data-act="prLkS" data-id="${esc(b.id)}">Compartir</a>` : ""} <span class="mut">(abre TOQUE directo en esta banda)</span></p>` : "";
+  return (puedePromo(b) ? `<button class="btn prmB" data-act="prAbrir" data-id="${esc(b.id)}">📣 Promocionar Banda</button>` : "") + lk;
+}
+function prLink(id, compartir){
+  const b = band(id), u = linkBanda(id), cp = () => { try{ navigator.clipboard.writeText(u).then(()=>toast("Link de la banda copiado"), ()=>toast("No se pudo copiar: " + u)); }catch(x){ toast("No se pudo copiar: " + u); } };
+  if(!compartir || !navigator.share) return cp();
+  navigator.share({title: "TOQUE · " + (b ? b.nombre : "Banda"), url: u}).catch(e=>{ if(e && e.name!=="AbortError") cp(); });
+}
+const igB = b => String(b && b.ig || "").replace(/^@/, "").trim();
+const NEG = t => String(t).replace(/[A-Za-z0-9]/g, c=>{ const n = c.charCodeAt(0);   // negrita Unicode (sans serif) para Instagram
+  return String.fromCodePoint(n<58 ? 0x1D7EC + n - 48 : n<91 ? 0x1D5D4 + n - 65 : 0x1D5EE + n - 97); });
+function promoTexto(b, red){
+  const ig = igB(b), wa = red==="wa", B = t => wa ? "*" + t + "*" : NEG(t);
+  const gen = (b.generos||[]).join(" · "), bio = bioB(b);
+  const l = [B("Presentación Banda"), "", "🎸 " + B(b.nombre)];
+  if(gen) l.push("🎶 " + gen);
+  if(b.zona) l.push("📍 " + zonaB(b));
+  if(bio) l.push("", bio);
+  if(ig) l.push("", "📸 @" + ig, "https://www.instagram.com/" + ig);
+  l.push("", "Encontral@s en " + B("toque"), linkBanda(b.id), "", TOQUE_URL + "/");
+  if(!wa){ const tg = [...new Set((b.generos||[]).slice(0,4).flatMap(genTags).concat(["#toque", "#" + TOQUE_IG]))]; l.push("", tg.join(" ")); }
+  return l.join("\n");
+}
+async function promoAbrir(id){
+  const b = band(id); if(!puedePromo(b)) return;
+  PROMO = {bid: id, red: PROMO && PROMO.bid===id ? PROMO.red : "wa", sel: [], fotos: [], est: "cargando"};
+  pintarPromo();
+  await cargarFotos(id, true);
+  if(!PROMO || PROMO.bid!==id) return;
+  const st = FOTOS[id], oc = fotoOcB(b), P = fotoP(b);
+  if(!st || st.est!=="ok"){ PROMO.est = "err"; return pintarPromo(); }
+  const l = st.l.slice().sort((a,c)=>(c.id===P) - (a.id===P));   // la Principal primero
+  PROMO.fotos = l.map(f=>({id:f.id, d:f.d, oc: oc.includes(f.id) && f.id!==P}));
+  PROMO.sel = PROMO.fotos.filter(f=>!f.oc).map(f=>f.id);
+  PROMO.est = "ok"; pintarPromo();
+}
+const waHtml = t => esc(t).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+function pintarPromo(){
+  const P = PROMO, b = P && band(P.bid); if(!b) return;
+  const fs = P.est==="cargando" ? `<p class="note">Cargando fotos…</p>` : P.est==="err" ? `<p class="note">No se pudieron cargar las fotos: se puede promocionar solo con el texto.</p>`
+    : !P.fotos.length ? `<p class="note">La banda no tiene fotos: se comparte solo el texto. <span class="mut">(Se suben en Mi banda → Fotos)</span></p>`
+    : `<div class="prFs">${P.fotos.map(f=>`<button type="button" class="prF ${P.sel.includes(f.id)?"on":""}" data-act="prFoto" data-id="${f.id}" aria-label="Elegir foto"><img src="${esc(f.d)}" alt=""><i>✓</i>${f.oc ? "<small>oculta</small>" : ""}</button>`).join("")}</div>
+       <p class="note" style="margin:0 0 10px">Tocá cada foto para sumarla o sacarla (${P.sel.length} de ${P.fotos.length}). Se comparten como fotos aparte.</p>`;
+  const txt = promoTexto(b, P.red), sel = P.fotos.filter(f=>P.sel.includes(f.id));
+  const pv = `<div class="prPv">${sel.length ? `<div class="prPf ${sel.length===1?"n1":""}">${sel.map(f=>`<img src="${esc(f.d)}" alt="">`).join("")}</div>` : ""}<div class="prT">${P.red==="wa" ? waHtml(txt) : waHtml(txt.replace(/\*/g, "∗"))}</div></div>`;
+  abrirHoja(`<div id="prHoja"><h3>Promocionar Banda</h3><p class="note" style="margin-top:-6px">${esc(b.nombre)}</p>
+    <h2 class="f" style="font-size:14px;margin:10px 0 6px">Publicación para</h2>
+    <div class="pills" style="margin-bottom:12px"><button class="pill ${P.red==="wa"?"on":""}" data-act="prRed" data-r="wa">WhatsApp</button><button class="pill ${P.red==="ig"?"on":""}" data-act="prRed" data-r="ig">Instagram</button></div>
+    <h2 class="f" style="font-size:14px;margin:0 0 6px">Fotos</h2>${fs}
+    <h2 class="f" style="font-size:14px;margin:0 0 6px">Vista previa</h2>${pv}
+    ${P.red==="ig" ? `<p class="note" style="margin:0 0 10px">En Instagram el texto no viaja con las fotos: al tocar PROMOCIONAR se copia solo, para pegarlo como descripción. Los links en la descripción no se pueden tocar: el de la banda conviene ponerlo también en la bio o en una historia.</p>` : ""}
+    <div class="acts"><button class="btn" data-act="prCopiar">Copiar texto</button><button class="btn pri prmB" style="margin:0" data-act="prShare">PROMOCIONAR</button></div></div>`);
+}
+const dataAFile = (d, n) => { const [h, b64] = String(d).split(","), m = (h.match(/data:([^;]+)/)||[])[1] || "image/jpeg", bin = atob(b64), u = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return new File([u], n, {type: m}); };
+function prCopiar(t, ok){ try{ return navigator.clipboard.writeText(t).then(()=>{ toast(ok || "Texto copiado"); return true; }, ()=>false); }catch(e){ return Promise.resolve(false); } }
+async function promoShare(){
+  const P = PROMO, b = P && band(P.bid); if(!b) return;
+  const txt = promoTexto(b, P.red), nom = String(b.nombre||"banda").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "banda";
+  const files = P.fotos.filter(f=>P.sel.includes(f.id)).map((f,i)=>dataAFile(f.d, "toque-" + nom + "-" + (i+1) + ".jpg"));
+  let conF = false; try{ conF = !!(files.length && navigator.canShare && navigator.canShare({files})); }catch(e){}
+  const copiado = await prCopiar(txt, P.red==="ig" ? "Texto copiado: pegalo como descripción en Instagram" : "Texto copiado (por si la app no lo toma)");
+  if(!navigator.share){ if(!copiado) abrirHoja(`<h3>Copialo desde acá</h3><textarea class="csv" rows="8" readonly>${esc(txt)}</textarea><div class="acts"><button class="btn pri" data-act="cerrar">Listo</button></div>`);
+    return toast(files.length ? "Este navegador no tiene Compartir: se copió el texto (las fotos se comparten desde el celular)" : "Texto copiado"); }
+  const data = conF ? (P.red==="ig" ? {files} : {files, text: txt}) : {title: "TOQUE · " + b.nombre, text: txt};
+  try{ await navigator.share(data); if(files.length && !conF) toast("Este navegador no comparte fotos: se compartió solo el texto"); }
+  catch(e){ if(e && e.name!=="AbortError"){ console.warn(e);
+    try{ await navigator.share({text: txt}); }catch(x){ if(!copiado) toast("No se pudo compartir"); } } }
+}
+const ACTS_PR = {
+  prAbrir: t => promoAbrir(t.dataset.id),
+  prRed: t => { if(PROMO){ PROMO.red = t.dataset.r==="ig" ? "ig" : "wa"; pintarPromo(); } },
+  prFoto: t => { if(!PROMO) return; const id = t.dataset.id; PROMO.sel = PROMO.sel.includes(id) ? PROMO.sel.filter(x=>x!==id) : PROMO.fotos.map(f=>f.id).filter(x=>x===id || PROMO.sel.includes(x)); pintarPromo(); },
+  prCopiar: () => { const b = PROMO && band(PROMO.bid); if(b) prCopiar(promoTexto(b, PROMO.red)).then(ok=>{ if(!ok) toast("No se pudo copiar"); }); },
+  prShare: () => promoShare(),
+  prLkC: t => prLink(t.dataset.id, false),
+  prLkS: t => prLink(t.dataset.id, true)
+};
 
 /* ---------- Matches ---------- */
 function filaSimple(b, extra){ const e=estadoEn(b); return `<button class="item" data-det="${b.id}"><div class="bd"><div class="t">${esc(b.nombre)}${zTag(b)}</div><div class="s">${dotE(e)}${extra||esc(b.generos.slice(0,2).join(" · ")+" · "+b.zona)}</div></div><span class="chev">›</span></button>`; }
@@ -4462,7 +4568,7 @@ function vAsi(){
   if(b.localidad && !locB(b)) no.push([`Tu localidad anterior (${esc(b.localidad)}): ya no está en el alcance de ${esc(b.zona)}`, "basico"]);
   if((b.pausas||[]).some(x=>x.hasta<hoy())) no.push([`Las pausas que ya terminaron`, "estado"]);
   const oculta = MODO==="real" && b.oculta && (OC_AVISO || ADMIN);
-  const arriba = `<h1>Así nos ven</h1><p class="lead">Vista previa de tu banda tal como la ven las demás. Acá los botones no hacen nada.</p>
+  const arriba = `<h1>Así nos ven</h1><p class="lead">Vista previa de tu banda tal como la ven las demás. Acá los botones no hacen nada (salvo Promocionar Banda y el link de la banda).</p>
     ${oculta ? `<div class="adv"><p>⚠️ Tu banda está oculta por la administración: hoy las demás bandas no la ven.</p></div>` : ""}
     ${!PASOS[1][2](b) ? `<div class="adv"><p>⚠️ Falta completar <b>Lo básico</b>: hasta entonces tu banda no se guarda ni aparece en las búsquedas. <button class="lk2" data-paso="basico" style="color:var(--acc)">Completar ›</button></p></div>` : ""}
     <div class="asi">`;
@@ -6080,6 +6186,7 @@ document.addEventListener("click", e=>{
   if(d.act && ACTS31[d.act] && MODO==="real"){ e.preventDefault(); return ACTS31[d.act](t); }
   if(d.act && ACTS32[d.act] && MODO==="real"){ e.preventDefault(); return ACTS32[d.act](t); }
   if(d.act==="shVista"){ e.preventDefault(); return compartirVista(); }   // v0.4.4
+  if(d.act && ACTS_PR[d.act]){ e.preventDefault(); return ACTS_PR[d.act](t); }   // v0.6.1: Promocionar Banda
   if(d.act && ACTS41[d.act]){ e.preventDefault(); return ACTS41[d.act](t); }
   if(d.act && ACTS51A[d.act]){ e.preventDefault(); return ACTS51A[d.act](t); }   // v0.1.1 (5.1a)
   if(d.act && ACTS51B[d.act]){ e.preventDefault(); return ACTS51B[d.act](t); }   // v0.1.2 (5.1b)

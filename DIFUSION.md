@@ -54,6 +54,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 🎶 *Tu banda, bien presentada*
 • Perfil con géneros (¿son tributo u homenaje? se ve a quién en cada fecha), zona, una *Bio* para contar quiénes son, links a tu música, hasta 4 fotos (elegís cuáles se ven en tu ficha), disponibilidad y contactos.
 • *Así nos ven*: mirá tu ficha tal como la ven las demás bandas.
+• *Promocionar Banda*: armá en un toque la presentación de tu banda para WhatsApp o Instagram, con tus fotos y el link a tu ficha en TOQUE.
 • Vos decidís qué se muestra y qué no.
 
 📲 *Fácil y en cualquier lado*

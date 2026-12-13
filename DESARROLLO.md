@@ -11,18 +11,19 @@
 | Repo | bandasapps/toque (antes luchorcompartidos/toque; GitHub redirige el nombre viejo) |
 | URL publicada | https://bandasapps.github.io/toque (anda también sin la barra final: GitHub redirige a `/toque/`) |
 | Tipo | Web HTML (un solo `index.html`), **PWA instalable** desde la v0.1.5 (`manifest.webmanifest` + `sw.js`) |
-| Estado | Prototipo completo en Firebase: ingreso (Google, email, Invitad@), Mi banda, Buscar, Músicos, Matches, Fechas (Calendario, Radar, Mis fechas, Compartir, publicaciones para Instagram), Mejores locales (backline, dirección validada, Partido / Localidad / Barrio normalizados), Administración (configuraciones, reportes, planillas, respaldos, plantillas), PWA instalable. Qué trajo cada versión: sección 7 y `DESARROLLO-TECNICO.md` → D |
-| Última versión (Release) | v0.6.0 — 2026-12-12 (Minor) |
+| Estado | Prototipo completo en Firebase: ingreso (Google, email, Invitad@), Mi banda (con Promocionar Banda), Buscar, Músicos, Matches, Fechas (Calendario, Radar, Mis fechas, Compartir, publicaciones para Instagram), Mejores locales (backline, dirección validada, Partido / Localidad / Barrio normalizados), Administración (configuraciones, reportes, planillas, respaldos, plantillas), PWA instalable. Qué trajo cada versión: sección 7 y `DESARROLLO-TECNICO.md` → D |
+| Última versión (Release) | v0.6.1 — 2026-12-13 (Patch) |
 | Se conecta con | Firebase, proyecto propio `toque-e3b8d` (Authentication con Google, email y **Anónimo** para Invitad@ + Firestore en `southamerica-east1`) |
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK; la PWA usa el Chrome del dispositivo) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md: Entorno de Claude para probar, Firebase: reglas publicadas solas, Web instalable (PWA), Fechas "hoy" en JavaScript, Datos públicos de referencia |
 
 ## 2. Etapa actual
-**v0.6.0 — Actualización según la plataforma (Etapa 4 del estándar de la caja de apps; cerrada, falta la prueba del usuario)**
-- Hecho: bloque de Versión nuevo de `plantilla/version-bloque.html` (aviso al abrir, al volver y cada 30 min; recarga sola una vez por versión en los primeros 8 s si llegó una copia vieja; texto propio de la app instalada) y `sw.js` con la regla de `plantilla/sw.js` (página y archivos propios primero de la red, revalidando la caché HTTP; copia solo sin conexión), manteniendo lo propio de TOQUE (solo atiende `/toque/`, página «Sin conexión», fuentes y Firebase primero de la caché).
-- Antes (v0.5.2, v0.5.1, v0.5.0): en `CHANGELOG.md` (etapas cerradas) y pasos de prueba en `DESARROLLO-TECNICO.md` → A.
+**v0.6.1 — Promocionar Banda (cerrada, falta la prueba del usuario)**
+- Hecho: link de la banda (Copiar / Compartir) en la ficha; botón naranja **Promocionar Banda** debajo de la foto Principal (propia banda en Así nos ven, o Administración en cualquier ficha) → hoja con WhatsApp / Instagram, fotos a elección (hasta 4, sin collage), Vista previa y **PROMOCIONAR** → Compartir. Pasos de prueba: `DESARROLLO-TECNICO.md` → A (v0.6.1).
+- Antes (v0.6.0 y anteriores): en `CHANGELOG.md` y pasos de prueba en `DESARROLLO-TECNICO.md` → A.
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
+- Probar la v0.6.1 — listo cuando: en el perfil de la banda (Así nos ven, o cualquier ficha con Administración) se ve Promocionar Banda, muestra la Vista previa con las fotos elegidas y PROMOCIONAR abre Compartir con fotos y texto (WhatsApp) o fotos con el texto copiado (Instagram); el link de la banda se copia y se comparte. Si se quiere el collage (una sola imagen con las fotos), queda como pedido aparte.
 - Probar la v0.6.0 — listo cuando: con TOQUE abierta (pestaña e instalada), al salir una Release nueva aparece el aviso (al volver a la app o a los 30 min); al abrirla después carga sola la última; sin conexión abre la copia guardada.
 **v0.5.2 subida** (Partido / Localidad normalizados, Barrios de CABA, "Partido"). Retomar con *"Seguimos con TOQUE. Leé DESARROLLO.md del repo bandasapps/toque"* y el pedido nuevo.
 0. Que la corrida de **Publicar reglas de Firestore** (reglasVer 42) esté en verde.
@@ -33,6 +34,7 @@
 - Dudas abiertas / bugs conocidos: `DESARROLLO-TECNICO.md` → F.1 (buscar solo el tema).
 
 ## 4. Decisiones vigentes (las últimas; todas en `DESARROLLO-TECNICO.md` → B)
+- 2026-12-13 v0.6.1 (Release **Patch**, opción 1: sin collage, fotos como archivos aparte): lo pedido. Claude: la propia banda lo ve en **Así nos ven**; link solo modo real y no Invitad@; texto con géneros, zona y Bio; Instagram con negrita Unicode + hashtags, comparte solo fotos y copia el texto; fotos Ocultas sin marcar. (Detalle en `DESARROLLO-TECNICO.md` → B.)
 - 2026-12-12 v0.6.0 (Release **Minor**, opción A: cambios y verificación leyendo el código; la prueba la hace el usuario): `sw.js` pasa a la regla de la plantilla; también los íconos, logos y `datos/localidades-pba.json` van primero a la red (antes: copia guardada y actualización por detrás). Migración a `CLAUDE.md` (historial a `CHANGELOG.md`; dudas abiertas y datos técnicos por versión a `DESARROLLO-TECNICO.md` → F).
 - 2026-12-07 v0.5.2 (Release **Patch**, opción A: todo en un chat): lo pedido. Además (de Claude, avisado): nómina guardada en el repo (no se consulta en vivo; la API Georef estaba caída y así anda sin conexión); localidades de Georef (base BAHRA) por partido; Localidad de la lista en zonas de la provincia y libre en las de otras provincias; tipo de Zona por nombre / nombre corto / descripción / alcance; Barrio de CABA estricto con Zona CABA (local y Barrios de Mi banda), en el resto libre con sugerencias; Partido y Localidad de la banda aparte de la "Localidad" del alcance de la Zona; local de CABA sin Partido ni Localidad; datos viejos no se reescriben (se leen bien y se guardan al editar); el catálogo de Administración queda como **Localidades / Partidos**. (Detalle en `DESARROLLO-TECNICO.md` → B.)
 - 2026-12-05 v0.5.1 (Release **Patch**, opción A: todo junto): lo pedido. Claude: "Preferencias de Radar" = la hoja **Personalizar Radar** (sección Excluir bandas); casilla marcada por defecto y guardada con la cuenta; excluye si la banda **organiza o está en la grilla**, salvo fechas de tu banda; Por Bandas usa las mismas pestañas de tiempo (hasta 2 meses) y nunca se elige sola al abrir; "Volver a lo de mi banda" no borra las excluidas.

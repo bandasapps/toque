@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. Detalle completo de cada versión: `DESARROLLO-TECNICO.md` → A y D.
 
+- v0.6.1 2026-12-13 — Promocionar Banda (propia banda o Administración): texto para WhatsApp o Instagram con fotos elegidas (hasta 4, sin collage), Vista previa y PROMOCIONAR → Compartir; link de la banda (Copiar / Compartir) en la ficha [Patch].
 - v0.6.0 2026-12-12 — Actualización según la plataforma: bloque de Versión nuevo (aviso al abrir, al volver y cada 30 min; recarga sola al abrir con copia vieja) y `sw.js` con todo lo propio primero de la red.
 - v0.5.2 2026-12-07 — Partido y Localidad de la Prov. de Buenos Aires de una nómina (Georef, `datos/localidades-pba.json`) con buscadores (la Localidad corrige el Partido), Barrios de CABA de la lista oficial, "Municipio" → "Partido", Completar Partido y Localidad. Docs: DESARROLLO.md achicado (lo viejo pasó a TECNICO → E) [Patch].
 - v0.5.1 2026-12-05 — Radar: pestañas En "tus Barrios" / En "Tu Localidad", leyenda nueva en las dos, 3ra pestaña Por Bandas (todas las zonas, buscador por nombre) y Excluir bandas (Personalizar Radar + casilla en el Radar) [Patch].
