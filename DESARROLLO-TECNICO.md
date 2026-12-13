@@ -8,6 +8,10 @@
 
 ## A. Pruebas paso a paso y etapas cerradas
 
+### v0.6.5 — Texto de Promocionar Banda editable (2026-12-13, Patch)
+- Prueba automática (Claude): `pruebas/prueba-0.6.5.py`, 8 de 8 OK (también 0.6.1 y 0.6.3 siguen OK).
+- Pasos (usuario): 1) Mi banda → **Promocionar Banda**. 2) En **Texto** aparece el texto armado con la plantilla, en un cuadro editable. 3) Cambiar algo: la **Vista previa** se actualiza al escribir y aparece "Editado a mano (solo para esta vez)". 4) **Copiar texto** / **PROMOCIONAR** usan lo editado. 5) Pasar a Instagram: tiene su propio texto (de la plantilla); volver a WhatsApp: sigue lo editado. 6) **Volver al texto de la plantilla** lo restaura. 7) Cerrar y volver a abrir la hoja: arranca de nuevo con el texto de la plantilla.
+
 ### v0.6.4 — Variables de los links de música en todas las plantillas (2026-12-13, Patch)
 - Prueba automática (Claude): `pruebas/prueba-0.6.4.py`, 8 de 8 OK.
 - Pasos (usuario, como Administración): 1) Administración → Configuraciones → cualquier plantilla (Compartir, texto del posteo, Promocionar WhatsApp / Instagram). 2) En el Diccionario aparecen {musica}, {musica_1}…{musica_5} y {tema_1}…{tema_5} con ejemplo. 3) Sumar por ejemplo `[[\n🎧 {tema_1}: {musica_1}]]` y ver la Vista previa con los links de la banda (en Compartir / posteo: los de la banda que organiza la fecha). 4) Con una banda sin ese link, el bloque entre [[ ]] desaparece. 5) Guardar y ver el texto nuevo en la hoja correspondiente.
@@ -736,6 +740,7 @@ Prueba automática: `pruebas/prueba-0.6.1.py` (18/18 OK con Firebase simulado). 
 
 ## B. Decisiones completas
 
+- 2026-12-13 v0.6.5 (Release **Patch**): pedido del usuario, que el texto generado con la plantilla de Promocionar Banda sea editable. De Claude: cuadro **Texto** en la hoja, arriba de la Vista previa (que se actualiza al escribir); la edición es solo para esta vez (no se guarda ni cambia la plantilla; al cerrar la hoja se pierde, y si hay texto editado cerrar pide confirmación como en otras hojas); una edición por red (WhatsApp / Instagram); en Instagram se edita el texto ya con las negritas Unicode puestas; link "Volver al texto de la plantilla".
 - 2026-12-13 v0.6.4 (Release **Patch**): pedido del usuario, variables para los 5 links de música usables en todas las plantillas. De Claude: {musica_N} = link N, {tema_N} = título (o "Tema N"), {musica} = todos ("▶️ Título (YouTube/Spotify)" y el link abajo); en Compartir y texto del posteo son de la **banda que organiza** la fecha; vacías si no hay link (sirven con [[ ]]); textos de fábrica sin cambios; las variables ahora pueden llevar números (`[a-z0-9_]`).
 - 2026-12-13 v0.6.3 (Release **Patch**): pedido del usuario, Promocionar Banda arriba al entrar a Mi banda. De Claude: debajo de la barra de pasos y antes de los avisos (Banda oculta, Política de privacidad) y de los pasos; mismas condiciones que en la ficha (propia banda, no Invitad@); sigue también en Así nos ven.
 - 2026-12-13 v0.6.2 (Release **Patch**, opción B del usuario: sin vista previa aparte en vivo dentro de la hoja; se usa el editor de plantillas que ya existía). Pedido: plantilla, solo para Administradores, para dar formato al mensaje de Promocionar Banda. De Claude: dos plantillas (`pw` WhatsApp, `pi` Instagram) en config/general.tpl, en el mismo editor de las plantillas de la v0.4.1 (diccionario, vista previa con una banda, Valores de fábrica, respaldo); de fábrica = texto exacto de la v0.6.1; en Instagram, `*texto*` de la plantilla → negrita Unicode (los `*` de los datos, como la Bio, quedan tal cual); {hashtags} = géneros (hasta 4) + #toque #toqueok, sin plantilla de tags aparte; acceso desde Configuraciones y desde la hoja de Promocionar (link "Plantilla (Admin)", solo modo real).

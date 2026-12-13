@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.6.4">
+<meta name="app-version" content="v0.6.5">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -1761,7 +1761,7 @@ function vDetalle(b, pv){   // pv (v0.1.4): vista previa "Así nos ven" {z, arri
    texto para WhatsApp o Instagram, la elección de fotos (hasta las 4 del perfil, sin collage: se comparten como archivos
    aparte) y la Vista previa; PROMOCIONAR abre el menú de Compartir del celular con todo. Instagram no acepta negritas ni
    texto desde Compartir: el texto va con letras en negrita Unicode y se copia solo al portapapeles para pegarlo. */
-let PROMO = null;   // {bid, red: "wa" · "ig", sel: [ids], fotos: [{id, d, oc}], est}
+let PROMO = null;   // {bid, red: "wa" · "ig", sel: [ids], fotos: [{id, d, oc}], est, ed: {wa, ig}}  (v0.6.5: ed = texto editado a mano en cada red)
 const puedePromo = b => !!(b && !b.pre && S && ((b.id===S.me && !INV) || (MODO==="real" && ADMIN)));
 function promoH(b, pv){
   if(!b || b.pre) return "";
@@ -1790,9 +1790,12 @@ function promoArmar(t, b, red){
   return tplArmar(String(t||"").replace(/\*([^*\n]+)\*/g, A + "$1" + Z), varsPR(b)).replace(/\u0002([^\u0003]*)\u0003/g, (m, x)=>NEG(x)).replace(/[\u0002\u0003]/g, "");
 }
 function promoTexto(b, red){ return promoArmar(red==="wa" ? TPL.pw : TPL.pi, b, red); }
+/* v0.6.5: el texto armado se puede editar en la hoja (solo para esta vez; la plantilla no cambia). */
+const promoTxt = (b, P) => P.ed && typeof P.ed[P.red]==="string" ? P.ed[P.red] : promoTexto(b, P.red);
+const promoPvT = (P, txt) => P.red==="wa" ? waHtml(txt) : waHtml(txt.replace(/\*/g, "∗"));
 async function promoAbrir(id){
   const b = band(id); if(!puedePromo(b)) return;
-  PROMO = {bid: id, red: PROMO && PROMO.bid===id ? PROMO.red : "wa", sel: [], fotos: [], est: "cargando"};
+  PROMO = {bid: id, red: PROMO && PROMO.bid===id ? PROMO.red : "wa", sel: [], fotos: [], est: "cargando", ed: {}};
   pintarPromo();
   await cargarFotos(id, true);
   if(!PROMO || PROMO.bid!==id) return;
@@ -1810,23 +1813,36 @@ function pintarPromo(){
     : !P.fotos.length ? `<p class="note">La banda no tiene fotos: se comparte solo el texto. <span class="mut">(Se suben en Mi banda → Fotos)</span></p>`
     : `<div class="prFs">${P.fotos.map(f=>`<button type="button" class="prF ${P.sel.includes(f.id)?"on":""}" data-act="prFoto" data-id="${f.id}" aria-label="Elegir foto"><img src="${esc(f.d)}" alt=""><i>✓</i>${f.oc ? "<small>oculta</small>" : ""}</button>`).join("")}</div>
        <p class="note" style="margin:0 0 10px">Tocá cada foto para sumarla o sacarla (${P.sel.length} de ${P.fotos.length}). Se comparten como fotos aparte.</p>`;
-  const txt = promoTexto(b, P.red), sel = P.fotos.filter(f=>P.sel.includes(f.id));
-  const pv = `<div class="prPv">${sel.length ? `<div class="prPf ${sel.length===1?"n1":""}">${sel.map(f=>`<img src="${esc(f.d)}" alt="">`).join("")}</div>` : ""}<div class="prT">${P.red==="wa" ? waHtml(txt) : waHtml(txt.replace(/\*/g, "∗"))}</div></div>`;
+  const txt = promoTxt(b, P), sel = P.fotos.filter(f=>P.sel.includes(f.id)), edit = !!(P.ed && typeof P.ed[P.red]==="string");
+  const pv = `<div class="prPv">${sel.length ? `<div class="prPf ${sel.length===1?"n1":""}">${sel.map(f=>`<img src="${esc(f.d)}" alt="">`).join("")}</div>` : ""}<div class="prT" id="prPvT">${promoPvT(P, txt)}</div></div>`;
+  const ta = `<h2 class="f" style="font-size:14px;margin:0 0 6px">Texto</h2>
+    <textarea id="prTa" class="autoal nl" rows="8" spellcheck="true" aria-label="Texto para compartir" style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.4">${esc(txt)}</textarea>
+    <p class="note" id="prTaN" style="margin:4px 0 12px">${promoTaNota(edit)}</p>`;
   abrirHoja(`<div id="prHoja"><h3>Promocionar Banda</h3><p class="note" style="margin-top:-6px">${esc(b.nombre)}</p>
     <h2 class="f" style="font-size:14px;margin:10px 0 6px">Publicación para</h2>
     <div class="pills" style="margin-bottom:12px"><button class="pill ${P.red==="wa"?"on":""}" data-act="prRed" data-r="wa">WhatsApp</button><button class="pill ${P.red==="ig"?"on":""}" data-act="prRed" data-r="ig">Instagram</button></div>
     <h2 class="f" style="font-size:14px;margin:0 0 6px">Fotos</h2>${fs}
-    <h2 class="f" style="font-size:14px;margin:0 0 6px">Vista previa</h2>${pv}
+    ${ta}<h2 class="f" style="font-size:14px;margin:0 0 6px">Vista previa</h2>${pv}
     ${P.red==="ig" ? `<p class="note" style="margin:0 0 10px">En Instagram el texto no viaja con las fotos: al tocar PROMOCIONAR se copia solo, para pegarlo como descripción. Los links en la descripción no se pueden tocar: el de la banda conviene ponerlo también en la bio o en una historia.</p>` : ""}
     <div class="acts"><button class="btn" data-act="prCopiar">Copiar texto</button><button class="btn pri prmB" style="margin:0" data-act="prShare">PROMOCIONAR</button></div>
     ${ADMIN && MODO==="real" && !INV ? `<p class="note" style="margin:10px 0 0;text-align:center"><a href="#" data-act="prTpl">✎ Plantilla de este texto (Admin)</a>: cambia el texto de ${P.red==="wa" ? "WhatsApp" : "Instagram"} para todas las bandas.</p>` : ""}</div>`);
+  const t = $("#prTa"); if(t){ autoAl(t); t.addEventListener("input", promoEdita); }
+  if(edit) ATRAS.sucioH = true;   // v0.6.5: no perder lo editado al cerrar sin querer
+}
+const promoTaNota = edit => edit ? `Editado a mano (solo para esta vez). <a href="#" data-act="prTxtR">Volver al texto de la plantilla</a>`
+  : `Podés cambiarlo acá antes de compartir; la plantilla no se modifica.`;
+function promoEdita(){   // v0.6.5: guarda lo escrito y actualiza la Vista previa sin volver a pintar la hoja (no se pierde el cursor)
+  const P = PROMO, t = $("#prTa"); if(!P || !t) return;
+  P.ed = P.ed || {}; P.ed[P.red] = t.value;
+  const v = $("#prPvT"); if(v) v.innerHTML = promoPvT(P, t.value);
+  const n = $("#prTaN"); if(n) n.innerHTML = promoTaNota(true);
 }
 const dataAFile = (d, n) => { const [h, b64] = String(d).split(","), m = (h.match(/data:([^;]+)/)||[])[1] || "image/jpeg", bin = atob(b64), u = new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return new File([u], n, {type: m}); };
 function prCopiar(t, ok){ try{ return navigator.clipboard.writeText(t).then(()=>{ toast(ok || "Texto copiado"); return true; }, ()=>false); }catch(e){ return Promise.resolve(false); } }
 async function promoShare(){
   const P = PROMO, b = P && band(P.bid); if(!b) return;
-  const txt = promoTexto(b, P.red), nom = String(b.nombre||"banda").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "banda";
+  const txt = promoTxt(b, P), nom = String(b.nombre||"banda").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "banda";
   const files = P.fotos.filter(f=>P.sel.includes(f.id)).map((f,i)=>dataAFile(f.d, "toque-" + nom + "-" + (i+1) + ".jpg"));
   let conF = false; try{ conF = !!(files.length && navigator.canShare && navigator.canShare({files})); }catch(e){}
   const copiado = await prCopiar(txt, P.red==="ig" ? "Texto copiado: pegalo como descripción en Instagram" : "Texto copiado (por si la app no lo toma)");
@@ -1841,8 +1857,9 @@ const ACTS_PR = {
   prAbrir: t => promoAbrir(t.dataset.id),
   prRed: t => { if(PROMO){ PROMO.red = t.dataset.r==="ig" ? "ig" : "wa"; pintarPromo(); } },
   prFoto: t => { if(!PROMO) return; const id = t.dataset.id; PROMO.sel = PROMO.sel.includes(id) ? PROMO.sel.filter(x=>x!==id) : PROMO.fotos.map(f=>f.id).filter(x=>x===id || PROMO.sel.includes(x)); pintarPromo(); },
-  prCopiar: () => { const b = PROMO && band(PROMO.bid); if(b) prCopiar(promoTexto(b, PROMO.red)).then(ok=>{ if(!ok) toast("No se pudo copiar"); }); },
+  prCopiar: () => { const b = PROMO && band(PROMO.bid); if(b) prCopiar(promoTxt(b, PROMO)).then(ok=>{ if(!ok) toast("No se pudo copiar"); }); },
   prShare: () => promoShare(),
+  prTxtR: () => { if(PROMO && PROMO.ed){ delete PROMO.ed[PROMO.red]; pintarPromo(); } },   // v0.6.5
   prTpl: () => { if(!PROMO || !ADMIN) return; const b = band(PROMO.bid); if(b) hojaTpl(PROMO.red==="wa" ? "pw" : "pi", null, () => pintarPromo(), b); },   // v0.6.2
   prLkC: t => prLink(t.dataset.id, false),
   prLkS: t => prLink(t.dataset.id, true)
