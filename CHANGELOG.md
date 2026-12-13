@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. Detalle completo de cada versión: `DESARROLLO-TECNICO.md` → A y D.
 
+- v0.6.3 2026-12-13 — Botón Promocionar Banda arriba de todo al entrar a Mi banda (además de Así nos ven) [Patch].
 - v0.6.2 2026-12-13 — Plantillas de Promocionar Banda (WhatsApp / Instagram) editables solo por la administración: Configuraciones y "Plantilla (Admin)" en la hoja; de fábrica = texto de la v0.6.1; reglasVer 43 [Patch].
 - v0.6.1 2026-12-13 — Promocionar Banda (propia banda o Administración): texto para WhatsApp o Instagram con fotos elegidas (hasta 4, sin collage), Vista previa y PROMOCIONAR → Compartir; link de la banda (Copiar / Compartir) en la ficha [Patch].
 - v0.6.0 2026-12-12 — Actualización según la plataforma: bloque de Versión nuevo (aviso al abrir, al volver y cada 30 min; recarga sola al abrir con copia vieja) y `sw.js` con todo lo propio primero de la red.

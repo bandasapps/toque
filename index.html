@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.6.2">
+<meta name="app-version" content="v0.6.3">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -1883,6 +1883,7 @@ function vBanda(){
   const b = me(), ok = PASOS.filter(p=>p[2](b)).length;
   $("#main").innerHTML = `<h1>${esc(b.nombre)}</h1><p class="lead" style="margin-bottom:0">${ok===5?"Perfil completo 🤘":ok+" de 5 pasos · con todo completo aparecés mejor en las búsquedas"}</p>
     <div class="prog"><i style="width:${ok/5*100}%"></i></div>
+    ${puedePromo(b) ? `<button class="btn prmB" style="margin:14px 0 0" data-act="prAbrir" data-id="${esc(b.id)}">📣 Promocionar Banda</button>` : ""}
     ${avisoReglas()}
     ${MODO==="real" && b.oculta && (OC_AVISO || ADMIN) ? `<div class="sec" style="margin-top:16px"><h2>Banda oculta</h2><p class="note" style="margin:0">Las demás bandas no ven tu banda (en Buscar, Músicos, Matches ni Fechas): solo la ven los administradores.${ADMIN ? " Para volver a mostrarla: Tu cuenta → Administración → Bandas ocultas." : ""}</p></div>` : ""}
     ${MODO==="real" && S.acepto!==PRIV_VER ? `<div class="sec" style="margin-top:16px"><h2>Política de privacidad</h2><p class="note" style="margin:0 0 10px">Para seguir usando TOQUE, leé y aceptá la Política de privacidad: cuenta qué datos se guardan, quién los ve y cómo borrarlos.</p>
