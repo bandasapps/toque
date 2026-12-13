@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.6.1">
+<meta name="app-version" content="v0.6.2">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -892,10 +892,13 @@ const TPL_MAX = 3000, TPL_MAXT = 300;
 const TPL0 = {
   cf: "·\n📢 Próximo *toque*\n▶️· *{cuando}*[[ en *{donde}*]]\n\n\n{bandas}\n\n\n📆· *{cuando}*\n\n🔊· en {lugar_may}\n[[{instagram_local}]]\n[[\n📍 {direccion}]]\n\n{mapa}\n[[\n({barrio_zona})]]\n\n\n\n_{url}_\n·",
   ig: "🎸 Próximo toque[[ · {grilla_en_armado}]]\n📅 {fecha_larga}[[ · {hora}]]\n📍 {en_lugar}[[ ({ig_local})]]\n[[{direccion}]]\n🎟️ {entradas}\n[[👥 {menores}]]\n\nGrilla:\n{grilla}\n[[• {faltan}]]\n\n{hashtags}\nArmada en TOQUE · {url}",
-  igT: "{generos} {zona} #musicaenvivo #toque #toqueok {barrio}"
+  igT: "{generos} {zona} #musicaenvivo #toque #toqueok {barrio}",
+  // v0.6.2: Promocionar Banda (WhatsApp / Instagram). De fábrica = el texto de la v0.6.1. *negrita*: en Instagram pasa a letras en negrita.
+  pw: "*Presentación Banda*\n\n🎸 *{nombre}*[[\n🎶 {generos}]][[\n📍 {zona}]][[\n\n{bio}]][[\n\n📸 {instagram}\n{instagram_link}]]\n\nEncontral@s en *toque*\n{link_banda}\n\n{url_toque}",
+  pi: "*Presentación Banda*\n\n🎸 *{nombre}*[[\n🎶 {generos}]][[\n📍 {zona}]][[\n\n{bio}]][[\n\n📸 {instagram}\n{instagram_link}]]\n\nEncontral@s en *toque*\n{link_banda}\n\n{url_toque}[[\n\n{hashtags}]]"
 };
 const TPL = Object.assign({}, TPL0);
-function aplicarTpl(t){ Object.assign(TPL, TPL0); if(t && typeof t==="object") ["cf","ig","igT"].forEach(k=>{ if(typeof t[k]==="string" && t[k].trim()) TPL[k] = t[k].slice(0, k==="igT" ? TPL_MAXT : TPL_MAX); }); }
+function aplicarTpl(t){ Object.assign(TPL, TPL0); if(t && typeof t==="object") ["cf","ig","igT","pw","pi"].forEach(k=>{ if(typeof t[k]==="string" && t[k].trim()) TPL[k] = t[k].slice(0, k==="igT" ? TPL_MAXT : TPL_MAX); }); }
 /* Arma el texto: primero decide los bloques [[ ]] (con la plantilla sin reemplazar), después reemplaza todo de una vez. */
 function tplArmar(t, vars){
   const SEN = "\u0001", tiene = k => Object.prototype.hasOwnProperty.call(vars, k);
@@ -1760,18 +1763,20 @@ function prLink(id, compartir){
 const igB = b => String(b && b.ig || "").replace(/^@/, "").trim();
 const NEG = t => String(t).replace(/[A-Za-z0-9]/g, c=>{ const n = c.charCodeAt(0);   // negrita Unicode (sans serif) para Instagram
   return String.fromCodePoint(n<58 ? 0x1D7EC + n - 48 : n<91 ? 0x1D5D4 + n - 65 : 0x1D5EE + n - 97); });
-function promoTexto(b, red){
-  const ig = igB(b), wa = red==="wa", B = t => wa ? "*" + t + "*" : NEG(t);
-  const gen = (b.generos||[]).join(" · "), bio = bioB(b);
-  const l = [B("Presentación Banda"), "", "🎸 " + B(b.nombre)];
-  if(gen) l.push("🎶 " + gen);
-  if(b.zona) l.push("📍 " + zonaB(b));
-  if(bio) l.push("", bio);
-  if(ig) l.push("", "📸 @" + ig, "https://www.instagram.com/" + ig);
-  l.push("", "Encontral@s en " + B("toque"), linkBanda(b.id), "", TOQUE_URL + "/");
-  if(!wa){ const tg = [...new Set((b.generos||[]).slice(0,4).flatMap(genTags).concat(["#toque", "#" + TOQUE_IG]))]; l.push("", tg.join(" ")); }
-  return l.join("\n");
+/* v0.6.2: el texto sale de la plantilla (TPL.pw / TPL.pi, editables por la administración). En Instagram, lo que la plantilla
+   marca *así* va con letras en negrita Unicode (los * de los datos, como la Bio, quedan tal cual). */
+function varsPR(b){
+  const ig = igB(b);
+  return {nombre: String(b.nombre||"").replace(/\*/g, "").trim(), generos: (b.generos||[]).join(" · "), zona: b.zona ? zonaB(b) : "", bio: bioB(b),
+    instagram: ig ? "@" + ig : "", instagram_link: ig ? "https://www.instagram.com/" + ig : "", link_banda: linkBanda(b.id), url_toque: TOQUE_URL + "/",
+    hashtags: [...new Set((b.generos||[]).slice(0,4).flatMap(genTags).concat(["#toque", "#" + TOQUE_IG]))].join(" ")};
 }
+function promoArmar(t, b, red){
+  if(red==="wa") return tplArmar(t, varsPR(b));
+  const A = "\u0002", Z = "\u0003";   // marca la negrita de la plantilla antes de poner los datos
+  return tplArmar(String(t||"").replace(/\*([^*\n]+)\*/g, A + "$1" + Z), varsPR(b)).replace(/\u0002([^\u0003]*)\u0003/g, (m, x)=>NEG(x)).replace(/[\u0002\u0003]/g, "");
+}
+function promoTexto(b, red){ return promoArmar(red==="wa" ? TPL.pw : TPL.pi, b, red); }
 async function promoAbrir(id){
   const b = band(id); if(!puedePromo(b)) return;
   PROMO = {bid: id, red: PROMO && PROMO.bid===id ? PROMO.red : "wa", sel: [], fotos: [], est: "cargando"};
@@ -1800,7 +1805,8 @@ function pintarPromo(){
     <h2 class="f" style="font-size:14px;margin:0 0 6px">Fotos</h2>${fs}
     <h2 class="f" style="font-size:14px;margin:0 0 6px">Vista previa</h2>${pv}
     ${P.red==="ig" ? `<p class="note" style="margin:0 0 10px">En Instagram el texto no viaja con las fotos: al tocar PROMOCIONAR se copia solo, para pegarlo como descripción. Los links en la descripción no se pueden tocar: el de la banda conviene ponerlo también en la bio o en una historia.</p>` : ""}
-    <div class="acts"><button class="btn" data-act="prCopiar">Copiar texto</button><button class="btn pri prmB" style="margin:0" data-act="prShare">PROMOCIONAR</button></div></div>`);
+    <div class="acts"><button class="btn" data-act="prCopiar">Copiar texto</button><button class="btn pri prmB" style="margin:0" data-act="prShare">PROMOCIONAR</button></div>
+    ${ADMIN && MODO==="real" && !INV ? `<p class="note" style="margin:10px 0 0;text-align:center"><a href="#" data-act="prTpl">✎ Plantilla de este texto (Admin)</a>: cambia el texto de ${P.red==="wa" ? "WhatsApp" : "Instagram"} para todas las bandas.</p>` : ""}</div>`);
 }
 const dataAFile = (d, n) => { const [h, b64] = String(d).split(","), m = (h.match(/data:([^;]+)/)||[])[1] || "image/jpeg", bin = atob(b64), u = new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return new File([u], n, {type: m}); };
@@ -1824,6 +1830,7 @@ const ACTS_PR = {
   prFoto: t => { if(!PROMO) return; const id = t.dataset.id; PROMO.sel = PROMO.sel.includes(id) ? PROMO.sel.filter(x=>x!==id) : PROMO.fotos.map(f=>f.id).filter(x=>x===id || PROMO.sel.includes(x)); pintarPromo(); },
   prCopiar: () => { const b = PROMO && band(PROMO.bid); if(b) prCopiar(promoTexto(b, PROMO.red)).then(ok=>{ if(!ok) toast("No se pudo copiar"); }); },
   prShare: () => promoShare(),
+  prTpl: () => { if(!PROMO || !ADMIN) return; const b = band(PROMO.bid); if(b) hojaTpl(PROMO.red==="wa" ? "pw" : "pi", null, () => pintarPromo(), b); },   // v0.6.2
   prLkC: t => prLink(t.dataset.id, false),
   prLkS: t => prLink(t.dataset.id, true)
 };
@@ -2009,7 +2016,7 @@ const CAMPOS = ["nombre","generos","zona","wa","ig","mail","links","shows","esta
 /* Campos que las reglas aceptan en bandas/{uid} (bandaValida en firestore.rules). */
 const CAMPOS_OK = CAMPOS.concat(["zonas","equipoZonas","acepto","invito","creada","actualizada","localidad","genBusco","fotoP","subz","genTrib","genCov","fotoOc","genTribT","bio","part","loca"]);   // part/loca: v0.5.2   // genTribT/bio: v0.4.4 · fotoOc: v0.3.3 · genTrib/genCov: v0.1.11   // subz: v0.1.3 · localidad: v0.0.16 · genBusco: v0.0.19 · fotoP: v0.1.1
 /* v0.0.13: versión de firestore.rules que necesita esta app (tiene que coincidir con reglasVer en las reglas). */
-const REGLAS_VER = "42";
+const REGLAS_VER = "43";
 let REGLAS_VIEJAS = false, CONFIG = null;
 const basicoOk = b => PASOS[1][2](b);
 const ERR = {
@@ -3184,7 +3191,7 @@ function pintarAdmin(){
     <div class="mini"><div class="bd">Sub-zonas (barrios)<div class="note">${SUBZ.l.length} en el catálogo · ${SUBZ.x.length} descartada${SUBZ.x.length!==1?"s":""}${OTRAS.est==="ok" && sueltasSZ().length ? " · <b>" + sueltasSZ().length + " sin revisar</b>" : ""}</div></div><button class="btn sm" data-act="hojaCfgSZ">Editar</button></div>
     <div class="mini"><div class="bd">Localidades / Partidos<div class="note">${LOCA.est==="ok" ? LOCA.l.length + " en el catálogo (Radar y locales)" : "Catálogo para el Radar y los locales"}</div></div><button class="btn sm" data-act="hojaCfgLoca">Editar</button></div>
     <div class="mini"><div class="bd">Aviso a la banda oculta<div class="note">${OC_AVISO ? "Sí: la banda ve “Banda oculta” en Mi banda" : "No: se oculta sin que la banda se entere"}</div></div><button class="btn sm" data-act="hojaCfgO">Editar</button></div>
-    ${Object.keys(TPL_N).map(k=>`<div class="mini"><div class="bd">Plantilla: ${esc(TPL_N[k])}<div class="note">${TPL[k]===TPL0[k] ? "De fábrica" : "Personalizada"}${k==="ig" ? " · tags " + (TPL.igT===TPL0.igT ? "de fábrica" : "personalizados") : ""} · el texto inicial de cada fecha (después se puede editar en cada una)</div></div><button class="btn sm" data-act="hojaTpl" data-k="${k}">Editar</button></div>`).join("")}
+    ${Object.keys(TPL_N).map(k=>`<div class="mini"><div class="bd">Plantilla: ${esc(TPL_N[k])}<div class="note">${TPL[k]===TPL0[k] ? "De fábrica" : "Personalizada"}${k==="ig" ? " · tags " + (TPL.igT===TPL0.igT ? "de fábrica" : "personalizados") : ""} · ${TPL_PR(k) ? "el texto de Promocionar Banda de todas las bandas" : "el texto inicial de cada fecha (después se puede editar en cada una)"}</div></div><button class="btn sm" data-act="hojaTpl" data-k="${k}">Editar</button></div>`).join("")}
     <p class="note" style="margin:8px 0 0">${CONFIG ? "Valen para todas las bandas: cada una los toma al entrar a la app." : "Hoy rigen los valores de fábrica. Lo que guardes vale para todas las bandas (cada una lo toma al entrar a la app)."}</p></div>`;
   h += `<div class="sec"><h2>Administradores</h2>${ADM.est!=="ok" ? `<p class="note" style="margin:0">${ADM.est==="error" ? "No se pudo traer la lista." : "Buscando…"}</p>`
     : ADM.admins.map(a=>`<div class="mini"><div class="bd">${esc(a.id===S.me ? (me().nombre || "Tu cuenta") + " (vos)" : (band(a.id)||{}).nombre || a.nombre || "Cuenta sin banda")}</div>${a.id===S.me ? "" : `<button class="x" data-act="quitarAdm" data-id="${a.id}" title="Quitar" aria-label="Quitar">✕</button>`}</div>`).join("")}
@@ -3511,7 +3518,8 @@ const ACTS41C = {
    Editor con variables (se suman donde está el cursor), aviso de variables que no existen y de [[ ]] sin par, vista previa
    con una fecha real (la de donde se abrió, o una vigente) y Valores de fábrica. Se guarda en config/general.tpl con
    respaldo, como el resto de Configuraciones. También se abre desde Compartir la Fecha y Crear publicación (Admin). */
-const TPL_N = {cf: "texto para Compartir (WhatsApp)", ig: "texto del posteo (Instagram)"};
+const TPL_N = {cf: "texto para Compartir (WhatsApp)", ig: "texto del posteo (Instagram)", pw: "Promocionar Banda (WhatsApp)", pi: "Promocionar Banda (Instagram)"};
+const TPL_PR = k => k==="pw" || k==="pi";   // v0.6.2: plantillas de Promocionar Banda (con datos de una banda, no de una fecha)
 const TPL_V = {
   cf: {cuando:"día y hora (ej. sáb 12/12 21.00 hs)", dia:"día", hora:"hora (21.00 hs)", donde:"barrio del local (o la zona)", barrio:"barrio del local", zona:"zona",
     tipo:"tipo de fecha (Próximo toque…)", bandas:"bandas, una por renglón en *negrita* con “+” entre ellas", bandas_linea:"bandas en un renglón (A + B)",
@@ -3521,7 +3529,13 @@ const TPL_V = {
   ig: {fecha_larga:"Sábado 12 de diciembre", dia:"día corto", hora:"hora (21.00 hs)", en_lugar:"en LOCAL (o Lugar a confirmar)", lugar:"nombre del local", ig_local:"@ del local",
     direccion:"calle, barrio y zona", barrio:"barrio del local", zona:"zona", entradas:"Entradas a $X (o Entrada libre)", menores:"aclaración de menores",
     grilla:"• banda @instagram, una por renglón", bandas_linea:"bandas en un renglón (A + B)", faltan:"+ N bandas a confirmar", grilla_en_armado:"“grilla en armado” si la grilla está incompleta",
-    tipo:"tipo de fecha (Próximo toque…)", generos:"géneros (Rock · Pop)", hashtags:"tags (géneros, zona, #musicaenvivo, #toque, #toqueok, #Barrio)", url:"link de TOQUE"}
+    tipo:"tipo de fecha (Próximo toque…)", generos:"géneros (Rock · Pop)", hashtags:"tags (géneros, zona, #musicaenvivo, #toque, #toqueok, #Barrio)", url:"link de TOQUE"},
+  pw: {nombre:"nombre de la banda", generos:"géneros (Rock · Pop)", zona:"zona · Localidad / barrio", bio:"Bio de la banda (descripción larga)",
+    instagram:"@ de la banda", instagram_link:"link al Instagram de la banda", link_banda:"link de la banda en TOQUE (abre la app directo en la banda)", url_toque:"link de TOQUE (inicio)",
+    hashtags:"tags (géneros, #toque, #toqueok)"},
+  pi: {nombre:"nombre de la banda", generos:"géneros (Rock · Pop)", zona:"zona · Localidad / barrio", bio:"Bio de la banda (descripción larga)",
+    instagram:"@ de la banda", instagram_link:"link al Instagram de la banda", link_banda:"link de la banda en TOQUE (abre la app directo en la banda)", url_toque:"link de TOQUE (inicio)",
+    hashtags:"tags (géneros, #toque, #toqueok)"}
 };
 /* v0.4.3: ejemplos fijos del diccionario de variables (se usan si la fecha de la vista previa no tiene ese dato). */
 const TPL_EJ = {
@@ -3533,6 +3547,10 @@ const TPL_EJ = {
     direccion:"Av. Corrientes 1234, Villa Crespo, CABA", barrio:"Villa Crespo", zona:"CABA", entradas:"Entradas a $5.000", menores:"Menores acompañados a toda hora",
     grilla:"• Los Ruidos @losruidos⏎• La Siesta", bandas_linea:"Los Ruidos + La Siesta", faltan:"+ 1 banda a confirmar", grilla_en_armado:"grilla en armado",
     tipo:"Próximo toque", generos:"Rock · Pop", hashtags:"#rock #pop #caba #musicaenvivo #toque #toqueok #VillaCrespo", url:"https://bandasapps.github.io/toque/"},
+  pw: {nombre:"Los Ruidos", generos:"Rock · Pop", zona:"CABA · Villa Crespo", bio:"Banda de rock de Villa Crespo…", instagram:"@losruidos",
+    instagram_link:"https://www.instagram.com/losruidos", link_banda:"https://bandasapps.github.io/toque/?banda=…", url_toque:"https://bandasapps.github.io/toque/", hashtags:"#rock #pop #toque #toqueok"},
+  pi: {nombre:"Los Ruidos", generos:"Rock · Pop", zona:"CABA · Villa Crespo", bio:"Banda de rock de Villa Crespo…", instagram:"@losruidos",
+    instagram_link:"https://www.instagram.com/losruidos", link_banda:"https://bandasapps.github.io/toque/?banda=…", url_toque:"https://bandasapps.github.io/toque/", hashtags:"#rock #pop #toque #toqueok"},
   tg: {generos:"#rock #pop", zona:"#caba", barrio:"#VillaCrespo", lugar:"#ElGalpon", bandas:"#LosRuidos #LaSiesta", tipo:"#ProximoToque"}
 };
 /* Valor de ejemplo para el diccionario: el de la fecha de la vista previa (en un renglón, recortado) o el fijo. */
@@ -3541,25 +3559,30 @@ function tplDicc(defs, vals, ejs, act){
   return Object.entries(defs).map(([v,d])=>{ const r = vals ? tplEjTxt(vals[v]) : "", e = r || ejs[v] || "";
     return `<button class="tpld" data-act="${act}" data-v="${v}"><span class="tpld-v">{${v}}</span><span class="tpld-d">${esc(d)}</span><span class="tpld-e">Ej.: <b>${esc(e)}</b>${vals && !r ? " <i>(en esta fecha, vacío)</i>" : ""}</span></button>`; }).join("");
 }
-let TPLE = {k:"cf", f:null, luego:null};
+let TPLE = {k:"cf", f:null, luego:null, b:null};
+/* v0.6.2: banda de ejemplo para la vista previa de Promocionar Banda: la de donde se abrió, la propia o la primera con datos. */
+function tplBandaEj(){ const L = (S && S.bandas || []).filter(b=>b && !b.pre && b.nombre); return band(S && S.me) && !band(S.me).pre ? band(S.me) : L.find(b=>(b.generos||[]).length && b.zona) || L[0] || null; }
 function tplFechaEj(){ const L = (S && S.fechas || []).filter(f=>!f.cancelada); return L.find(f=>vigente(f) && f.loc) || L.find(vigente) || L[0] || null; }
 const tplPares = t => (t.match(/\[\[/g)||[]).length === (t.match(/\]\]/g)||[]).length;
-function hojaTpl(k, f, luego){
-  TPLE = {k, f: f || tplFechaEj(), luego: luego || null};
+function hojaTpl(k, f, luego, b){
+  const pr = TPL_PR(k);
+  TPLE = {k, f: pr ? null : f || tplFechaEj(), luego: luego || null, b: pr ? b || tplBandaEj() : null};
+  const ejO = pr ? TPLE.b : TPLE.f, que = pr ? "banda" : "fecha";
   abrirHoja(`<h3>Plantilla: ${esc(TPL_N[k])}</h3>
-    <p class="note" style="margin-top:-6px">Es el texto con el que arranca cada fecha en <b>${k==="cf" ? "Compartir la Fecha" : "Crear publicación → Texto del posteo"}</b>; en cada fecha se sigue pudiendo editar como siempre. Vale para todas las bandas.</p>
+    <p class="note" style="margin-top:-6px">${pr ? `Es el texto de <b>Promocionar Banda → ${k==="pw" ? "WhatsApp" : "Instagram"}</b>, armado con los datos de cada banda. Vale para todas las bandas; solo la administración lo cambia.`
+      : `Es el texto con el que arranca cada fecha en <b>${k==="cf" ? "Compartir la Fecha" : "Crear publicación → Texto del posteo"}</b>; en cada fecha se sigue pudiendo editar como siempre. Vale para todas las bandas.`}</p>
     <textarea id="tplTa" rows="12" maxlength="${TPL_MAX}" spellcheck="false" aria-label="Plantilla" class="tpl-ta">${esc(TPL[k])}</textarea>
     <p class="note" id="tplAv" style="margin:4px 0 0"></p>
     <details class="tpld-box" open><summary><b>Diccionario de variables</b> (tocá una para sumarla donde está el cursor)</summary>
-      <p class="note" style="margin:4px 0 6px">${TPLE.f ? "Los ejemplos son los datos de la fecha de la vista previa; si esa fecha no tiene el dato, va un ejemplo inventado." : "Ejemplos inventados (no hay fechas cargadas)."}</p>
+      <p class="note" style="margin:4px 0 6px">${ejO ? "Los ejemplos son los datos de la " + que + " de la vista previa; si esa " + que + " no tiene el dato, va un ejemplo inventado." : "Ejemplos inventados (no hay " + que + "s cargadas)."}</p>
       <div class="tpld-l" id="tplDic"></div></details>
     ${k==="ig" ? `<div class="tplt"><p class="note" style="margin:0 0 4px"><b>Tags de {hashtags}</b>: de qué se arman. Usá variables de tags (abajo), tags fijos con <b>#</b> (#musicaenvivo) o palabras (se les pone # solo: <b>Villa Crespo</b> → #Villa #Crespo; <b>VillaCrespo</b> → #VillaCrespo). Separados por espacios; no se repiten.</p>
       <input id="tplTg" type="text" maxlength="${TPL_MAXT}" spellcheck="false" autocomplete="off" aria-label="Tags de hashtags" class="tpl-ta tpl-tg" value="${esc(TPL.igT)}">
       <p class="note" id="tplTgAv" style="margin:4px 0 0"></p>
       <p class="note" style="margin:4px 0 0">Quedan: <b id="tplTgR"></b></p>
       <details class="tpld-box"><summary><b>Variables de tags</b> (tocá una para sumarla a los tags)</summary><div class="tpld-l" id="tplDicT"></div></details></div>` : ""}
-    <details class="note" style="margin:8px 0"><summary>¿Cómo se usa?</summary><p style="margin:6px 0 0">Cada <b>{variable}</b> se reemplaza por el dato de la fecha (dejá apretada una variable para ver qué trae). Lo que va entre <b>[[</b> y <b>]]</b> se quita si alguna variable de adentro queda vacía, por ejemplo <b>[[👥 {menores}]]</b>; si el renglón queda vacío, se quita entero. Para que un renglón en blanco se vaya junto con el dato, poné el salto de renglón adentro: <b>[[</b>⏎<b>📍 {direccion}]]</b>. Los renglones en blanco se respetan. ${k==="cf" ? "Formato de WhatsApp: <b>*negrita*</b>, <i>_itálica_</i>." : "Instagram no tiene negrita ni itálica."}</p></details>
-    <p class="note" style="margin:10px 0 4px"><b>Vista previa</b>${TPLE.f ? " con la fecha del " + esc(fdia(TPLE.f.fecha)) + " en " + esc(lugarN(TPLE.f) || "lugar a definir") : ""}:</p>
+    <details class="note" style="margin:8px 0"><summary>¿Cómo se usa?</summary><p style="margin:6px 0 0">Cada <b>{variable}</b> se reemplaza por el dato de la ${que} (dejá apretada una variable para ver qué trae). Lo que va entre <b>[[</b> y <b>]]</b> se quita si alguna variable de adentro queda vacía, por ejemplo <b>[[👥 {menores}]]</b>; si el renglón queda vacío, se quita entero. Para que un renglón en blanco se vaya junto con el dato, poné el salto de renglón adentro: <b>[[</b>⏎<b>📍 {direccion}]]</b>. Los renglones en blanco se respetan. ${k==="cf" || k==="pw" ? "Formato de WhatsApp: <b>*negrita*</b>, <i>_itálica_</i>." : k==="pi" ? "Instagram no tiene negrita: lo que pongas entre <b>*asteriscos*</b> sale con letras en negrita (solo las letras y números sin acento)." : "Instagram no tiene negrita ni itálica."}</p></details>
+    <p class="note" style="margin:10px 0 4px"><b>Vista previa</b>${pr ? (TPLE.b ? " con la banda " + esc(TPLE.b.nombre) : "") : TPLE.f ? " con la fecha del " + esc(fdia(TPLE.f.fecha)) + " en " + esc(lugarN(TPLE.f) || "lugar a definir") : ""}:</p>
     <div id="tplPv" class="cf-pre tpl-pv"></div>
     <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="tplFab">Valores de fábrica</button><button class="btn" data-act="tplVolver">${luego ? "Volver" : "Cancelar"}</button><button class="btn pri" data-act="guardarTpl">Guardar</button></div>`);
   $("#tplTa").addEventListener("input", tplPrev); const tg = $("#tplTg"); if(tg) tg.addEventListener("input", tplPrev); tplPrev();
@@ -3577,6 +3600,11 @@ function tplPrev(){
       tg.trim() ? "" : "⚠ Sin tags: si no querés tags, sacá <b>{hashtags}</b> del texto.", t.includes("{hashtags}") ? "" : "El texto no usa <b>{hashtags}</b>: estos tags no van a aparecer."].filter(Boolean).join("<br>");
     const r = $("#tplTgR"); if(r) r.textContent = f ? pubTags(f, tg) || "(ninguno)" : tagsPalabras(tg).map(w=>{ const m = w.match(/^\{([a-z_]+)\}$/); return m ? TPL_EJ.tg[m[1]] || "" : w.charAt(0)==="#" ? w : hashtagP(w); }).filter(Boolean).join(" ");
     const dt = $("#tplDicT"); if(dt && !dt.childElementCount) dt.innerHTML = tplDicc(TAG_V, f ? tagsVars(f) : null, TPL_EJ.tg, "tplInsT");
+  }
+  if(TPL_PR(k)){   // v0.6.2: Promocionar Banda
+    const b = TPLE.b, dic = $("#tplDic"); if(dic) dic.innerHTML = tplDicc(TPL_V[k], b ? varsPR(b) : null, TPL_EJ[k], "tplIns");
+    if(!b){ pv.textContent = "No hay bandas cargadas para la vista previa."; return; }
+    const out = promoArmar(t, b, k==="pw" ? "wa" : "ig"); pv.innerHTML = k==="pw" ? cfVista(out) : esc(out); return;
   }
   const vars = f ? (k==="cf" ? (()=>{ const l = f.loc && loc(f.loc), g = l ? geoLocal(l) : null; return varsCF(f, g && g.ok && g.zonaOk ? g.txt : ""); })() : varsIG(f, tg)) : null;
   const dic = $("#tplDic"); if(dic) dic.innerHTML = tplDicc(TPL_V[k], vars, TPL_EJ[k], "tplIns");   // v0.4.3: diccionario con ejemplos

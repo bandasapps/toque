@@ -108,6 +108,8 @@ rules_version = '2';
 // v0.5.2: "Municipio" pasa a llamarse "Partido". Locales con part opcional (Partido, hasta 60; loca pasa a ser la Localidad;
 // ninguno de los dos entra en la copia de cada edición). Bandas con part y loca opcionales (Partido y Localidad de la Prov. de
 // Buenos Aires, hasta 60 cada uno). reglasVer pasa a 42.
+// v0.6.2: config/general.tpl suma pw y pi opcionales (plantillas de Promocionar Banda para WhatsApp e Instagram, hasta
+// 3000 caracteres cada una; solo las que difieren de fábrica). reglasVer pasa a 43.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -227,9 +229,10 @@ service cloud.firestore {
         && (!('ocAviso' in d) || d.ocAviso is bool)
         && (!('tiposL' in d) || (d.tiposL is list && d.tiposL.size() >= 1 && d.tiposL.size() <= 20))
         && (!('cat' in d) || (d.cat is list && d.cat.size() >= 1 && d.cat.size() <= 40))   // v0.2.5
-        && (!('tpl' in d) || (d.tpl is map && d.tpl.keys().hasOnly(['cf','ig','igT'])
+        && (!('tpl' in d) || (d.tpl is map && d.tpl.keys().hasOnly(['cf','ig','igT','pw','pi'])
             && (!('cf' in d.tpl) || texto(d.tpl.cf, 3000)) && (!('ig' in d.tpl) || texto(d.tpl.ig, 3000))   // v0.4.1
-            && (!('igT' in d.tpl) || texto(d.tpl.igT, 300))))   // v0.4.3: tags de {hashtags}
+            && (!('igT' in d.tpl) || texto(d.tpl.igT, 300))   // v0.4.3: tags de {hashtags}
+            && (!('pw' in d.tpl) || texto(d.tpl.pw, 3000)) && (!('pi' in d.tpl) || texto(d.tpl.pi, 3000))))   // v0.6.2: Promocionar Banda
         && d.por == request.auth.uid && d.cuando == request.time;
     }
     // v0.5.0: catálogo de Localidades / Partidos: l = [{n, p}] (nombre y provincia).
@@ -516,7 +519,7 @@ service cloud.firestore {
     }
     // Marca de versión de estas reglas (ver arriba). No hace falta crear el documento.
     match /reglasVer/{v} {
-      allow get: if verPublico() && v == '42';
+      allow get: if verPublico() && v == '43';
     }
     // v0.4.0: respaldos (copias antes de cambiar Configuraciones o importar locales). Solo la administración.
     match /respaldos/{rid} {

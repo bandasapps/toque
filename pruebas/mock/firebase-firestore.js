@@ -3,6 +3,7 @@
 // reclamos (clave) y acepto al crear la banda; desde v0.0.12 locales ocultos, borrar reseñas (admin), reportes y admins.
 // v0.5.1: radar con x (bandas excluidas, hasta 100) y xe (bool), opcionales.
 // v0.5.2: part en locales (hasta 60; no en la copia); bandas sin control de campos acá (part / loca pasan).
+// v0.6.2: reglasVer/43; tpl también con pw y pi (Promocionar Banda, hasta 3000).
 // v0.5.0: reglasVer/40 (acepta 37 a 49); usuarios con radar ({on, p, b, l}); loca en locales (hasta 60; no en la copia);
 // config/localidades solo administradores ({l hasta 2500, por, cuando}).
 // v0.4.3: reglasVer/37; tpl también con igT (tags de {hashtags}, hasta 300).
@@ -173,7 +174,7 @@ function check(before, after, ops){
         || !Array.isArray(nv.equipos) || !nv.equipos.length || nv.equipos.length>40 || typeof nv.eqNota!=="string" || nv.eqNota.length>600
         || (nv.tiposL!==undefined && (window.__REGLAS_VIEJAS || !Array.isArray(nv.tiposL) || !nv.tiposL.length || nv.tiposL.length>20))
         || (nv.cat!==undefined && (window.__REGLAS_VIEJAS || !Array.isArray(nv.cat) || !nv.cat.length || nv.cat.length>40))   // v0.2.5
-        || (nv.tpl!==undefined && (window.__REGLAS_VIEJAS || !nv.tpl || typeof nv.tpl!=="object" || Object.keys(nv.tpl).some(k=>!['cf','ig','igT'].includes(k) || typeof nv.tpl[k]!=="string" || nv.tpl[k].length>(k==='igT' ? 300 : 3000))))   // v0.4.1 / v0.4.3
+        || (nv.tpl!==undefined && (window.__REGLAS_VIEJAS || !nv.tpl || typeof nv.tpl!=="object" || Object.keys(nv.tpl).some(k=>!['cf','ig','igT','pw','pi'].includes(k) || typeof nv.tpl[k]!=="string" || nv.tpl[k].length>(k==='igT' ? 300 : 3000))))   // v0.4.1 / v0.4.3
         || Object.keys(nv).some(k=>!['ticket','equipos','eqNota','zonas','ocAviso','tiposL','cat','tpl','por','cuando'].includes(k))) throw perm("config"); }
     if(col==="fechas" && o.op!=="delete" && nv && nv.local!==undefined && !/^[a-z0-9]{1,24}$/.test(nv.local)) throw perm("fecha local");
     if(col==="resenas" && o.op!=="delete" && nv && nv.tl!==undefined && !/^[a-z0-9]{1,24}$/.test(nv.tl)) throw perm("resena tl");

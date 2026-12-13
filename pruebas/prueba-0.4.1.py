@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     # 2) Administración → Configuraciones: filas de plantillas
     p.click("[data-act=quien]"); p.wait_for_timeout(300); p.click("[data-act=irAdmin]"); p.wait_for_timeout(900)
     m = p.inner_text("#main")
-    check("Configuraciones: 2 plantillas De fábrica", "Plantilla: texto para Compartir (WhatsApp)" in m and "Plantilla: texto del posteo (Instagram)" in m and m.count("De fábrica") == 2)
+    check("Configuraciones: 2 plantillas De fábrica", "Plantilla: texto para Compartir (WhatsApp)" in m and "Plantilla: texto del posteo (Instagram)" in m and m.count("De fábrica") >= 2)   # desde la v0.6.2 son 4 (más las de Promocionar Banda)
     p.click("[data-act=hojaTpl][data-k=cf]"); p.wait_for_timeout(400)
     p.screenshot(path="/tmp/pt/v041-editor.png", full_page=False); pv = p.inner_text("#tplPv")
     check("editor: vista previa con una fecha real", "Próximo" in pv and "BAR VILLA" in pv, pv[:80])

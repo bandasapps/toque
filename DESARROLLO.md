@@ -12,17 +12,18 @@
 | URL publicada | https://bandasapps.github.io/toque (anda también sin la barra final: GitHub redirige a `/toque/`) |
 | Tipo | Web HTML (un solo `index.html`), **PWA instalable** desde la v0.1.5 (`manifest.webmanifest` + `sw.js`) |
 | Estado | Prototipo completo en Firebase: ingreso (Google, email, Invitad@), Mi banda (con Promocionar Banda), Buscar, Músicos, Matches, Fechas (Calendario, Radar, Mis fechas, Compartir, publicaciones para Instagram), Mejores locales (backline, dirección validada, Partido / Localidad / Barrio normalizados), Administración (configuraciones, reportes, planillas, respaldos, plantillas), PWA instalable. Qué trajo cada versión: sección 7 y `DESARROLLO-TECNICO.md` → D |
-| Última versión (Release) | v0.6.1 — 2026-12-13 (Patch) |
+| Última versión (Release) | v0.6.2 — 2026-12-13 (Patch) |
 | Se conecta con | Firebase, proyecto propio `toque-e3b8d` (Authentication con Google, email y **Anónimo** para Invitad@ + Firestore en `southamerica-east1`) |
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK; la PWA usa el Chrome del dispositivo) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md: Entorno de Claude para probar, Firebase: reglas publicadas solas, Web instalable (PWA), Fechas "hoy" en JavaScript, Datos públicos de referencia |
 
 ## 2. Etapa actual
-**v0.6.1 — Promocionar Banda (cerrada, falta la prueba del usuario)**
-- Hecho: link de la banda (Copiar / Compartir) en la ficha; botón naranja **Promocionar Banda** debajo de la foto Principal (propia banda en Así nos ven, o Administración en cualquier ficha) → hoja con WhatsApp / Instagram, fotos a elección (hasta 4, sin collage), Vista previa y **PROMOCIONAR** → Compartir. Pasos de prueba: `DESARROLLO-TECNICO.md` → A (v0.6.1).
-- Antes (v0.6.0 y anteriores): en `CHANGELOG.md` y pasos de prueba en `DESARROLLO-TECNICO.md` → A.
+**v0.6.2 — Plantillas de Promocionar Banda (cerrada, falta la prueba del usuario)**
+- Hecho: plantillas **Promocionar Banda (WhatsApp)** y **(Instagram)**, solo Administración (Configuraciones, o "✎ Plantilla de este texto (Admin)" en la hoja de Promocionar), con diccionario de variables, vista previa con una banda y Valores de fábrica (= texto de la v0.6.1). Reglas: reglasVer 43. Pasos de prueba: `DESARROLLO-TECNICO.md` → A (v0.6.2).
+- Antes (v0.6.1 y anteriores): en `CHANGELOG.md` y pasos de prueba en `DESARROLLO-TECNICO.md` → A.
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
+- Probar la v0.6.2 — listo cuando: la corrida de **Publicar reglas de Firestore** (reglasVer 43) está en verde; en Administración → Configuraciones se editan y guardan las plantillas de Promocionar Banda (WhatsApp / Instagram) y Promocionar Banda usa el texto nuevo; una banda común no ve el link de la plantilla. Si se quiere vista previa en vivo dentro de la hoja de Promocionar mientras se edita, queda como pedido aparte.
 - Probar la v0.6.1 — listo cuando: en el perfil de la banda (Así nos ven, o cualquier ficha con Administración) se ve Promocionar Banda, muestra la Vista previa con las fotos elegidas y PROMOCIONAR abre Compartir con fotos y texto (WhatsApp) o fotos con el texto copiado (Instagram); el link de la banda se copia y se comparte. Si se quiere el collage (una sola imagen con las fotos), queda como pedido aparte.
 - Probar la v0.6.0 — listo cuando: con TOQUE abierta (pestaña e instalada), al salir una Release nueva aparece el aviso (al volver a la app o a los 30 min); al abrirla después carga sola la última; sin conexión abre la copia guardada.
 **v0.5.2 subida** (Partido / Localidad normalizados, Barrios de CABA, "Partido"). Retomar con *"Seguimos con TOQUE. Leé DESARROLLO.md del repo bandasapps/toque"* y el pedido nuevo.
@@ -34,6 +35,7 @@
 - Dudas abiertas / bugs conocidos: `DESARROLLO-TECNICO.md` → F.1 (buscar solo el tema).
 
 ## 4. Decisiones vigentes (las últimas; todas en `DESARROLLO-TECNICO.md` → B)
+- 2026-12-13 v0.6.2 (Release **Patch**, opción B: más liviana): plantillas `pw` / `pi` en config/general.tpl, en el editor de plantillas existente; de fábrica = texto de la v0.6.1; en Instagram `*texto*` → negrita Unicode; {hashtags} fijo (géneros + #toque #toqueok). (Detalle en `DESARROLLO-TECNICO.md` → B.)
 - 2026-12-13 v0.6.1 (Release **Patch**, opción 1: sin collage, fotos como archivos aparte): lo pedido. Claude: la propia banda lo ve en **Así nos ven**; link solo modo real y no Invitad@; texto con géneros, zona y Bio; Instagram con negrita Unicode + hashtags, comparte solo fotos y copia el texto; fotos Ocultas sin marcar. (Detalle en `DESARROLLO-TECNICO.md` → B.)
 - 2026-12-12 v0.6.0 (Release **Minor**, opción A: cambios y verificación leyendo el código; la prueba la hace el usuario): `sw.js` pasa a la regla de la plantilla; también los íconos, logos y `datos/localidades-pba.json` van primero a la red (antes: copia guardada y actualización por detrás). Migración a `CLAUDE.md` (historial a `CHANGELOG.md`; dudas abiertas y datos técnicos por versión a `DESARROLLO-TECNICO.md` → F).
 - 2026-12-07 v0.5.2 (Release **Patch**, opción A: todo en un chat): lo pedido. Además (de Claude, avisado): nómina guardada en el repo (no se consulta en vivo; la API Georef estaba caída y así anda sin conexión); localidades de Georef (base BAHRA) por partido; Localidad de la lista en zonas de la provincia y libre en las de otras provincias; tipo de Zona por nombre / nombre corto / descripción / alcance; Barrio de CABA estricto con Zona CABA (local y Barrios de Mi banda), en el resto libre con sugerencias; Partido y Localidad de la banda aparte de la "Localidad" del alcance de la Zona; local de CABA sin Partido ni Localidad; datos viejos no se reescriben (se leen bien y se guardan al editar); el catálogo de Administración queda como **Localidades / Partidos**. (Detalle en `DESARROLLO-TECNICO.md` → B.)
