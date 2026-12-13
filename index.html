@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.6.3">
+<meta name="app-version" content="v0.6.4">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -852,6 +852,19 @@ const normLink = (l, nombre) => {
   return {url:"https://"+(lkT(s)==="spotify"?"open.spotify.com/search/":"www.youtube.com/results?search_query=")+encodeURIComponent(nombre||""), titulo:""};
 };
 const normLinks = b => { b.links = (Array.isArray(b.links)?b.links:[]).slice(0,LINKS_MAX).map(l=>normLink(l,b.nombre)); };
+/* v0.6.4: variables de los 5 links de música de una banda, para todas las plantillas de texto
+   (Promocionar Banda: la banda; Compartir y texto del posteo: la banda que organiza la fecha).
+   {musica_N} = link N · {tema_N} = título del link N (o "Tema N") · {musica} = todos, uno por renglón. Vacías si no hay link. */
+function varsMus(b){
+  const L = (b && Array.isArray(b.links) ? b.links : []).slice(0, LINKS_MAX).map(l=>normLink(l, b.nombre)).filter(l=>l.url), o = {};
+  for(let i=0; i<LINKS_MAX; i++){ const l = L[i]; o["musica_" + (i+1)] = l ? l.url : ""; o["tema_" + (i+1)] = l ? (l.titulo || "Tema " + (i+1)).replace(/\*/g, "").trim() : ""; }
+  o.musica = L.map((l,i)=>"▶️ " + (l.titulo || "Tema " + (i+1)).replace(/\*/g, "").trim() + " (" + lkN(l) + ")\n" + l.url).join("\n");
+  return o;
+}
+const MUS_V = (q => { const o = {musica: "música de " + q + ": todos los links, uno por renglón con su título"};
+  for(let i=1; i<=LINKS_MAX; i++){ o["musica_" + i] = "link " + i + " de música de " + q; o["tema_" + i] = "título del link " + i + " de música de " + q; } return o; });
+const MUS_EJ = (() => { const o = {musica: "▶️ Ruido blanco (YouTube)⏎https://youtu.be/…"};
+  for(let i=1; i<=LINKS_MAX; i++){ o["musica_" + i] = i%2 ? "https://youtu.be/…" : "https://open.spotify.com/track/…"; o["tema_" + i] = i===1 ? "Ruido blanco" : "Tema " + i; } return o; })();
 const buscandoTit = new Set();     // urls con el título en camino
 /* Trae el título desde YouTube / Spotify (oEmbed). Si no se puede, devuelve "". */
 async function tituloLink(url){
@@ -902,8 +915,8 @@ function aplicarTpl(t){ Object.assign(TPL, TPL0); if(t && typeof t==="object") [
 /* Arma el texto: primero decide los bloques [[ ]] (con la plantilla sin reemplazar), después reemplaza todo de una vez. */
 function tplArmar(t, vars){
   const SEN = "\u0001", tiene = k => Object.prototype.hasOwnProperty.call(vars, k);
-  let s = String(t||"").replace(/\[\[([\s\S]*?)\]\]/g, (m, a) => [...a.matchAll(/\{([a-z_]+)\}/g)].some(x=>tiene(x[1]) && !String(vars[x[1]]==null ? "" : vars[x[1]]).trim()) ? SEN : a);
-  s = s.replace(/\{([a-z_]+)\}/g, (m, k) => tiene(k) ? String(vars[k]==null ? "" : vars[k]) : m);
+  let s = String(t||"").replace(/\[\[([\s\S]*?)\]\]/g, (m, a) => [...a.matchAll(/\{([a-z0-9_]+)\}/g)].some(x=>tiene(x[1]) && !String(vars[x[1]]==null ? "" : vars[x[1]]).trim()) ? SEN : a);
+  s = s.replace(/\{([a-z0-9_]+)\}/g, (m, k) => tiene(k) ? String(vars[k]==null ? "" : vars[k]) : m);
   return s.split("\n").filter(l=>!(l.includes(SEN) && !l.split(SEN).join("").trim())).join("\n").split(SEN).join("");
 }
 /* Aplica config/general (null = valores de fábrica). Se llama al entrar, antes de leer bandas y fechas. */
@@ -1234,7 +1247,7 @@ function varsCF(f, dn){
     instagram_local: l && l.ig ? "https://www.instagram.com/" + String(l.ig).replace(/^@/, "").trim() : "",
     direccion: l && l.dir ? provCorta(dn || l.dir) : "", mapa: l && l.gm ? l.gm : CF_SUG, link_maps: l && l.gm || "",
     barrio_zona: donde ? (barrio ? N(barrio) + (zona && zona.toLowerCase()!==barrio.toLowerCase() ? " - " + zona : "") : N(zona)) : "",
-    entradas: pubEntrada(f.ticket), url: MODO==="real" ? linkFecha(f.id) : TOQUE_URL, url_toque: TOQUE_URL};   // v0.4.2: url = link de la fecha
+    entradas: pubEntrada(f.ticket), url: MODO==="real" ? linkFecha(f.id) : TOQUE_URL, url_toque: TOQUE_URL, ...varsMus(band(f.org))};   // v0.4.2: url = link de la fecha · v0.6.4: música de la organizadora
 }
 function textoCF(f, dn){ return tplArmar(TPL.cf, varsCF(f, dn)); }
 /* Vista previa con la negrita y la itálica como se ven en WhatsApp (solo para la hoja; el texto copiado lleva los signos). */
@@ -1769,7 +1782,7 @@ function varsPR(b){
   const ig = igB(b);
   return {nombre: String(b.nombre||"").replace(/\*/g, "").trim(), generos: (b.generos||[]).join(" · "), zona: b.zona ? zonaB(b) : "", bio: bioB(b),
     instagram: ig ? "@" + ig : "", instagram_link: ig ? "https://www.instagram.com/" + ig : "", link_banda: linkBanda(b.id), url_toque: TOQUE_URL + "/",
-    hashtags: [...new Set((b.generos||[]).slice(0,4).flatMap(genTags).concat(["#toque", "#" + TOQUE_IG]))].join(" ")};
+    hashtags: [...new Set((b.generos||[]).slice(0,4).flatMap(genTags).concat(["#toque", "#" + TOQUE_IG]))].join(" "), ...varsMus(b)};   // v0.6.4: música
 }
 function promoArmar(t, b, red){
   if(red==="wa") return tplArmar(t, varsPR(b));
@@ -3538,6 +3551,9 @@ const TPL_V = {
     instagram:"@ de la banda", instagram_link:"link al Instagram de la banda", link_banda:"link de la banda en TOQUE (abre la app directo en la banda)", url_toque:"link de TOQUE (inicio)",
     hashtags:"tags (géneros, #toque, #toqueok)"}
 };
+/* v0.6.4: los 5 links de música en todas las plantillas */
+Object.assign(TPL_V.cf, MUS_V("la banda que organiza")); Object.assign(TPL_V.ig, MUS_V("la banda que organiza"));
+Object.assign(TPL_V.pw, MUS_V("la banda")); Object.assign(TPL_V.pi, MUS_V("la banda"));
 /* v0.4.3: ejemplos fijos del diccionario de variables (se usan si la fecha de la vista previa no tiene ese dato). */
 const TPL_EJ = {
   cf: {cuando:"sáb, 12 dic 21.00 hs", dia:"sáb, 12 dic", hora:"21.00 hs", donde:"Villa Crespo", barrio:"Villa Crespo", zona:"CABA", tipo:"Próximo toque",
@@ -3554,6 +3570,7 @@ const TPL_EJ = {
     instagram_link:"https://www.instagram.com/losruidos", link_banda:"https://bandasapps.github.io/toque/?banda=…", url_toque:"https://bandasapps.github.io/toque/", hashtags:"#rock #pop #toque #toqueok"},
   tg: {generos:"#rock #pop", zona:"#caba", barrio:"#VillaCrespo", lugar:"#ElGalpon", bandas:"#LosRuidos #LaSiesta", tipo:"#ProximoToque"}
 };
+["cf","ig","pw","pi"].forEach(k=>Object.assign(TPL_EJ[k], MUS_EJ));   // v0.6.4
 /* Valor de ejemplo para el diccionario: el de la fecha de la vista previa (en un renglón, recortado) o el fijo. */
 const tplEjTxt = v => { const t = String(Array.isArray(v) ? v.filter(Boolean).join(" ") : v==null ? "" : v).replace(/\n/g, "⏎").trim(); return t.length > 90 ? t.slice(0, 88) + "…" : t; };
 function tplDicc(defs, vals, ejs, act){
@@ -4081,7 +4098,7 @@ function varsIG(f, tg){
     ig_local: l && l.ig ? "@" + String(l.ig).replace(/^@/, "") : "", direccion: D.dir || "", barrio: (l && l.barrio || "").trim(), zona: D.zona,
     entradas: D.ticket, menores: D.men, grilla: D.bandas.map(it=>"• " + it.n + (it.ig ? " @" + it.ig : "")).join("\n"),
     bandas_linea: D.bandas.map(it=>it.n).join(" + "), faltan: D.falta, grilla_en_armado: f.tipo==="cerrada" ? "" : "grilla en armado",
-    tipo: TIPOS[f.tipo] || "", generos: D.gen, hashtags: pubTags(f, tg), url: "https://" + PUB_URL + "/"};
+    tipo: TIPOS[f.tipo] || "", generos: D.gen, hashtags: pubTags(f, tg), url: "https://" + PUB_URL + "/", ...varsMus(band(f.org))};   // v0.6.4: música de la organizadora
 }
 function pubTexto(f){ return tplArmar(TPL.ig, varsIG(f)); }
 

@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. Detalle completo de cada versión: `DESARROLLO-TECNICO.md` → A y D.
 
+- v0.6.4 2026-12-13 — Variables de los 5 links de música ({musica_1..5}, {tema_1..5}, {musica}) en todas las plantillas de texto: Promocionar Banda (la banda) y Compartir / texto del posteo (la banda que organiza) [Patch].
 - v0.6.3 2026-12-13 — Botón Promocionar Banda arriba de todo al entrar a Mi banda (además de Así nos ven) [Patch].
 - v0.6.2 2026-12-13 — Plantillas de Promocionar Banda (WhatsApp / Instagram) editables solo por la administración: Configuraciones y "Plantilla (Admin)" en la hoja; de fábrica = texto de la v0.6.1; reglasVer 43 [Patch].
 - v0.6.1 2026-12-13 — Promocionar Banda (propia banda o Administración): texto para WhatsApp o Instagram con fotos elegidas (hasta 4, sin collage), Vista previa y PROMOCIONAR → Compartir; link de la banda (Copiar / Compartir) en la ficha [Patch].
