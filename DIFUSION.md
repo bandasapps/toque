@@ -33,7 +33,7 @@ _La app para que las bandas se encuentren, armen fechas y toquen más._
 • 📡 *Radar*: al abrir TOQUE ves las fechas cerca tuyo (*En "tus Barrios"* y *En "Tu Localidad"*) y, en *Por Bandas*, las de todas las zonas con un buscador por nombre de banda; por *Hoy*, *Mañana*, *Esta semana*, *Semana que viene* y *Próximas semanas*. Elegí tus barrios, localidades y las bandas que no querés ver en Ajustes → *Personalizar Radar* (o apagalo si preferís abrir en tu banda).
 
 📸 *Difundí tus shows*
-• Creá la publicación para Instagram de tu fecha en segundos: 5 formatos (historia, feed, cuadrado…) y 3 diseños, con las fotos de las bandas.
+• Creá la publicación para Instagram de tu fecha en segundos: 5 formatos (historia, feed, cuadrado…) y 3 diseños, con las fotos de las bandas enteras, sin recortes (elegí cualquiera de las fotos de su perfil).
 • Compartila, descargala o copiá el texto del posteo con los @ de todas las bandas y los hashtags (#toque, #toqueok y el barrio del local).
 • Compartí tu *Próximo toque* por WhatsApp con un texto listo (y editable): bandas, día, hora, local, dirección verificada en el mapa y link de Google Maps.
 • Cada fecha tiene su *link propio*: quien lo toca entra a TOQUE directo en esa fecha.

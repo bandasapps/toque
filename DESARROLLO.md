@@ -12,14 +12,15 @@
 | URL publicada | https://bandasapps.github.io/toque (anda también sin la barra final: GitHub redirige a `/toque/`) |
 | Tipo | Web HTML (un solo `index.html`), **PWA instalable** desde la v0.1.5 (`manifest.webmanifest` + `sw.js`) |
 | Estado | Prototipo completo en Firebase: ingreso (Google, email, Invitad@), Mi banda (con Promocionar Banda), Buscar, Músicos, Matches, Fechas (Calendario, Radar, Mis fechas, Compartir, publicaciones para Instagram), Mejores locales (backline, dirección validada, Partido / Localidad / Barrio normalizados), Administración (configuraciones, reportes, planillas, respaldos, plantillas), PWA instalable. Qué trajo cada versión: sección 7 y `DESARROLLO-TECNICO.md` → D |
-| Última versión (Release) | v0.6.6 — 2026-12-14 (Patch) |
+| Última versión (Release) | v0.6.7 — 2026-12-14 (Patch) |
 | Se conecta con | Firebase, proyecto propio `toque-e3b8d` (Authentication con Google, email y **Anónimo** para Invitad@ + Firestore en `southamerica-east1`) |
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK; la PWA usa el Chrome del dispositivo) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md: Entorno de Claude para probar, Firebase: reglas publicadas solas, Web instalable (PWA), Fechas "hoy" en JavaScript, Datos públicos de referencia |
 
 ## 2. Etapa actual
-**v0.6.6 — Cambiar link de un tema (cerrada, falta la prueba del usuario)**
-- Hecho: en Tu música, "Reemplazar link" pasa a **Cambiar link**: el campo trae el link actual para editarlo y tiene una **✕** a la derecha que lo borra; botón **Cambiar**. Prueba automática: `pruebas/prueba-0.6.6.py` (7/7 OK).
+**v0.6.7 — Foto completa en la publicación (cerrada, falta la prueba del usuario)**
+- Hecho: en Crear publicación (diseño **Fotos**), **Ajuste de las fotos**: **Completa (sin recorte)** (de fábrica: la foto entra entera y lo que sobra se rellena con la misma foto difuminada y oscurecida), **Auto** (rellena solo si recorta 12% o menos; si no, entera) y **Rellenar (recorta)** con botón **Encuadre** por foto (Centro → Arriba / izq. → Abajo / der.). Se recuerda en el dispositivo (`toque_pub.aj`). Por banda, **Otra del perfil**: miniaturas de sus fotos (de mi banda todas; de otra banda las Visibles y la Principal, nunca las Ocultas). En **Fotos** (Mi banda): guía de cómo sacar la foto para las publicaciones y aviso por foto si es chica (lado mayor < 800 px) o muy alargada. Sin cambios de reglas. Prueba automática: `pruebas/prueba-0.6.7.py` (14/14 OK); `prueba-fotos.py` 25/25 y `prueba-publicacion.py` 29/30 (el control que falla ya fallaba antes: espera el texto viejo del posteo).
+- v0.6.6: en Tu música, "Reemplazar link" pasa a **Cambiar link**: el campo trae el link actual para editarlo y tiene una **✕** a la derecha que lo borra; botón **Cambiar**. Prueba automática: `pruebas/prueba-0.6.6.py` (7/7 OK).
 - v0.6.5: cuadro **Texto** editable en la hoja de Promocionar (solo para esta vez; una edición por red; Vista previa al instante; "Volver al texto de la plantilla"). Pasos de prueba: `DESARROLLO-TECNICO.md` → A (v0.6.5).
 - v0.6.4: variables {musica_1}…{musica_5} (link), {tema_1}…{tema_5} (título) y {musica} (todos, uno por renglón) en las 4 plantillas, con diccionario y ejemplos. Pasos de prueba: `DESARROLLO-TECNICO.md` → A (v0.6.4).
 - v0.6.3: botón naranja **Promocionar Banda** arriba de todo al entrar a Mi banda (debajo de la barra de pasos); sigue en Así nos ven. Pasos de prueba: `DESARROLLO-TECNICO.md` → A (v0.6.3).
@@ -27,6 +28,7 @@
 - Antes (v0.6.1 y anteriores): en `CHANGELOG.md` y pasos de prueba en `DESARROLLO-TECNICO.md` → A.
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
+- Probar la v0.6.7 — listo cuando: en una fecha → Crear publicación → diseño Fotos, con **Completa** la foto Principal se ve entera (sin cortar cabezas ni bordes); **Otra del perfil** deja elegir otra foto de la banda; con **Rellenar**, Encuadre mueve la parte que queda; en Mi banda → Fotos se ve la guía y el aviso en una foto muy alargada.
 - Probar la v0.6.6 — listo cuando: en Mi banda → Tu música, Cambiar link muestra el link actual editable, la ✕ lo borra y Cambiar guarda el link nuevo (el título se vuelve a buscar solo).
 - Probar la v0.6.5 — listo cuando: en Promocionar Banda se edita el texto, la Vista previa lo muestra y Copiar texto / PROMOCIONAR comparten lo editado; "Volver al texto de la plantilla" lo restaura.
 - Probar la v0.6.4 — listo cuando: en Administración → Configuraciones, una plantilla con `{tema_1}: {musica_1}` muestra en la Vista previa el link de la banda (en Compartir / posteo, de la organizadora) y sin link el bloque [[ ]] desaparece.
@@ -43,6 +45,7 @@
 - Dudas abiertas / bugs conocidos: `DESARROLLO-TECNICO.md` → F.1 (buscar solo el tema).
 
 ## 4. Decisiones vigentes (las últimas; todas en `DESARROLLO-TECNICO.md` → B)
+- 2026-12-14 v0.6.7 (Release **Patch**, todo junto): foto sin recorte, opciones de ajuste, otra foto del perfil y guía al subir (pedido). Claude: Completa de fábrica con fondo difuminado (achicar y agrandar en canvas, anda en todos los navegadores); Auto con tope de 12% de recorte; Encuadre solo con Rellenar / Auto; de otras bandas no se ofrecen sus fotos Ocultas; la foto del dispositivo sigue igual. Link del chat en el mensaje de cierre: Claude no puede leer la dirección del chat en curso → pone el nombre sin link de relleno, y el chat siguiente busca el anterior y muestra su link.
 - 2026-12-14 v0.6.6 (Release **Patch**): Cambiar link (pedido). Claude: rótulo "Link del tema N", botón Cambiar; si se confirma el mismo link no se toca el título.
 - 2026-12-13 v0.6.5 (Release **Patch**): texto de Promocionar editable (pedido). Claude: solo para esta vez (no toca la plantilla), una edición por red, cuadro arriba de la Vista previa. (Detalle en `DESARROLLO-TECNICO.md` → B.)
 - 2026-12-13 v0.6.4 (Release **Patch**): variables de los 5 links de música en todas las plantillas (pedido). Claude: {musica_N} / {tema_N} / {musica}; en Compartir y posteo = banda que organiza; fábrica sin cambios. (Detalle en `DESARROLLO-TECNICO.md` → B.)

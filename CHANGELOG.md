@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. Detalle completo de cada versión: `DESARROLLO-TECNICO.md` → A y D.
 
+- v0.6.7 2026-12-14 — Crear publicación: Ajuste de las fotos (Completa sin recorte con fondo difuminado, Auto, Rellenar con Encuadre), Otra del perfil para elegir cualquier foto de la banda; en Fotos, guía y aviso si la foto es chica o muy alargada [Patch].
 - v0.6.6 2026-12-14 — Tu música: "Reemplazar link" pasa a Cambiar link, con el link actual editable y una ✕ para borrar el campo [Patch].
 - v0.6.5 2026-12-13 — Promocionar Banda: el texto armado con la plantilla se puede editar antes de compartir (cuadro Texto, Vista previa al instante, una edición por red, Volver al texto de la plantilla) [Patch].
 - v0.6.4 2026-12-13 — Variables de los 5 links de música ({musica_1..5}, {tema_1..5}, {musica}) en todas las plantillas de texto: Promocionar Banda (la banda) y Compartir / texto del posteo (la banda que organiza) [Patch].

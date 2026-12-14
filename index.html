@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.6.6">
+<meta name="app-version" content="v0.6.7">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -422,6 +422,10 @@
   .pubt img{width:100%;height:100%;object-fit:cover;display:block}
   .pubf .pb{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}
   .pubf .pb .btn{flex:none;padding:6px 12px;font-size:14px;border-radius:10px}
+  .pubo{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
+  .pubo button{width:64px;height:64px;padding:0;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);cursor:pointer}
+  .pubo button.on{border-color:var(--acc)}.pubo img{width:100%;height:100%;object-fit:contain;display:block}
+  .faviso{font-size:12px;color:var(--am,#f2ac3e);padding:0 8px 6px;line-height:1.3}
   .pubcal{display:block;width:100%;margin:-4px 0 12px}
   /* v0.5.0: Radar */
   .tabs.t6 button{padding:9px 1px 7px;font-size:11px;min-width:0;white-space:nowrap}
@@ -3936,6 +3940,14 @@ function vFotos(){
   if(!st || st.est==="" || st.est==="err" || MODO!=="real") cargarFotos(b.id, !!st && st.est==="err");
   pintarFotos();
 }
+/* v0.6.7: aviso por foto si va a lucir mal en las publicaciones (chica o muy alargada). */
+function fotoAviso(f){
+  const w = +f.w || 0, h = +f.h || 0; if(!w || !h) return "";
+  const a = [];
+  if(Math.max(w, h) < 800) a.push("Es chica (" + w + "×" + h + " px): en la publicación puede verse borrosa.");
+  if(w / h > 2.2 || h / w > 1.6) a.push("Es muy alargada: en la publicación va a quedar con bordes difuminados (o recortada si elegís Rellenar).");
+  return a.length ? `<div class="faviso">⚠ ${a.join(" ")}</div>` : "";
+}
 function pintarFotos(){
   if(V.paso!=="fotos") return;
   const b = me(), st = FOTOS[b.id] || {est:"cargando", l:[]}, P = fotoP(b), l = st.l, quedan = FOTOS_MAX - l.length;
@@ -3944,7 +3956,7 @@ function pintarFotos(){
     : (l.length ? `<div class="fotos">${l.map(f=>{ const oc = fotoOcB(b).includes(f.id);
         return `<div class="foto ${f.id===P?"pri":""} ${oc?"oc":""}" data-foto="${f.id}"><img src="${esc(f.d)}" alt="Foto de ${esc(b.nombre)}">${f.id===P?'<span class="fpri">★ Principal</span>':""}${oc?'<span class="foc">Oculta</span>':""}
         <div class="facts">${f.id===P ? "" : `<button class="btn" data-act="fotoPri" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>★ Principal</button>`}<button class="btn" data-act="fotoBorrar" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>Borrar</button></div>
-        <div class="facts f2"><button class="btn ${oc?"fvOc":"fvVis"}" data-act="fotoVis" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>${oc ? "Oculta" : "Visible"}</button><button class="btn" data-act="fotoVer" data-id="${f.id}">Ver</button></div></div>`; }).join("")}</div>`
+        ${fotoAviso(f)}<div class="facts f2"><button class="btn ${oc?"fvOc":"fvVis"}" data-act="fotoVis" data-id="${f.id}" ${FOTO_OCUP?"disabled":""}>${oc ? "Oculta" : "Visible"}</button><button class="btn" data-act="fotoVer" data-id="${f.id}">Ver</button></div></div>`; }).join("")}</div>`
       : `<div class="empty" style="padding:28px 10px">Todavía no subiste fotos.</div>`)
       + (quedan > 0 ? `<button class="btn pri" style="width:100%;margin-top:12px" data-act="fotoElegir" ${FOTO_OCUP?"disabled":""}>${FOTO_OCUP ? "Subiendo…" : "＋ Subir fotos"}</button>
           <p class="note" style="text-align:center;margin:8px 0 0">${l.length ? "Podés subir " + quedan + " más" : "Hasta " + FOTOS_MAX + " fotos"}.</p>`
@@ -3952,6 +3964,7 @@ function pintarFotos(){
   $("#main").innerHTML = `<h1>Fotos</h1><p class="lead">La <b>Principal para publicaciones</b> se ve arriba en la ficha de tu banda y se va a usar en las publicaciones para Instagram de tus fechas.</p>
     ${avisoReglas()}${cuerpo}
     <p class="note" style="margin-top:16px"><b>Visible</b>: se ve en la ficha de tu banda (la Principal arriba y las demás al pie). <b>Oculta</b>: no se muestra en tu ficha (si es la Principal, igual se usa en las publicaciones). <b>Ver</b>: la foto en grande.</p>
+    <p class="note"><b>Para que salga bien en las publicaciones:</b> mejor <b>horizontal (4:3 o 3:2) o cuadrada</b>, con la banda al centro y un poco de aire alrededor (que no queden cabezas o instrumentos pegados al borde), y de al menos <b>1080 px</b> de ancho. Al crear la publicación la foto entra entera (o elegís Rellenar y el Encuadre), y podés usar cualquiera de estas fotos, no solo la Principal.</p>
     <p class="note">Se achican antes de subir (lado mayor ${FOTO_LADO} px), así que pueden ser de la cámara. Las pueden ver las demás bandas de TOQUE: subí solo fotos de la banda que se puedan publicar.${MODO==="real" ? "" : " En la demo quedan solo en este navegador."}</p>
     <input type="file" id="fotoIn" accept="image/*" multiple hidden>
     <div class="acts" style="margin-top:24px"><button class="btn pri" data-act="back">Listo</button></div>`;
@@ -4047,9 +4060,13 @@ const PUB_FMT = {
 const PUB_DIS = {afiche:"Afiche", fotos:"Fotos", minimal:"Minimal"};
 const PUB_URL = "bandasapps.github.io/toque";
 const PC = {bg:"#16130f", card:"#2a2420", ink:"#f4ece1", mut:"#a69a8b", acc:"#f07a42", am:"#f2ac3e", line:"#4a3e33", crema:"#f4ece1", tinta:"#2a2420", mutC:"#7a6d60"};
-let PUBL = {f:"", fmt:"h9", dis:"afiche", url:true, fotos:{}, txt:null, blob:null, gen:0, pick:""};
-try{ const g = JSON.parse(localStorage.getItem("toque_pub") || "{}"); if(PUB_FMT[g.fmt]) PUBL.fmt = g.fmt; if(PUB_DIS[g.dis]) PUBL.dis = g.dis; if(g.url===false) PUBL.url = false; }catch(e){}   // formato, diseño y dirección: se recuerdan en el dispositivo
-const guardarPubPref = () => { try{ localStorage.setItem("toque_pub", JSON.stringify({fmt:PUBL.fmt, dis:PUBL.dis, url:PUBL.url})); }catch(e){} };
+let PUBL = {f:"", fmt:"h9", dis:"afiche", url:true, aj:"completa", fotos:{}, txt:null, blob:null, gen:0, pick:""};
+/* v0.6.7: ajuste de las fotos en la publicación: completa (sin recorte, con la misma foto difuminada de fondo), auto (rellena
+   solo si casi no recorta) o rellenar (recorta; con Encuadre por foto). Se recuerda en el dispositivo. */
+const PUB_AJ = {completa:"Completa (sin recorte)", auto:"Auto", rellenar:"Rellenar (recorta)"};
+const PUB_POS = [0.5, 0, 1], PUB_POS_T = {0.5:"Centro", 0:"Arriba / izq.", 1:"Abajo / der."};
+try{ const g = JSON.parse(localStorage.getItem("toque_pub") || "{}"); if(PUB_FMT[g.fmt]) PUBL.fmt = g.fmt; if(PUB_DIS[g.dis]) PUBL.dis = g.dis; if(g.url===false) PUBL.url = false; if(PUB_AJ[g.aj]) PUBL.aj = g.aj; }catch(e){}   // formato, diseño y dirección: se recuerdan en el dispositivo
+const guardarPubPref = () => { try{ localStorage.setItem("toque_pub", JSON.stringify({fmt:PUBL.fmt, dis:PUBL.dis, url:PUBL.url, aj:PUBL.aj})); }catch(e){} };
 const IMGC = {};   // data URL → promesa de la imagen cargada
 const puedePub = f => !!f && !!S && ((vigente(f) && (f.tipo==="cerrada" || f.tipo==="incompleta") && estoyF(f, me()) && orgVis(f)) || pubAdmin(f));
 /* v0.3.1 (etapa 3b y 3c): un administrador arma la publicación de cualquier fecha (también las de sólo ver, pasadas o
@@ -4065,9 +4082,16 @@ function pubFotoD(it){
   const s = PUBL.fotos[it.k]; if(!s) return "";
   if(s.modo==="m") return s.d || "";
   if(s.modo==="p"){ const P = pubP(it); return P ? fotoUna(it.b.id, P) : ""; }
+  if(s.modo==="o" && it.b && FOTO_IDS.includes(s.fid)) return fotoUna(it.b.id, s.fid);   // v0.6.7: otra foto del perfil
   return "";
 }
-function pubCargando(it){ const s = PUBL.fotos[it.k], P = pubP(it), c = P && FOTO1[it.b.id + "/" + P]; return !!(s && s.modo==="p" && c && c.est==="cargando"); }
+function pubCargando(it){ const s = PUBL.fotos[it.k], id = s && (s.modo==="p" ? pubP(it) : s.modo==="o" ? s.fid : ""), c = id && it.b && FOTO1[it.b.id + "/" + id]; return !!(c && c.est==="cargando"); }
+/* v0.6.7: fotos del perfil que se pueden elegir: de mi banda, todas; de otra banda, las Visibles y la Principal. */
+function pubPerfil(it){
+  if(!it.b || it.b.pre) return [];
+  const mia = S && me() && it.b.id===me().id, P = pubP(it), oc = fotoOcB(it.b);
+  return FOTO_IDS.filter(id=>mia || id===P || !oc.includes(id));
+}
 function pubFalta(f){ return f.tipo==="incompleta" && f.libres>0 ? (f.libres===1 ? "+ 1 banda a confirmar" : "+ " + f.libres + " bandas a confirmar") : ""; }
 /* v0.3.2: renglón de la dirección en las publicaciones: Calle y número (la normalizada con OpenStreetMap si cae en la Zona;
    si no, como está cargada), después el Barrio / sub-zona del local y al final la Zona. Sin repetir. */
@@ -4140,7 +4164,9 @@ function vPub(){
     <div class="pubv"><canvas id="pubC" width="1080" height="1920" role="img" aria-label="Vista previa de la publicación"></canvas></div>
     <h2 class="pubh">Formato</h2><div class="pills pubp">${Object.entries(PUB_FMT).map(([k,x])=>pill("pfmt", k, `${esc(x.t)} <small>${x.r}</small>`, PUBL.fmt===k)).join("")}</div>
     <h2 class="pubh">Diseño</h2><div class="pills pubp">${Object.entries(PUB_DIS).map(([k,t])=>pill("pdis", k, t, PUBL.dis===k)).join("")}</div>
-    <h2 class="pubh">Fotos de las bandas</h2><p class="note" style="margin:-4px 0 10px">Se usa la <b>Principal para publicaciones</b> de cada banda (si la tiene). También podés elegir una del dispositivo: queda solo en esta publicación, no se sube. Se ven en el diseño <b>Fotos</b>.</p>
+    <h2 class="pubh">Fotos de las bandas</h2><p class="note" style="margin:-4px 0 10px">Se usa la <b>Principal para publicaciones</b> de cada banda (si la tiene). También podés elegir una del dispositivo: queda solo en esta publicación, no se sube. Con <b>Otra del perfil</b> elegís cualquiera de las fotos de la banda. Se ven en el diseño <b>Fotos</b>.</p>
+    <h2 class="pubh" style="font-size:15px">Ajuste de las fotos</h2><div class="pills pubp">${Object.entries(PUB_AJ).map(([k,t])=>pill("paj", k, t, PUBL.aj===k)).join("")}</div>
+    <p class="note" style="margin:-4px 0 10px" id="pubAjN">${pubAjNota()}</p>
     <div id="pubFotos"></div>
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="pubUrl" ${PUBL.url?"checked":""} style="width:20px;height:20px"> Mostrar la dirección de TOQUE en la imagen</label>
     <h2 class="pubh">Texto del posteo</h2><textarea id="pubTxt" rows="9">${esc(PUBL.txt)}</textarea>
@@ -4158,18 +4184,23 @@ function vPub(){
   const fi = $("#pubIn"); fi.onchange = () => { const fl = fi.files[0], k = PUBL.pick; fi.value = ""; if(fl && k) fotoPubManual(k, fl); };
   pintarPubFotos(); dibujarPub();
 }
+function pubAjNota(){ return PUBL.aj==="completa" ? "La foto entra entera: lo que sobra se rellena con la misma foto difuminada." : PUBL.aj==="auto" ? "Rellena el lugar si casi no recorta; si recortaría mucho, la muestra entera." : "Llena todo el lugar y puede recortar los bordes: con <b>Encuadre</b> elegís qué parte queda."; }
 function pintarPubFotos(){
   const el = $("#pubFotos"), f = S.fechas.find(x=>x.id===V.pubF); if(!el || !f) return;
   el.innerHTML = pubGrilla(f).map(it=>{
-    const s = PUBL.fotos[it.k] || {modo:"no"}, P = pubP(it), d = pubFotoD(it);
-    const est = s.modo==="m" ? "Del dispositivo" : s.modo==="p" ? (d ? "Principal de la banda" : pubCargando(it) ? "Buscando la Principal…" : "No se pudo traer la Principal") : P ? "Sin foto (tiene Principal)" : it.b && !it.b.pre ? "Sin foto Principal" : "Sin foto";
+    const s = PUBL.fotos[it.k] || {modo:"no"}, P = pubP(it), d = pubFotoD(it), per = pubPerfil(it);
+    const est = s.modo==="m" ? "Del dispositivo" : s.modo==="o" ? (d ? (s.fid===P ? "Principal de la banda" : "Otra foto del perfil") : pubCargando(it) ? "Buscando la foto…" : "No se pudo traer la foto") : s.modo==="p" ? (d ? "Principal de la banda" : pubCargando(it) ? "Buscando la Principal…" : "No se pudo traer la Principal") : P ? "Sin foto (tiene Principal)" : it.b && !it.b.pre ? "Sin foto Principal" : "Sin foto";
     return `<div class="pubf" data-pubk="${esc(it.k)}"><div class="pubt">${d ? `<img src="${esc(d)}" alt="">` : `<span>${esc(it.n.trim().charAt(0).toUpperCase() || "?")}</span>`}</div>
       <div class="bd"><div>${esc(it.n)}</div><div class="s">${est}</div></div>
-      <div class="pb">${s.modo!=="p" && P ? `<button class="btn" data-act="pubFotoP" data-k="${esc(it.k)}">★ Principal</button>` : ""}<button class="btn" data-act="pubFotoM" data-k="${esc(it.k)}">${s.modo==="m" ? "Cambiar foto" : "Del dispositivo"}</button>${s.modo!=="no" ? `<button class="btn" data-act="pubFotoNo" data-k="${esc(it.k)}">Sin foto</button>` : ""}</div></div>`;
+      <div class="pb">${s.modo!=="p" && P ? `<button class="btn" data-act="pubFotoP" data-k="${esc(it.k)}">★ Principal</button>` : ""}${per.length ? `<button class="btn" data-act="pubFotoOtra" data-k="${esc(it.k)}">${s.ver ? "Cerrar fotos" : "Otra del perfil"}</button>` : ""}<button class="btn" data-act="pubFotoM" data-k="${esc(it.k)}">${s.modo==="m" ? "Cambiar foto" : "Del dispositivo"}</button>${s.modo!=="no" ? `<button class="btn" data-act="pubFotoNo" data-k="${esc(it.k)}">Sin foto</button>` : ""}${d && PUBL.aj!=="completa" ? `<button class="btn" data-act="pubFotoPos" data-k="${esc(it.k)}">Encuadre: ${PUB_POS_T[s.pos==null ? 0.5 : s.pos]}</button>` : ""}</div>
+      ${s.ver ? `<div class="pubo">${per.map(id=>{ const fk = it.b.id + "/" + id, fd = fotoUna(it.b.id, id), c = FOTO1[fk];
+        if(!fd && !(c && c.est==="cargando")) return "";
+        const on = (s.modo==="o" && s.fid===id) || (s.modo==="p" && id===P);
+        return `<button type="button" class="${on?"on":""}" data-fh="${esc(fk)}" data-act="pubFotoO" data-k="${esc(it.k)}" data-fid="${id}" aria-label="Usar esta foto">${fd ? `<img src="${esc(fd)}" alt="">` : ""}</button>`; }).join("") || '<span class="s">Sin otras fotos</span>'}</div>` : ""}</div>`;
   }).join("");
 }
 async function fotoPubManual(k, file){
-  try{ const r = await comprimirFoto(file); PUBL.fotos[k] = {modo:"m", d:r.d}; }
+  try{ const r = await comprimirFoto(file); PUBL.fotos[k] = Object.assign({}, PUBL.fotos[k], {modo:"m", d:r.d}); }
   catch(e){ return toast("No se pudo leer la imagen (probá con JPG o PNG)"); }
   if(V.paso==="pub"){ pintarPubFotos(); dibujarPub(); }
 }
@@ -4178,7 +4209,7 @@ async function dibujarPub(){
   const c = $("#pubC"), f = S.fechas.find(x=>x.id===V.pubF); if(!c || !f) return;
   const gen = ++PUBL.gen, F = PUB_FMT[PUBL.fmt] || PUB_FMT.h9, D = pubDatos(f);
   PUBL.blob = null;
-  D.bandas.forEach(it=>{ it.d = pubFotoD(it); });
+  D.bandas.forEach(it=>{ it.d = pubFotoD(it); const s = PUBL.fotos[it.k]; it.pos = s && s.pos!=null ? s.pos : 0.5; });
   const pend = D.bandas.some(pubCargando);   // alguna Principal todavía viene de Firestore: se vuelve a dibujar cuando llegue
   await Promise.all(D.bandas.map(it=>it.d ? cargarImg(it.d).then(im=>{ it.img = im; }, ()=>{}) : null));
   try{ await Promise.race([Promise.all([document.fonts.ready, ...["300","500","600"].map(w=>document.fonts.load(w + " 40px Figtree"))]), new Promise(ok=>setTimeout(ok, 2500))]); }catch(e){}
@@ -4209,9 +4240,25 @@ function lineas(x, t, W, px, o){
   return {p, l: partir(x, t, W).slice(0, max)};
 }
 function rr(x, X, Y, W, H, r){ x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
-function cubrir(x, im, X, Y, W, H){
-  const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
-  x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip(); x.drawImage(im, X + (W - w) / 2, Y + (H - h) / 2, w, h); x.restore();
+function cubrir(x, im, X, Y, W, H, pos){
+  const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k, p = pos==null ? 0.5 : pos;
+  x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip(); x.drawImage(im, X + (W - w) * p, Y + (H - h) * p, w, h); x.restore();
+}
+/* v0.6.7: cuánto de la foto se pierde al rellenar el lugar (0 = nada). */
+const recorte = (im, W, H) => { const a = im.naturalWidth / im.naturalHeight, b = W / H; return 1 - Math.min(a, b) / Math.max(a, b); };
+/* v0.6.7: la foto entera dentro del lugar; de fondo, la misma foto difuminada (achicada y agrandada: anda en todos los navegadores) y oscurecida. */
+function encajar(x, im, X, Y, W, H){
+  const t = document.createElement("canvas"), tw = 32, th = Math.max(1, Math.round(32 * H / W)); t.width = tw; t.height = th;
+  const tx = t.getContext("2d"), k0 = Math.max(tw / im.naturalWidth, th / im.naturalHeight);
+  tx.drawImage(im, (tw - im.naturalWidth * k0) / 2, (th - im.naturalHeight * k0) / 2, im.naturalWidth * k0, im.naturalHeight * k0);
+  x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+  x.drawImage(t, X - W * 0.04, Y - H * 0.04, W * 1.08, H * 1.08); x.fillStyle = "rgba(22,19,15,.45)"; x.fillRect(X, Y, W, H);
+  const k = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+  x.drawImage(im, X + (W - w) / 2, Y + (H - h) / 2, w, h); x.restore();
+}
+function ponerFoto(x, im, X, Y, W, H, pos){
+  const aj = PUBL.aj;
+  if(aj==="rellenar" || (aj==="auto" && recorte(im, W, H) <= 0.12)) cubrir(x, im, X, Y, W, H, pos); else encajar(x, im, X, Y, W, H);
 }
 /* Marca TOQUE (palabra con la "q" como bombo), copiada del SVG de marca/: caja de 133,7 × 50 unidades. */
 function marca(x, X, Y, h, claro){
@@ -4319,7 +4366,7 @@ function mosaico(x, A, D){
       pubFont(x, m * 0.075, 500); x.fillText(D.nFalta===1 ? "banda a confirmar" : "bandas a confirmar", r.X + r.W / 2, r.Y + r.H / 2 + m * 0.17);
       return;
     }
-    if(it.img) cubrir(x, it.img, r.X, r.Y, r.W, r.H);
+    if(it.img) ponerFoto(x, it.img, r.X, r.Y, r.W, r.H, it.pos);
     else { x.fillStyle = PC.card; x.fillRect(r.X, r.Y, r.W, r.H);
       const g = x.createRadialGradient(r.X + r.W * 0.7, r.Y, 0, r.X + r.W * 0.7, r.Y, m * 1.1); g.addColorStop(0, "rgba(240,122,66,.28)"); g.addColorStop(1, "rgba(240,122,66,0)"); x.fillStyle = g; x.fillRect(r.X, r.Y, r.W, r.H);
       pubFont(x, m * 0.46, 600); x.fillStyle = "rgba(240,122,66,.85)"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(it.n.trim().charAt(0).toUpperCase() || "?", r.X + r.W / 2, r.Y + r.H * 0.44); }
@@ -4381,6 +4428,7 @@ function pubClick(d){
   if(d.pubf) return abrirPub(d.pubf, d.pde);
   if(V.paso!=="pub") return;
   if(d.pfmt && PUB_FMT[d.pfmt]){ PUBL.fmt = d.pfmt; document.querySelectorAll("[data-pfmt]").forEach(b=>b.classList.toggle("on", b.dataset.pfmt===PUBL.fmt)); }
+  if(d.paj && PUB_AJ[d.paj]){ PUBL.aj = d.paj; document.querySelectorAll("[data-paj]").forEach(b=>b.classList.toggle("on", b.dataset.paj===PUBL.aj)); const n = $("#pubAjN"); if(n) n.innerHTML = pubAjNota(); pintarPubFotos(); }
   if(d.pdis && PUB_DIS[d.pdis]){ PUBL.dis = d.pdis; document.querySelectorAll("[data-pdis]").forEach(b=>b.classList.toggle("on", b.dataset.pdis===PUBL.dis)); }
   guardarPubPref(); dibujarPub();
 }
@@ -4389,8 +4437,11 @@ const ACTS51B = {
   pubBajar: async () => { const b = await blobPub(); if(!b) return toast("No se pudo armar la imagen"); bajarPub(b); toast("Imagen descargada"); },
   pubCopiar: () => copiarPub(false),
   pubTxtRe: () => { const f = S.fechas.find(x=>x.id===V.pubF); if(!f) return; PUBL.txt = pubTexto(f); const ta = $("#pubTxt"); if(ta) ta.value = PUBL.txt; toast("Texto armado de nuevo"); },
-  pubFotoP: t => { PUBL.fotos[t.dataset.k] = {modo:"p", d:""}; pintarPubFotos(); dibujarPub(); },
-  pubFotoNo: t => { PUBL.fotos[t.dataset.k] = {modo:"no", d:""}; pintarPubFotos(); dibujarPub(); },
+  pubFotoP: t => { PUBL.fotos[t.dataset.k] = Object.assign({}, PUBL.fotos[t.dataset.k], {modo:"p", d:""}); pintarPubFotos(); dibujarPub(); },
+  pubFotoNo: t => { PUBL.fotos[t.dataset.k] = Object.assign({}, PUBL.fotos[t.dataset.k], {modo:"no", d:"", ver:false}); pintarPubFotos(); dibujarPub(); },
+  pubFotoOtra: t => { const s = PUBL.fotos[t.dataset.k] = Object.assign({modo:"no"}, PUBL.fotos[t.dataset.k]); s.ver = !s.ver; pintarPubFotos(); },
+  pubFotoO: t => { const k = t.dataset.k; PUBL.fotos[k] = Object.assign({}, PUBL.fotos[k], {modo:"o", fid:t.dataset.fid, d:"", ver:false}); pintarPubFotos(); dibujarPub(); },
+  pubFotoPos: t => { const s = PUBL.fotos[t.dataset.k]; if(!s) return; const i = PUB_POS.indexOf(s.pos==null ? 0.5 : s.pos); s.pos = PUB_POS[(i + 1) % PUB_POS.length]; pintarPubFotos(); dibujarPub(); },
   pubFotoM: t => { PUBL.pick = t.dataset.k; const fi = $("#pubIn"); if(fi) fi.click(); }
 };
 
@@ -6262,7 +6313,7 @@ document.addEventListener("click", e=>{
   if(d.act && ACTS42[d.act] && MODO==="real"){ e.preventDefault(); return ACTS42[d.act](t); }   // v0.4.2: links propios y uso de sub-zonas
   if(d.asiz && V.paso==="asi"){ ASI_Z = d.asiz; return render(); }   // v0.1.4
   if(d.loct!==undefined && t.classList.contains("pill")){ LOCT = d.loct; return render(); }   // v0.1.3: tipo en Mejores locales
-  if(d.pubf || d.pfmt || d.pdis) return pubClick(d);   // v0.1.2 (5.1b)
+  if(d.pubf || d.pfmt || d.pdis || d.paj) return pubClick(d);   // v0.1.2 (5.1b)
   if(d.zsel && V.zonas){ tog(V.zSel, d.zsel); return vZonas(); }
   if(d.cmes || d.cdia) return calClick(d);   // v0.1.0
   if(d.act==="cancelarF"){ e.preventDefault(); return cancelarF(t); }
