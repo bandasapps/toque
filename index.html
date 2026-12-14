@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.6.5">
+<meta name="app-version" content="v0.6.6">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -211,6 +211,7 @@
   .lkurl{display:flex;flex-direction:column;gap:4px;margin-top:6px;min-width:0}
   .lkurl a{overflow-wrap:anywhere;word-break:break-all;text-decoration:none;max-width:100%}
   .lkurl .lk2{white-space:nowrap;font-weight:500;align-self:flex-end}
+  .inx{position:relative}.inx input{padding-right:40px}.inx .x{position:absolute;right:4px;top:50%;transform:translateY(-50%)}
   .lkv{align-items:center;gap:10px}
   .lkt{font-weight:500;color:var(--ink);text-align:left}
   /* v0.0.4: ticket con − / + */
@@ -1967,8 +1968,8 @@ function vPaso(id){
     <div class="sec">${L.map((l,i)=>`<div class="lkrow${ed===i?" on":""}"><div class="lkhd"><span class="plat ${lkT(l)}">${lkN(l)}</span><span class="note">tema ${i+1}</span><span style="flex:1"></span>
         <button class="x" data-lkmv="${i}" data-dir="-1" title="Subir" aria-label="Subir" ${i?"":"disabled"}>↑</button><button class="x" data-lkmv="${i}" data-dir="1" title="Bajar" aria-label="Bajar" ${i<L.length-1?"":"disabled"}>↓</button><button class="x" data-del="links" data-i="${i}" title="Quitar" aria-label="Quitar">✕</button></div>
         <input type="text" data-lktit="${i}" maxlength="100" value="${esc(l.titulo)}" placeholder="${buscandoTit.has(l.url)?"Buscando el título…":esc(lkN(l)+" · tema "+(i+1))}" aria-label="Título del tema ${i+1}">
-        <div class="lkurl"><a class="note" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url.replace(/^https?:\/\/(www\.)?/,"").slice(0,60))}</a><button class="lk2 note" data-lkrep="${i}">Reemplazar link</button></div></div>`).join("") || `<p class="note" style="margin:0">Todavía no hay links.</p>`}</div>
-    ${ed!=null ? `<label class="f">Nuevo link para el tema ${ed+1}</label><input type="url" id="lU" placeholder="Pegá el link nuevo"><div class="acts"><button class="btn" data-act="lkCancel">Cancelar</button><button class="btn pri" data-act="lkRep">Reemplazar</button></div>`
+        <div class="lkurl"><a class="note" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url.replace(/^https?:\/\/(www\.)?/,"").slice(0,60))}</a><button class="lk2 note" data-lkrep="${i}">Cambiar link</button></div></div>`).join("") || `<p class="note" style="margin:0">Todavía no hay links.</p>`}</div>
+    ${ed!=null ? `<label class="f" for="lU">Link del tema ${ed+1}</label><div class="inx"><input type="url" id="lU" value="${esc(L[ed].url)}" placeholder="Pegá el link nuevo"><button type="button" class="x" data-act="lkClr" title="Borrar el link" aria-label="Borrar el link">✕</button></div><div class="acts"><button class="btn" data-act="lkCancel">Cancelar</button><button class="btn pri" data-act="lkRep">Cambiar</button></div>`
       : L.length<LINKS_MAX ? `<label class="f">Agregar un tema</label><input type="url" id="lU" placeholder="Pegá un link de YouTube o Spotify"><input type="text" id="lT" maxlength="100" placeholder="Título (opcional: si lo dejás vacío se trae solo)" style="margin-top:8px"><div class="acts"><button class="btn" data-act="addLink">Agregar</button></div>`
       : ""}`; }
   if(id==="shows"){ const ed = V.shEdit!=null && b.shows[V.shEdit] ? V.shEdit : null, s0 = ed!=null ? b.shows[ed] : {zona:b.zona, local:"bar", pub:"", arr:"", pmin:3000, pmax:5000};
@@ -6348,9 +6349,10 @@ document.addEventListener("click", e=>{
     else if(a==="addPausa"){ const f=$("#pD").value,h=$("#pH").value; if(!f||!h||h<f) return toast("Revisá las fechas"); b.pausas.push({desde:f,hasta:h,mot:$("#pM").value}); save(); render(); toast("Programado"); }
     else if(a==="addLink" || a==="lkRep"){ const u=$("#lU").value.trim(); if(!/^https?:\/\/\S+$/i.test(u) || !/youtu|spotify/i.test(u)) return toast("Pegá un link de YouTube o Spotify");
       if(b.links.some((l,i)=>l.url===u && i!==V.lkEdit)) return toast("Ese link ya está cargado");
-      if(a==="lkRep"){ const l=b.links[V.lkEdit]; if(!l) return; l.url=u.slice(0,300); l.titulo=""; V.lkEdit=null; save(); pedirTitulo(b,l.url); render(); toast("Link reemplazado"); }
+      if(a==="lkRep"){ const l=b.links[V.lkEdit]; if(!l) return; const nu=u.slice(0,300); V.lkEdit=null; if(nu===l.url){ render(); return; } l.url=nu; l.titulo=""; save(); pedirTitulo(b,l.url); render(); toast("Link cambiado"); }
       else { if(b.links.length>=LINKS_MAX) return toast("Podés cargar hasta "+LINKS_MAX+" links"); const tit=($("#lT")||{value:""}).value.trim().slice(0,100); b.links.push({url:u.slice(0,300),titulo:tit}); save(); if(!tit) pedirTitulo(b,u.slice(0,300)); render(); } }
     else if(a==="lkCancel"){ V.lkEdit=null; render(); }
+    else if(a==="lkClr"){ const el=$("#lU"); if(el){ el.value=""; el.focus(); } }
     else if(a==="addShow" || a==="shGuardar"){ const p=+$("#sP").value, mi=redT($("#sMin").value), mx=redT($("#sMax").value);
       if(!(p>0)) return toast("Completá el público aproximado");
       if($("#sZ").value===SH_ANY && $("#sL").value===SH_ANY) return toast("“Cualquier Zona” y “Cualquier Local” no van juntos: elegí una zona o un tipo de local");
