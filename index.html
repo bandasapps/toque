@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v0.6.7">
+<meta name="app-version" content="v0.6.8">
 <meta name="theme-color" content="#16130f">
 <title>TOQUE · BandaBuscaBanda</title>
 <link rel="icon" type="image/svg+xml" href="marca/toque-icono.svg">
@@ -421,6 +421,8 @@
   .pubt{width:52px;height:52px;border-radius:10px;overflow:hidden;background:var(--accs);display:grid;place-items:center;color:var(--acc);font-weight:600;font-size:20px}
   .pubt img{width:100%;height:100%;object-fit:cover;display:block}
   .pubf .pb{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}
+  .pubi{display:flex;gap:8px;align-items:center;margin-top:4px;font-size:14px;color:var(--ink)}.pubi input{width:18px;height:18px;margin:0}   /* v0.6.8 */
+  .pubf.fuera{opacity:.6}
   .pubf .pb .btn{flex:none;padding:6px 12px;font-size:14px;border-radius:10px}
   .pubo{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
   .pubo button{width:64px;height:64px;padding:0;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);cursor:pointer}
@@ -4060,7 +4062,7 @@ const PUB_FMT = {
 const PUB_DIS = {afiche:"Afiche", fotos:"Fotos", minimal:"Minimal"};
 const PUB_URL = "bandasapps.github.io/toque";
 const PC = {bg:"#16130f", card:"#2a2420", ink:"#f4ece1", mut:"#a69a8b", acc:"#f07a42", am:"#f2ac3e", line:"#4a3e33", crema:"#f4ece1", tinta:"#2a2420", mutC:"#7a6d60"};
-let PUBL = {f:"", fmt:"h9", dis:"afiche", url:true, aj:"completa", fotos:{}, txt:null, blob:null, gen:0, pick:""};
+let PUBL = {f:"", fmt:"h9", dis:"afiche", url:true, aj:"completa", fotos:{}, fuera:[], txt:null, blob:null, gen:0, pick:""};   // fuera: v0.6.8
 /* v0.6.7: ajuste de las fotos en la publicación: completa (sin recorte, con la misma foto difuminada de fondo), auto (rellena
    solo si casi no recorta) o rellenar (recorta; con Encuadre por foto). Se recuerda en el dispositivo. */
 const PUB_AJ = {completa:"Completa (sin recorte)", auto:"Auto", rellenar:"Rellenar (recorta)"};
@@ -4076,7 +4078,20 @@ const TOQUE_IG = "toqueok";
 const MEN_C = {acomp:"Menores acompañados", hasta:"Menores hasta las {h} h", no:"Solo mayores de 18", ne:""};
 const menC = m => m && MEN_C[m.t] ? MEN_C[m.t].replace("{h}", m.h) : "";
 const may1 = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
-const pubGrilla = f => f.grilla.map((g, i)=>{ const b = g.id ? band(g.id) : null; return {k: g.id || "n" + i, n: nombreG(g) || "?", b, ig: b && b.ig ? String(b.ig).replace(/^@/, "") : ""}; });
+const pubGrillaT = f => f.grilla.map((g, i)=>{ const b = g.id ? band(g.id) : null; return {k: g.id || "n" + i, n: nombreG(g) || "?", b, ig: b && b.ig ? String(b.ig).replace(/^@/, "") : "", sub: pubSub(b, f)}; });
+/* v0.6.8: bandas que van en la publicación: las de la grilla menos las que se destildaron (PUBL.fuera, solo de esta fecha). */
+const pubFuera = f => f && PUBL.f===f.id && Array.isArray(PUBL.fuera) ? PUBL.fuera : [];
+const pubGrilla = f => pubGrillaT(f).filter(it=>!pubFuera(f).includes(it.k));
+const pubMia = it => !!(it.b && S && me() && it.b.id===me().id);
+/* v0.6.8: lo que va al lado del nombre de la banda en la publicación: "Tributo a X" / "Homenaje a X" (o solo "Tributo" /
+   "Homenaje" si no escribió a quién) y "Covers de X" (o "Covers"), del perfil de la banda; no si la banda omitió el género en la fecha. */
+function pubSub(b, f){
+  if(!b || !Array.isArray(b.generos)) return "";
+  const om = f ? genOmBF(f, b.id) : [], v = [];
+  if(b.generos.includes(G_TRIB) && !om.includes(G_TRIB)) v.push(tribTxt(b, f) || (tribT(b)==="hom" ? "Homenaje" : "Tributo"));
+  if(b.generos.includes(G_COV) && !om.includes(G_COV)){ const c = String(b.genCov||"").replace(/\s+/g," ").trim().slice(0,GD_MAX); v.push(c ? "Covers de " + c : "Covers"); }
+  return v.join(" · ");
+}
 const pubP = it => it.b && !it.b.pre ? fotoP(it.b) : "";
 function pubFotoD(it){
   const s = PUBL.fotos[it.k]; if(!s) return "";
@@ -4106,7 +4121,7 @@ function pubDatos(f){
   const d = new Date(f.fecha + "T12:00");
   return {tipo:"PRÓXIMO TOQUE", sem: may1(d.toLocaleDateString("es-AR", {weekday:"long"})), dia: String(d.getDate()), mes: may1(d.toLocaleDateString("es-AR", {month:"long"})),
     hora: horaHs(f.hora), lugar: lugarN(f) ? "en " + lugarN(f) : "Lugar a confirmar", dir: pubDir(f), zona: f.zona || "", ticket: pubEntrada(f.ticket), men: menC(f.menores),
-    gen: (f.generos || []).slice(0, 4).join(" · "), bandas: pubGrilla(f), falta: pubFalta(f), nFalta: f.tipo==="incompleta" ? +f.libres || 0 : 0};
+    gen: (f.generos || []).filter(g=>g!==G_TRIB && g!==G_COV).slice(0, 4).join(" · "), bandas: pubGrilla(f), falta: pubFalta(f), nFalta: f.tipo==="incompleta" ? +f.libres || 0 : 0};   // v0.6.8: géneros sin Tributo / Homenaje ni Covers (van al lado de la banda)
 }
 const hashtag = t => "#" + String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
 /* v0.4.0: tags de cualquier pieza de comunicación: los de antes + #toque #toqueok #Barrio (barrio / sub-zona del local).
@@ -4122,7 +4137,7 @@ const TAG_V = {generos:"géneros de la fecha (hasta 4; con paréntesis da los do
 function tagsVars(f){
   const l = f.loc && loc(f.loc), b = l && String(l.barrio||"").trim(), z = f.zona || "";
   return {generos: (f.generos || []).slice(0, 4).flatMap(genTags), zona: z ? [hashtag(z)] : [], barrio: b ? [hashtagP(b)] : [],
-    lugar: lugarN(f) ? [hashtagP(lugarN(f))] : [], bandas: f.grilla.filter(g=>!(g.id && OCULTAS.has(g.id))).map(nombreG).filter(n=>n && n!=="?").map(hashtagP), tipo: TIPOS[f.tipo] ? [hashtagP(TIPOS[f.tipo])] : []};
+    lugar: lugarN(f) ? [hashtagP(lugarN(f))] : [], bandas: f.grilla.filter((g, i)=>!(g.id && OCULTAS.has(g.id)) && !pubFuera(f).includes(g.id || "n" + i)).map(nombreG).filter(n=>n && n!=="?").map(hashtagP), tipo: TIPOS[f.tipo] ? [hashtagP(TIPOS[f.tipo])] : []};
 }
 /* Palabras de la plantilla de tags: {variable} = sus tags; #algo = tag fijo; otra palabra = se le pone # (#VillaCrespo). */
 const tagsPalabras = t => String(t||"").match(/\{[^{}\s]*\}|[^\s{}]+/g) || [];
@@ -4138,7 +4153,7 @@ function varsIG(f, tg){
   const D = pubDatos(f), l = f.loc && loc(f.loc);
   return {fecha_larga: D.sem + " " + D.dia + " de " + D.mes.toLowerCase(), dia: fdia(f.fecha), hora: D.hora, en_lugar: D.lugar, lugar: lugarN(f) || "",
     ig_local: l && l.ig ? "@" + String(l.ig).replace(/^@/, "") : "", direccion: D.dir || "", barrio: (l && l.barrio || "").trim(), zona: D.zona,
-    entradas: D.ticket, menores: D.men, grilla: D.bandas.map(it=>"• " + it.n + (it.ig ? " @" + it.ig : "")).join("\n"),
+    entradas: D.ticket, menores: D.men, grilla: D.bandas.map(it=>"• " + it.n + (it.sub ? " (" + it.sub + ")" : "") + (it.ig ? " @" + it.ig : "")).join("\n"),
     bandas_linea: D.bandas.map(it=>it.n).join(" + "), faltan: D.falta, grilla_en_armado: f.tipo==="cerrada" ? "" : "grilla en armado",
     tipo: TIPOS[f.tipo] || "", generos: D.gen, hashtags: pubTags(f, tg), url: "https://" + PUB_URL + "/", ...varsMus(band(f.org))};   // v0.6.4: música de la organizadora
 }
@@ -4147,14 +4162,14 @@ function pubTexto(f){ return tplArmar(TPL.ig, varsIG(f)); }
 function abrirPub(id, de){
   const f = S.fechas.find(x=>x.id===id);
   if(!puedePub(f)) return toast("La publicación se arma para fechas vigentes de Próximo toque o Grilla incompleta, desde una banda de la grilla");
-  if(PUBL.f!==id) PUBL = Object.assign({}, PUBL, {f:id, fotos:{}, txt:null, blob:null, pick:""});
+  if(PUBL.f!==id) PUBL = Object.assign({}, PUBL, {f:id, fotos:{}, fuera:[], txt:null, blob:null, pick:""});
   V = {detalle:null, paso:"pub", fecha:null, local:null, pubF:id, pubDe:de==="cal" ? "cal" : "fecha"};
   render(); scrollTo(0,0);
 }
 function vPub(){
   const f = S.fechas.find(x=>x.id===V.pubF);
   if(!puedePub(f)){ tab = "fechas"; V = {detalle:null, paso:null, fecha:null, local:null}; toast("Esa fecha ya no se puede publicar"); return render(); }
-  pubGrilla(f).forEach(it=>{ if(!PUBL.fotos[it.k]) PUBL.fotos[it.k] = {modo: pubP(it) ? "p" : "no", d:""}; });
+  pubGrillaT(f).forEach(it=>{ if(!PUBL.fotos[it.k]) PUBL.fotos[it.k] = {modo: pubP(it) ? "p" : "no", d:""}; });
   if(PUBL.txt===null) PUBL.txt = pubTexto(f);
   const l = f.loc && loc(f.loc);   // v0.3.2: dirección normalizada; si llega después, se redibuja (y el texto, si no se tocó)
   if(l && l.dir && !geoYa(l)){ const t0 = pubTexto(f); geoBuscar(l).then(r=>{ if(!r || V.paso!=="pub" || V.pubF!==f.id) return;
@@ -4164,7 +4179,7 @@ function vPub(){
     <div class="pubv"><canvas id="pubC" width="1080" height="1920" role="img" aria-label="Vista previa de la publicación"></canvas></div>
     <h2 class="pubh">Formato</h2><div class="pills pubp">${Object.entries(PUB_FMT).map(([k,x])=>pill("pfmt", k, `${esc(x.t)} <small>${x.r}</small>`, PUBL.fmt===k)).join("")}</div>
     <h2 class="pubh">Diseño</h2><div class="pills pubp">${Object.entries(PUB_DIS).map(([k,t])=>pill("pdis", k, t, PUBL.dis===k)).join("")}</div>
-    <h2 class="pubh">Fotos de las bandas</h2><p class="note" style="margin:-4px 0 10px">Se usa la <b>Principal para publicaciones</b> de cada banda (si la tiene). También podés elegir una del dispositivo: queda solo en esta publicación, no se sube. Con <b>Otra del perfil</b> elegís cualquiera de las fotos de la banda. Se ven en el diseño <b>Fotos</b>.</p>
+    <h2 class="pubh">Bandas y fotos</h2><p class="note" style="margin:-4px 0 10px">${pubGrillaT(f).some(it=>!pubMia(it)) && pubGrillaT(f).length>1 ? "Con la casilla de cada banda elegís si va en la publicación (imagen y texto del posteo). " : ""}Se usa la <b>Principal para publicaciones</b> de cada banda (si la tiene). También podés elegir una del dispositivo: queda solo en esta publicación, no se sube. Con <b>Otra del perfil</b> elegís cualquiera de las fotos de la banda. Se ven en el diseño <b>Fotos</b>.</p>
     <h2 class="pubh" style="font-size:15px">Ajuste de las fotos</h2><div class="pills pubp">${Object.entries(PUB_AJ).map(([k,t])=>pill("paj", k, t, PUBL.aj===k)).join("")}</div>
     <p class="note" style="margin:-4px 0 10px" id="pubAjN">${pubAjNota()}</p>
     <div id="pubFotos"></div>
@@ -4187,17 +4202,31 @@ function vPub(){
 function pubAjNota(){ return PUBL.aj==="completa" ? "La foto entra entera: lo que sobra se rellena con la misma foto difuminada." : PUBL.aj==="auto" ? "Rellena el lugar si casi no recorta; si recortaría mucho, la muestra entera." : "Llena todo el lugar y puede recortar los bordes: con <b>Encuadre</b> elegís qué parte queda."; }
 function pintarPubFotos(){
   const el = $("#pubFotos"), f = S.fechas.find(x=>x.id===V.pubF); if(!el || !f) return;
-  el.innerHTML = pubGrilla(f).map(it=>{
-    const s = PUBL.fotos[it.k] || {modo:"no"}, P = pubP(it), d = pubFotoD(it), per = pubPerfil(it);
+  const T = pubGrillaT(f), fu = pubFuera(f);
+  el.innerHTML = T.map(it=>{
+    const s = PUBL.fotos[it.k] || {modo:"no"}, P = pubP(it), d = pubFotoD(it), per = pubPerfil(it), va = !fu.includes(it.k);
+    const chk = T.length>1 && !pubMia(it) ? `<label class="pubi"><input type="checkbox" data-pubin="${esc(it.k)}" ${va?"checked":""}> Va en la publicación</label>` : "";
+    if(!va) return `<div class="pubf fuera" data-pubk="${esc(it.k)}"><div class="pubt"><span>${esc(it.n.trim().charAt(0).toUpperCase() || "?")}</span></div>
+      <div class="bd"><div>${esc(it.n)}</div><div class="s">No va en la publicación</div>${chk}</div></div>`;
     const est = s.modo==="m" ? "Del dispositivo" : s.modo==="o" ? (d ? (s.fid===P ? "Principal de la banda" : "Otra foto del perfil") : pubCargando(it) ? "Buscando la foto…" : "No se pudo traer la foto") : s.modo==="p" ? (d ? "Principal de la banda" : pubCargando(it) ? "Buscando la Principal…" : "No se pudo traer la Principal") : P ? "Sin foto (tiene Principal)" : it.b && !it.b.pre ? "Sin foto Principal" : "Sin foto";
     return `<div class="pubf" data-pubk="${esc(it.k)}"><div class="pubt">${d ? `<img src="${esc(d)}" alt="">` : `<span>${esc(it.n.trim().charAt(0).toUpperCase() || "?")}</span>`}</div>
-      <div class="bd"><div>${esc(it.n)}</div><div class="s">${est}</div></div>
+      <div class="bd"><div>${esc(it.n)}${it.sub ? ` <span class="trbF">${esc(it.sub)}</span>` : ""}</div><div class="s">${est}</div>${chk}</div>
       <div class="pb">${s.modo!=="p" && P ? `<button class="btn" data-act="pubFotoP" data-k="${esc(it.k)}">★ Principal</button>` : ""}${per.length ? `<button class="btn" data-act="pubFotoOtra" data-k="${esc(it.k)}">${s.ver ? "Cerrar fotos" : "Otra del perfil"}</button>` : ""}<button class="btn" data-act="pubFotoM" data-k="${esc(it.k)}">${s.modo==="m" ? "Cambiar foto" : "Del dispositivo"}</button>${s.modo!=="no" ? `<button class="btn" data-act="pubFotoNo" data-k="${esc(it.k)}">Sin foto</button>` : ""}${d && PUBL.aj!=="completa" ? `<button class="btn" data-act="pubFotoPos" data-k="${esc(it.k)}">Encuadre: ${PUB_POS_T[s.pos==null ? 0.5 : s.pos]}</button>` : ""}</div>
       ${s.ver ? `<div class="pubo">${per.map(id=>{ const fk = it.b.id + "/" + id, fd = fotoUna(it.b.id, id), c = FOTO1[fk];
         if(!fd && !(c && c.est==="cargando")) return "";
         const on = (s.modo==="o" && s.fid===id) || (s.modo==="p" && id===P);
         return `<button type="button" class="${on?"on":""}" data-fh="${esc(fk)}" data-act="pubFotoO" data-k="${esc(it.k)}" data-fid="${id}" aria-label="Usar esta foto">${fd ? `<img src="${esc(fd)}" alt="">` : ""}</button>`; }).join("") || '<span class="s">Sin otras fotos</span>'}</div>` : ""}</div>`;
   }).join("");
+  el.querySelectorAll("[data-pubin]").forEach(cb=>cb.onchange = () => pubIncluir(f, cb.dataset.pubin, cb.checked, cb));
+}
+/* v0.6.8: incluir o sacar una banda de la publicación (imagen y texto del posteo; si el texto no se tocó, se rearma). */
+function pubIncluir(f, k, va, cb){
+  const t0 = pubTexto(f), fu = pubFuera(f).filter(x=>x!==k);
+  if(!va) fu.push(k);
+  if(pubGrillaT(f).every(it=>fu.includes(it.k))){ if(cb) cb.checked = true; return toast("Tiene que quedar al menos una banda en la publicación"); }
+  PUBL.fuera = fu;
+  if(PUBL.txt===t0){ PUBL.txt = pubTexto(f); const ta = $("#pubTxt"); if(ta) ta.value = PUBL.txt; }
+  pintarPubFotos(); dibujarPub();
 }
 async function fotoPubManual(k, file){
   try{ const r = await comprimirFoto(file); PUBL.fotos[k] = Object.assign({}, PUBL.fotos[k], {modo:"m", d:r.d}); }
@@ -4247,18 +4276,24 @@ function cubrir(x, im, X, Y, W, H, pos){
 /* v0.6.7: cuánto de la foto se pierde al rellenar el lugar (0 = nada). */
 const recorte = (im, W, H) => { const a = im.naturalWidth / im.naturalHeight, b = W / H; return 1 - Math.min(a, b) / Math.max(a, b); };
 /* v0.6.7: la foto entera dentro del lugar; de fondo, la misma foto difuminada (achicada y agrandada: anda en todos los navegadores) y oscurecida. */
-function encajar(x, im, X, Y, W, H){
+function encajar(x, im, X, Y, W, H, res){
   const t = document.createElement("canvas"), tw = 32, th = Math.max(1, Math.round(32 * H / W)); t.width = tw; t.height = th;
   const tx = t.getContext("2d"), k0 = Math.max(tw / im.naturalWidth, th / im.naturalHeight);
   tx.drawImage(im, (tw - im.naturalWidth * k0) / 2, (th - im.naturalHeight * k0) / 2, im.naturalWidth * k0, im.naturalHeight * k0);
   x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
   x.drawImage(t, X - W * 0.04, Y - H * 0.04, W * 1.08, H * 1.08); x.fillStyle = "rgba(22,19,15,.45)"; x.fillRect(X, Y, W, H);
-  const k = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
-  x.drawImage(im, X + (W - w) / 2, Y + (H - h) / 2, w, h); x.restore();
+  /* v0.6.8: si abajo va el nombre de la banda (res = alto reservado), la foto entra entera arriba de ese lugar, con un
+     pequeño margen, y no queda nada de ella debajo del nombre ni del degradé. */
+  const m = res ? Math.min(W, H) * 0.035 : 0, AW = W - 2 * m, AH = Math.max(H * 0.3, H - (res || 0) - m);
+  const k = Math.min(AW / im.naturalWidth, AH / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+  const y0 = Y + (res ? m + (AH - m - h) * 0.4 : (H - h) / 2);
+  x.drawImage(im, X + (W - w) / 2, Math.max(Y + m, y0), w, h); x.restore();
+  return Math.max(Y + m, y0) + h;
 }
-function ponerFoto(x, im, X, Y, W, H, pos){
+function ponerFoto(x, im, X, Y, W, H, pos, res){
   const aj = PUBL.aj;
-  if(aj==="rellenar" || (aj==="auto" && recorte(im, W, H) <= 0.12)) cubrir(x, im, X, Y, W, H, pos); else encajar(x, im, X, Y, W, H);
+  if(aj==="rellenar" || (aj==="auto" && recorte(im, W, H) <= 0.12)){ cubrir(x, im, X, Y, W, H, pos); return null; }
+  return encajar(x, im, X, Y, W, H, res);
 }
 /* Marca TOQUE (palabra con la "q" como bombo), copiada del SVG de marca/: caja de 133,7 × 50 unidades. */
 function marca(x, X, Y, h, claro){
@@ -4335,7 +4370,7 @@ function dAfiche(x, W, H, D){
   fondoOscuro(x, W, H);
   x.strokeStyle = "rgba(240,122,66,.35)"; x.lineWidth = 3; rr(x, 28, 28, W - 56, H - 56, 26); x.stroke();
   const cab = [badgeB(D.tipo, 28), txtB(D.sem, 44, {w:500, c:PC.mut, up:true, ls:0.14, max:1}), fechaB(D, 300)];
-  const cuerpo = [lineaB(PC.acc, 0.18), ...D.bandas.map(it=>txtB(it.n, 96, {w:600, max:2, lh:1.04})), D.falta && txtB(D.falta, 40, {w:500, c:PC.am, max:1}), lineaB(PC.line),
+  const cuerpo = [lineaB(PC.acc, 0.18), ...D.bandas.flatMap(it=>[txtB(it.n, 96, {w:600, max:2, lh:1.04}), it.sub && txtB(it.sub, 40, {w:500, c:PC.am, max:2})]), D.falta && txtB(D.falta, 40, {w:500, c:PC.am, max:1}), lineaB(PC.line),   // v0.6.8: Tributo / Homenaje / Covers debajo del nombre
     txtB(D.lugar, 54, {w:600, max:2}), D.dir && txtB(D.dir, 38, {w:400, c:PC.mut, max:2}), txtB(D.ticket, 42, {w:500, max:1}), D.men && txtB(D.men, 36, {c:PC.mut, max:1}), D.gen && txtB(D.gen, 34, {c:PC.acc, max:1})];
   if(W / H > 1.5){
     columna(x, {X:76, Y:70, W:W * 0.42 - 76, H:H - 140, b:[...cab, flex(), marcaB(54)], smax:1, gap:18});
@@ -4366,14 +4401,20 @@ function mosaico(x, A, D){
       pubFont(x, m * 0.075, 500); x.fillText(D.nFalta===1 ? "banda a confirmar" : "bandas a confirmar", r.X + r.W / 2, r.Y + r.H / 2 + m * 0.17);
       return;
     }
-    if(it.img) ponerFoto(x, it.img, r.X, r.Y, r.W, r.H, it.pos);
+    const pad = Math.max(16, m * 0.07), mm = lineas(x, it.n, r.W - pad * 2, Math.min(64, Math.max(24, m * 0.13)), {w:600, max:2}), L = mm.p * 1.06;
+    const ms = it.sub ? lineas(x, it.sub, r.W - pad * 2, mm.p * 0.55, {w:500, max:2}) : null, Ls = ms ? ms.p * 1.15 : 0;   // v0.6.8: Tributo / Homenaje / Covers
+    const res = pad * 1.5 + mm.l.length * L + (ms ? ms.l.length * Ls + pad * 0.3 : 0);   // alto del nombre abajo
+    let fin = null;
+    if(it.img) fin = ponerFoto(x, it.img, r.X, r.Y, r.W, r.H, it.pos, res);
     else { x.fillStyle = PC.card; x.fillRect(r.X, r.Y, r.W, r.H);
       const g = x.createRadialGradient(r.X + r.W * 0.7, r.Y, 0, r.X + r.W * 0.7, r.Y, m * 1.1); g.addColorStop(0, "rgba(240,122,66,.28)"); g.addColorStop(1, "rgba(240,122,66,0)"); x.fillStyle = g; x.fillRect(r.X, r.Y, r.W, r.H);
       pubFont(x, m * 0.46, 600); x.fillStyle = "rgba(240,122,66,.85)"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(it.n.trim().charAt(0).toUpperCase() || "?", r.X + r.W / 2, r.Y + r.H * 0.44); }
-    const gr = x.createLinearGradient(0, r.Y + r.H * 0.45, 0, r.Y + r.H); gr.addColorStop(0, "rgba(22,19,15,0)"); gr.addColorStop(1, "rgba(22,19,15,.88)"); x.fillStyle = gr; x.fillRect(r.X, r.Y + r.H * 0.45, r.W, r.H * 0.55);
-    const pad = Math.max(16, m * 0.07), mm = lineas(x, it.n, r.W - pad * 2, Math.min(64, Math.max(24, m * 0.13)), {w:600, max:2}), L = mm.p * 1.06;
+    const g0 = fin!=null ? Math.min(r.Y + r.H - res * 0.6, Math.max(fin, r.Y + r.H * 0.45)) : r.Y + r.H * 0.45;   // v0.6.8: con la foto entera, el degradé empieza debajo de la foto
+    const gr = x.createLinearGradient(0, g0, 0, r.Y + r.H); gr.addColorStop(0, "rgba(22,19,15,0)"); gr.addColorStop(1, "rgba(22,19,15,.88)"); x.fillStyle = gr; x.fillRect(r.X, g0, r.W, r.Y + r.H - g0);
+    const yb = r.Y + r.H - pad - (ms ? ms.l.length * Ls + pad * 0.3 : 0);
     pubFont(x, mm.p, 600); x.fillStyle = PC.ink; x.textAlign = "left"; x.textBaseline = "alphabetic";
-    mm.l.forEach((z, j)=>x.fillText(z, r.X + pad, r.Y + r.H - pad - (mm.l.length - 1 - j) * L));
+    mm.l.forEach((z, j)=>x.fillText(z, r.X + pad, yb - (mm.l.length - 1 - j) * L));
+    if(ms){ pubFont(x, ms.p, 500); x.fillStyle = PC.am; ms.l.forEach((z, j)=>x.fillText(z, r.X + pad, r.Y + r.H - pad - (ms.l.length - 1 - j) * Ls)); }
   });
 }
 function dFotos(x, W, H, D){
@@ -4394,7 +4435,7 @@ function dMinimal(x, W, H, D){
   const T = PC.tinta, hz = W / H > 1.5;
   const tipoB = txtB(D.tipo, 26, {w:600, c:PC.acc, ls:0.16, max:1});
   const num = numB(D.dia, hz ? 300 : 400), mes = txtB(D.mes, 96, {w:600, c:T, up:true, ls:0.03, max:1}), sem = txtB([D.sem, D.hora].filter(Boolean).join(" · "), 44, {c:PC.mutC, max:1});
-  const resto = [txtB(D.bandas.map(it=>it.n.trim().replace(/\s+/g, "\u00a0")).join(" · "), 62, {w:500, c:T, max:4, lh:1.18}), D.falta && txtB(D.falta, 34, {c:PC.acc, w:500, max:1}), lineaB("rgba(42,36,32,.22)"),
+  const resto = [txtB(D.bandas.map(it=>it.n.trim().replace(/\s+/g, "\u00a0") + (it.sub ? " (" + it.sub + ")" : "")).join(" · "), 62, {w:500, c:T, max:5, lh:1.18}), D.falta && txtB(D.falta, 34, {c:PC.acc, w:500, max:1}), lineaB("rgba(42,36,32,.22)"),
     txtB(D.lugar, 40, {w:600, c:T, max:2}), D.dir && txtB(D.dir, 32, {c:PC.mutC, max:2}), txtB(D.ticket, 34, {w:500, c:T, max:1}), D.men && txtB(D.men, 30, {c:PC.mutC, max:1}), D.gen && txtB(D.gen, 30, {c:PC.acc, max:1})];
   const url = PUBL.url && txtB(PUB_URL, 26, {c:PC.mutC, max:1, w:500});
   if(hz){

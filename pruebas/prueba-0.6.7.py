@@ -87,7 +87,7 @@ with sync_playwright() as pw:
     check("elegida otra foto: estado y se cierra la lista", "Otra foto del perfil" in p.inner_text("[data-pubk=u2]") and not p.query_selector("[data-pubk=u2] .pubo"), p.inner_text("[data-pubk=u2]").replace("\n"," | "))
     esperar("c11/fotos"); p.wait_for_timeout(600); guardar("completa")
     # mosaico c11 con 4 lugares (2×2): u2 es el segundo (arriba a la derecha). La foto f2 (1080×300, roja) entera deja franjas difuminadas arriba y abajo.
-    arriba, medio = px(810, 20), px(810, 125)
+    arriba, medio = px(810, 3), px(810, 125)   # v0.6.8: la foto entera sube y deja un margen chico arriba
     check("Completa: la foto alargada entra entera (fondo difuminado arriba, foto al medio)", medio[0] > 140 and arriba[0] < medio[0] - 30, [arriba, medio])
     p.click("[data-paj=rellenar]"); p.wait_for_timeout(300); esperar("c11/fotos"); p.wait_for_timeout(500); guardar("rellenar")
     arriba2 = px(810, 20)
@@ -96,7 +96,7 @@ with sync_playwright() as pw:
     p.click("[data-pubk=u2] [data-act=pubFotoPos]"); p.wait_for_timeout(500)
     check("Encuadre cambia a Arriba / izq.", "Encuadre: Arriba / izq." in p.inner_text("[data-pubk=u2]"))
     p.click("[data-paj=auto]"); p.wait_for_timeout(500); esperar("c11/fotos"); p.wait_for_timeout(400); guardar("auto")
-    check("Auto: la muy alargada no se recorta (queda entera)", px(810, 20)[0] < 140, px(810, 20))
+    check("Auto: la muy alargada no se recorta (queda entera)", px(810, 3)[0] < 140, px(810, 3))
     check("se recuerda el ajuste", '"aj":"auto"' in p.evaluate("localStorage.getItem('toque_pub')"))
     p.click("[data-pubk=u1] [data-act=pubFotoOtra]"); p.wait_for_timeout(900)
     check("mi banda: ve sus fotos del perfil", p.evaluate("[...document.querySelectorAll('[data-pubk=u1] .pubo [data-fid]')].map(b=>b.dataset.fid)")==["f1"])
