@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. Detalle completo de cada versión: `DESARROLLO-TECNICO.md` → A y D.
 
+- v0.6.9 2026-12-25 — Documentación funcional en historias de usuario (`HISTORIAS-DE-USUARIO.md`: 79 historias, 11 épicas, 6 observaciones); sin cambios en la app [Patch].
 - v0.6.8 2026-12-14 — Crear publicación: Tributo a / Homenaje a / Covers de al lado del nombre de cada banda (no en los géneros generales), casilla Va en la publicación por banda, y en Fotos la foto entera arriba del nombre sin que la tape [Patch].
 - v0.6.7 2026-12-14 — Crear publicación: Ajuste de las fotos (Completa sin recorte con fondo difuminado, Auto, Rellenar con Encuadre), Otra del perfil para elegir cualquier foto de la banda; en Fotos, guía y aviso si la foto es chica o muy alargada [Patch].
 - v0.6.6 2026-12-14 — Tu música: "Reemplazar link" pasa a Cambiar link, con el link actual editable y una ✕ para borrar el campo [Patch].
