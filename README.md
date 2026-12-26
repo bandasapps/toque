@@ -10,6 +10,8 @@ Logos y marcas: carpeta `marca/` (logo completo, palabra sola e ícono "q", en S
 
 **Documentación funcional:** historias de usuario con criterios de aceptación y reglas de negocio en `HISTORIAS-DE-USUARIO.md`.
 
+**Documentación de uso:** guía rápida en `manual/GUIA-RAPIDA.md` y manual completo en `manual/MANUAL-DE-USO.md` (con pantallas; Word y PDF se arman con `manual/armar.js`).
+
 **Para invitar a otras bandas:** texto listo para compartir en `DIFUSION.md`.
 
 App: https://bandasapps.github.io/toque (también con la barra final)
